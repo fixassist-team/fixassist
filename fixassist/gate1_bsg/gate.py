@@ -1,5 +1,5 @@
 from __future__ import annotations
-import shlex, subprocess, time
+import re, shlex, subprocess, sys, time
 from pathlib import Path
 from ..config import Config
 from ..schema import Gate1Result, TestRun
@@ -8,6 +8,7 @@ from .worktree import Worktree
 
 def run_tests(cfg: Config, workdir: Path, test_files: list[str], state: str) -> TestRun:
     cmd = cfg.test_cmd.format(tests=" ".join(shlex.quote(t) for t in test_files))
+    cmd = re.sub(r"^python3?(?=\s)", shlex.quote(sys.executable), cmd)   # dùng đúng interpreter/venv đang chạy
     t0 = time.time()
     try:
         r = subprocess.run(cmd, shell=True, cwd=workdir, capture_output=True, text=True, timeout=cfg.timeout)
@@ -20,7 +21,8 @@ def run_tests(cfg: Config, workdir: Path, test_files: list[str], state: str) -> 
 
 def classify(b: TestRun, s: TestRun, g: TestRun | None = None) -> str:
     """Phân vai bằng chứng của test do agent viết."""
-    if b.returncode in (124,) or s.returncode in (124,):
+    # 124 timeout · 126/127 không chạy được lệnh · pytest 3/4/5 = lỗi nội bộ/usage/không có test
+    if {b.returncode, s.returncode} & {124, 126, 127} or s.returncode in (3, 4, 5):
         return "error"
     if not s.passed:
         return "failing"
