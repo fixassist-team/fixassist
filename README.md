@@ -16,10 +16,10 @@ Bug ticket ─► Agent (patch + test tái hiện) ─► Cổng 1: BSG evidence
 python3.10 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest -q
-cp configs/example.yaml configs/proxy.yaml   # sửa repo/llm
+python benchmark_proxy/toy/make_toy.py       # tạo repo đồ chơi + 3 bug mẫu (chạy được ngay, không cần chờ ai)
 export FIXASSIST_LLM_KEY=...                 # key free của bạn, xem docs/llm_providers.md
 python harness/validate_bug.py --config configs/proxy.yaml benchmark_proxy/bugs/*
-python run.py --config configs/proxy.yaml --bug mc_001 --mode gate+feedback
+python run.py --config configs/proxy.yaml --bug toy_001 --mode gate+feedback
 python eval/metrics.py results/
 ```
 
@@ -31,6 +31,7 @@ python eval/metrics.py results/
 | `fixassist/gate1_bsg/`, `harness/` | #4 |
 | `fixassist/gate2_impact/`, `fixassist/ci/` | #5 |
 | `eval/`, `tools/`, `benchmark_proxy/` | #6 |
+| `prompts/` | #2 |
 | `docs/` | #2, #7 |
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.

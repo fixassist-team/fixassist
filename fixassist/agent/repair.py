@@ -6,20 +6,8 @@ from pathlib import Path
 from ..config import Config
 from ..schema import BugSpec, Patch
 
-PROMPT = """Bạn là kỹ sư sửa lỗi. Mô tả lỗi:
-{issue}
-
-Mã nguồn liên quan:
-{code}
-
-{feedback}
-Trả về đúng 2 khối:
-```diff
-<unified diff, đường dẫn tương đối repo>
-```
-```python
-# test pytest tái hiện lỗi: phải FAIL trên code hiện tại và PASS sau khi sửa
-```"""
+PROMPT_FILE = Path(__file__).resolve().parents[2] / "prompts" / "repair_v1.txt"   # owner #2
+PROMPT = PROMPT_FILE.read_text()
 
 
 def build_prompt(bug: BugSpec, workdir: Path, feedback: str = "") -> str:
