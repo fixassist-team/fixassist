@@ -10,3 +10,8 @@ def test_roles():
     assert classify(t("B", True), t("S", True)) == "regression_only"
     assert classify(t("B", False), t("S", False)) == "failing"
     assert classify(t("B", False), t("S", True), t("G", False)) == "misleading"
+
+
+def test_error_when_command_missing():
+    bad = TestRun(state="S", passed=False, returncode=127, seconds=0)
+    assert classify(t("B", False), bad) == "error"
