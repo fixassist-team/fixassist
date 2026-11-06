@@ -7,6 +7,7 @@ import yaml
 
 @dataclass
 class LLMConfig:
+    provider: str = "openai"          # "openai" (mọi endpoint OpenAI-compatible) | "anthropic"
     base_url: str = "https://api.openai.com/v1"
     model: str = "gpt-4o-mini"
     api_key_env: str = "FIXASSIST_LLM_KEY"

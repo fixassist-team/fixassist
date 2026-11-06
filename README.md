@@ -17,7 +17,7 @@ python3.10 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest -q
 cp configs/example.yaml configs/proxy.yaml   # sửa repo/llm
-export FIXASSIST_LLM_KEY=...                 # không commit key
+export FIXASSIST_LLM_KEY=...                 # key free của bạn, xem docs/llm_providers.md
 python harness/validate_bug.py --config configs/proxy.yaml benchmark_proxy/bugs/*
 python run.py --config configs/proxy.yaml --bug mc_001 --mode gate+feedback
 python eval/metrics.py results/

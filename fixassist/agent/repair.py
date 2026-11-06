@@ -36,8 +36,17 @@ def parse_response(text: str) -> tuple[str, str]:
 
 
 def call_llm(cfg: Config, prompt: str) -> tuple[str, int]:
+    if not cfg.llm.api_key and "localhost" not in cfg.llm.base_url:
+        raise RuntimeError(f"Thiếu API key: export {cfg.llm.api_key_env}=...")
+    if cfg.llm.provider == "anthropic":
+        import anthropic
+        client = anthropic.Anthropic(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key)
+        r = client.messages.create(model=cfg.llm.model, max_tokens=cfg.llm.max_tokens, temperature=cfg.llm.temperature,
+                                   messages=[{"role": "user", "content": prompt}])
+        text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        return text, r.usage.input_tokens + r.usage.output_tokens
     from openai import OpenAI
-    client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key)
+    client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key or "ollama")
     r = client.chat.completions.create(model=cfg.llm.model, temperature=cfg.llm.temperature,
                                        max_tokens=cfg.llm.max_tokens,
                                        messages=[{"role": "user", "content": prompt}])
