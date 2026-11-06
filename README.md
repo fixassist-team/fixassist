@@ -1,1 +1,36 @@
-# fixassist
+# FixAssist – LLM Fix Assistant có cổng kiểm chứng
+
+Đồ án môn học (Đề tài 4 – Chương 12), ứng dụng vào quy trình xử lý bug & code review tại GreenNode.
+
+```
+Bug ticket ─► Agent (patch + test tái hiện) ─► Cổng 1: BSG evidence ─► Cổng 2: repo impact ─► Comment MR ─► Reviewer quyết định
+                         ▲                         │ test PASS trên code lỗi?
+                         └──── feedback ───────────┘
+```
+- **Cổng 1** (arXiv 2607.28871): test của agent phải FAIL trên code lỗi (B) và PASS sau patch (S).
+- **Cổng 2** (arXiv 2610.24790): thay đổi signature/contract + caller bị ảnh hưởng → LOW / REVIEW / HIGH.
+- **Thiết kế** (arXiv 2506.23749): paradigm Procedural + vòng phản hồi, không fine-tune.
+
+## Bắt đầu nhanh
+```bash
+python3.10 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+cp configs/example.yaml configs/proxy.yaml   # sửa repo/llm
+export FIXASSIST_LLM_KEY=...                 # không commit key
+python harness/validate_bug.py --config configs/proxy.yaml benchmark_proxy/bugs/*
+python run.py --config configs/proxy.yaml --bug mc_001 --mode gate+feedback
+python eval/metrics.py results/
+```
+
+## Cấu trúc & owner
+| Đường dẫn | Owner |
+|---|---|
+| `fixassist/schema.py`, `fixassist/config.py`, `run.py` | #1 Leader |
+| `fixassist/agent/` | #3 |
+| `fixassist/gate1_bsg/`, `harness/` | #4 |
+| `fixassist/gate2_impact/`, `fixassist/ci/` | #5 |
+| `eval/`, `tools/`, `benchmark_proxy/` | #6 |
+| `docs/` | #2, #7 |
+
+Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.
