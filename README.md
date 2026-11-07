@@ -23,6 +23,16 @@ python run.py --config configs/proxy.yaml --bug toy_001 --mode gate+feedback
 python eval/metrics.py results/
 ```
 
+## Cổng 2 trên một Merge Request (comment-only, không bao giờ merge)
+```bash
+python -m fixassist.ci.gate_mr --repo benchmark_repos/toy-claim --base <B> --head <G>
+python -m fixassist.ci.gate_mr --repo benchmark_repos/toy-claim --base <B> --diff-file some.diff
+# post báo cáo thành note: không có --gitlab-url → mock, ghi ra results/mr_notes/
+python -m fixassist.ci.gate_mr --repo ... --base <B> --head <G> --post --project grp/app --mr 12
+# GitLab thật (token trong env GITLAB_TOKEN, không hard-code)
+python -m fixassist.ci.gate_mr --repo ... --project grp/app --mr 12 --gitlab-url https://gitlab.example.com --post
+```
+
 ## Cấu trúc & owner
 | Đường dẫn | Owner |
 |---|---|
