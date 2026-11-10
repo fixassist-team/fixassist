@@ -1,9 +1,12 @@
 import pytest
 
 pytest.importorskip("langchain_core")
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
+from langchain_core.messages import AIMessage  # noqa: E402
+from fixassist.agentic.fixer import propose_patch_agentic  # noqa: E402
 from fixassist.agentic.tools import make_read_tools  # noqa: E402
-from fixassist.agentic.validator import make_check_tools  # noqa: E402
-from test_validate import REPRO, cfg  # noqa: E402
+from fixassist.agentic.validator import generate_checks, make_check_tools  # noqa: E402
+from test_validate import FIX, REPRO, cfg  # noqa: E402
 
 
 def tools(toy):
@@ -21,12 +24,9 @@ def test_read_tools(toy):
 
 
 def test_read_tools_stay_inside_repo(toy):
-    assert t_err(tools(toy)["read_file"].invoke({"path": "../outside.txt"}))
-    assert t_err(tools(toy)["read_file"].invoke({"path": "m/missing.py"}))
-
-
-def t_err(s):
-    return s.startswith("ERROR")
+    read = tools(toy)["read_file"]
+    assert read.invoke({"path": "../outside.txt"}).startswith("ERROR")
+    assert read.invoke({"path": "m/missing.py"}).startswith("ERROR")
 
 
 def test_check_tools(toy):
@@ -42,14 +42,6 @@ def test_check_tools(toy):
 
 
 # --- vòng agent thật (create_agent) với model giả theo kịch bản, không gọi API
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
-from langchain_core.messages import AIMessage                                    # noqa: E402
-from fixassist.agentic.fixer import propose_patch_agentic                        # noqa: E402
-from fixassist.agentic.validator import generate_checks                          # noqa: E402
-from fixassist.schema import BugSpec                                             # noqa: E402
-from test_validate import FIX                                                    # noqa: E402
-
-
 class Scripted(GenericFakeChatModel):
     def bind_tools(self, tools, **kw):
         return self
@@ -59,16 +51,12 @@ def call(name, i, **args):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": str(i)}])
 
 
-def bug(toy):
-    return BugSpec(id="t1", repo="toy", B=toy.B, G=toy.B, files=["m/calc.py"], issue_text="'1.234.567' đọc sai")
-
-
 def test_fixer_agent_loop(toy):
     diff = toy.diff(*FIX)
     llm = Scripted(messages=iter([call("read_file", 1, path="m/calc.py"),
                                   AIMessage(content=f"Nháp:\n```diff\nbỏ\n```\nBản cuối:\n```diff\n{diff}```",
                                             usage_metadata={"input_tokens": 5, "output_tokens": 5, "total_tokens": 10})]))
-    p = propose_patch_agentic(cfg(toy), bug(toy), toy.path, llm=llm)
+    p = propose_patch_agentic(cfg(toy), toy.bug(), toy.path, llm=llm)
     assert p.diff == diff and p.tokens == 10 and p.test_code == ""
 
 
@@ -76,5 +64,5 @@ def test_validator_agent_loop(toy):
     llm = Scripted(messages=iter([call("run_on_base", 1, code=REPRO),
                                   call("propose_check", 2, kind="repro", code=REPRO, rationale="tái hiện"),
                                   AIMessage(content="Đã đề xuất 1 check")]))
-    checks, _ = generate_checks(cfg(toy), bug(toy), toy.path, "diff", ["parse_money"], llm=llm)
+    checks, _ = generate_checks(cfg(toy), toy.bug(), toy.path, "diff", ["parse_money"], llm=llm)
     assert [(c.kind, c.rationale, c.valid) for c in checks] == [("repro", "tái hiện", None)]

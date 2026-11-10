@@ -72,8 +72,8 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
         valid = [c for c in s["checks"] if c.valid]
         run_at(cfg, s["bug"].B, valid, s["patch"].diff)
         for c in valid:
-            judge_patch(c)
-        return {"checks": s["checks"]}
+            judge_patch(c)                                       # ghi kết quả S vào check tại chỗ
+        return {}
 
     def n_gate1(s: AgentState):
         return {"gate1": gate1_from_checks(s["checks"])}

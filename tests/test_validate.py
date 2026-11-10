@@ -1,7 +1,7 @@
 from fixassist.config import Config
 from fixassist.schema import GeneratedCheck
-from fixassist.validate import gate1_from_checks, lint_check, precheck, run_at, judge_base, judge_patch
-from fixassist.validate.fixed import changed_functions
+from fixassist.validate.fixed import changed_functions, gate1_from_checks, precheck
+from fixassist.validate.generated import judge_base, judge_patch, lint_check, run_at
 
 REPRO = "from m.calc import parse_money\n\ndef test_r():\n    assert parse_money('1.234.567') == 1234567\n"
 PRESERVE = "from m.calc import parse_money\n\ndef test_p():\n    assert parse_money(' 42 ') == 42\n"

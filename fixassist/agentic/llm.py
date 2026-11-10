@@ -1,6 +1,9 @@
 """LLM cho agent LangChain (mode agentic): tạo chat model từ cfg.llm và chạy một vòng ReAct với tool."""
 from __future__ import annotations
 import logging
+from langchain.agents import create_agent
+from langchain_core.messages import AIMessage
+from langgraph.errors import GraphRecursionError
 from ..config import Config
 
 log = logging.getLogger(__name__)
@@ -20,15 +23,8 @@ def chat_model(cfg: Config):
                       temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens, timeout=TIMEOUT, max_retries=2)
 
 
-def _text(m) -> str:
-    return str(m.text or "")        # langchain-core ≥1.0: .text là property
-
-
 def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent") -> tuple[str, int]:
     """Chạy agent tới khi trả lời cuối hoặc hết `max_steps` bước graph. Trả (câu trả lời cuối, tổng token)."""
-    from langchain.agents import create_agent
-    from langchain_core.messages import AIMessage
-    from langgraph.errors import GraphRecursionError
     agent = create_agent(llm, tools, name=name)
     msgs: list = []
     try:
@@ -38,7 +34,7 @@ def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent"
     except GraphRecursionError:
         log.warning("%s hết %d bước, dùng kết quả đến thời điểm này", name, max_steps)
     ais = [m for m in msgs if isinstance(m, AIMessage)]
-    text = next((_text(m) for m in reversed(ais) if not m.tool_calls), "")
+    text = next((str(m.text or "") for m in reversed(ais) if not m.tool_calls), "")
     tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ais)
     log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens", name, len(ais), sum(len(m.tool_calls) for m in ais), tokens)
     return text, tokens

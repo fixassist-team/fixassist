@@ -1,5 +1,6 @@
 import subprocess
 import pytest
+from fixassist.schema import BugSpec
 
 BUGGY = '''def parse_money(s: str) -> int:
     s = s.strip()
@@ -26,6 +27,9 @@ class ToyRepo:
         self.git("add", "-A")
         self.git("commit", "-qm", "buggy")
         self.B = self.git("rev-parse", "HEAD").strip()
+
+    def bug(self) -> BugSpec:
+        return BugSpec(id="t1", repo="toy", B=self.B, G=self.B, files=["m/calc.py"], issue_text="'1.234.567' đọc sai")
 
     def git(self, *a) -> str:
         return subprocess.run(["git", "-C", str(self.path), *a], check=True, capture_output=True).stdout.decode()
