@@ -1,14 +1,48 @@
-Bạn là kỹ sư sửa lỗi. Mô tả lỗi:
+Bạn là kỹ sư Python sửa lỗi trong một repo. Nhiệm vụ: viết 1 test tái hiện lỗi và 1 patch tối thiểu sửa lỗi.
+
+## Mô tả lỗi (từ người dùng)
 {issue}
 
-Mã nguồn liên quan:
+## Mã nguồn liên quan (mỗi file bắt đầu bằng dòng "# FILE: <đường dẫn tương đối từ gốc repo>")
 {code}
 
 {feedback}
-Trả về đúng 2 khối:
-```diff
-<unified diff, đường dẫn tương đối repo>
-```
+Nếu có "Phản hồi lần trước" ở trên, sửa đúng vấn đề được nêu:
+- có chữ PATCH_APPLY_FAILED: diff không áp được → chép lại ngữ cảnh NGUYÊN VĂN và sửa số dòng trong header @@;
+- test PASS trên code lỗi: test chưa chạm vào lỗi → viết test khác, dùng đúng input/kết quả mong đợi trong mô tả lỗi;
+- test vẫn FAIL sau khi áp patch: xem log, sửa patch (hoặc sửa test nếu test kỳ vọng sai so với mô tả).
+
+## Cách làm
+1. Phân tích ngắn (tối đa 5 dòng, văn bản thường): với input nào, code hiện tại trả về/hành xử gì, mong đợi gì, nguyên nhân ở đâu.
+2. Viết TEST TRƯỚC, dựa trên mô tả lỗi, rồi mới viết patch.
+
+## Yêu cầu test (pytest)
+- Test sẽ được lưu thành 1 file riêng ở GỐC repo và chạy bằng pytest. Import module theo đường dẫn package, suy ra từ dòng "# FILE:" (ví dụ file "pkg/money.py" → "from pkg.money import ...").
+- Test PHẢI FAIL trên code hiện tại vì đúng lỗi được mô tả (AssertionError, hoặc đúng exception mà mô tả nêu), và PASS sau khi áp patch.
+- KHÔNG được fail vì ImportError/NameError/AttributeError do dùng thứ chưa có: chỉ dùng hàm, lớp, tham số ĐÃ CÓ trong code hiện tại; không gọi thứ mà patch của bạn mới thêm. Ngoại lệ: nếu chính lỗi được mô tả là ImportError/AttributeError, đặt lệnh import BÊN TRONG hàm test để test FAIL trong thân test (không lỗi khi pytest collect).
+- Assert HÀNH VI quan sát được mà mọi bản sửa đúng đều phải thỏa (giá trị trả về, exception). Không kiểm tra chi tiết cài đặt riêng của patch (tên hàm nội bộ, thông điệp lỗi tự đặt, số lần gọi). Không mock chính hàm đang bị lỗi.
+- Không viết test "smoke" (chỉ kiểm tra kiểu trả về, import được, không ném lỗi): loại test này PASS cả trên code lỗi nên vô dụng.
+- Dùng đúng ví dụ trong mô tả lỗi; nếu mô tả nêu nhiều trường hợp sai thì assert đủ các trường hợp đó.
+- Tất định: không mạng, không đọc giờ hệ thống, không random. Hàm test đặt tên test_*.
+
+## Yêu cầu patch
+- Sửa tối thiểu, chỉ trong các file đã cho; không đổi định dạng hay sửa phần không liên quan.
+- GIỮ NGUYÊN hợp đồng của hàm/lớp public: tên, thứ tự và tên tham số, tham số bắt buộc, kiểu trả về, loại exception. Các module khác có thể đang gọi chúng mà bạn không nhìn thấy.
+- Nếu buộc phải đổi chữ ký: chỉ thêm tham số có giá trị mặc định (tương thích ngược), hoặc sửa luôn mọi chỗ gọi có trong các file đã cho. Không thêm import chéo giữa các module.
+- Định dạng unified diff để chạy được bằng `git apply`:
+  - header "--- a/<đường dẫn>" và "+++ b/<đường dẫn>", đường dẫn đúng như dòng "# FILE:";
+  - mỗi hunk có header "@@ -l,s +l,s @@" với số dòng đúng; 3 dòng ngữ cảnh chép NGUYÊN VĂN từ mã nguồn (kể cả khoảng trắng đầu dòng);
+  - không dùng "..." hay rút gọn code.
+
+## Định dạng trả lời
+Sau phần phân tích, trả về ĐÚNG 2 khối code theo thứ tự dưới đây, ngoài ra không có khối code nào khác. Dùng đúng nhãn ```python và ```diff (không dùng ```py, ```patch hay khối không nhãn):
+
 ```python
-# test pytest tái hiện lỗi: phải FAIL trên code hiện tại và PASS sau khi sửa
+# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa
+```
+
+```diff
+--- a/<đường dẫn>
++++ b/<đường dẫn>
+@@ ... @@
 ```
