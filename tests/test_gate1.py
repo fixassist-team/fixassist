@@ -15,3 +15,15 @@ def test_roles():
 def test_error_when_command_missing():
     bad = TestRun(state="S", passed=False, returncode=127, seconds=0)
     assert classify(t("B", False), bad) == "error"
+
+
+def test_resolve_python(tmp_path):
+    import sys
+    from fixassist.gate1_bsg.gate import resolve_python
+    assert resolve_python("python") == sys.executable
+    venv = tmp_path / "venv"
+    exe = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    exe.parent.mkdir(parents=True)
+    exe.write_text("")
+    assert resolve_python(str(venv)) == str(exe)          # thư mục venv → interpreter bên trong
+    assert resolve_python(str(exe)) == str(exe)           # đường dẫn file giữ nguyên
