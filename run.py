@@ -21,7 +21,7 @@ def git_show(repo: str, commit: str, f: str) -> str:
 
 def run_bug_agentic(cfg: Config, bug_dir: Path, seed: int) -> BugResult:
     from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
-    from fixassist.validate import apply_diff
+    from fixassist.validate.fixed import apply_diff
     bug = BugSpec.load(bug_dir)
     t0 = time.time()
     with Worktree(cfg.repo, bug.B) as wt:

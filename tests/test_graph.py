@@ -3,15 +3,11 @@ import pytest
 
 pytest.importorskip("langgraph")
 from fixassist.agentic.graph import run_agentic  # noqa: E402
-from fixassist.schema import BugSpec, GeneratedCheck, Patch  # noqa: E402
+from fixassist.schema import GeneratedCheck, Patch  # noqa: E402
 from test_validate import FIX, PRESERVE, REPRO, WEAK, cfg  # noqa: E402
 
 NOOP = ("return int(float(s))", "return int(float(s.strip()))")                 # không sửa được lỗi
 BREAK = ("return int(float(s))", "return int(s.replace('.', '')) if '.' in s else 0")   # sửa lỗi nhưng phá hành vi cũ
-
-
-def bug(toy):
-    return BugSpec(id="t1", repo="toy", B=toy.B, G=toy.B, files=["m/calc.py"], issue_text="'1.234.567' đọc sai")
 
 
 def run(toy, diffs, checks, attempts=3):
@@ -25,7 +21,7 @@ def run(toy, diffs, checks, attempts=3):
         validator_calls.append(changed)
         return [GeneratedCheck(kind, code) for kind, code in checks], 5
 
-    s = run_agentic(cfg(toy, attempts), bug(toy), toy.path, fixer=fixer, validator=validator)
+    s = run_agentic(cfg(toy, attempts), toy.bug(), toy.path, fixer=fixer, validator=validator)
     return s, feedbacks, validator_calls
 
 
