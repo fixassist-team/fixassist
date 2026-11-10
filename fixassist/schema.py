@@ -7,6 +7,7 @@ from typing import Literal
 
 EvidenceRole = Literal["bug_discriminating", "regression_only", "misleading", "failing", "error"]
 RiskLabel = Literal["LOW", "REVIEW", "HIGH", "INCONCLUSIVE"]
+CheckKind = Literal["repro", "preserve", "caller"]
 
 
 @dataclass
@@ -45,6 +46,20 @@ class TestRun:
 
 
 @dataclass
+class GeneratedCheck:
+    """Check do validator agent sinh qua tool. Harness chạy và chấm, LLM không tự báo kết quả.
+    Hợp đồng tại B (không phụ thuộc patch): repro FAIL@B · preserve/caller PASS@B. Kết quả tại S chấm patch."""
+    kind: CheckKind
+    code: str                   # file pytest
+    rationale: str = ""
+    target: str = ""            # symbol/caller được nhắm tới (tuỳ chọn)
+    runs: list[TestRun] = field(default_factory=list)
+    valid: bool | None = None   # None = chưa chạy B; False = lint/hợp đồng B không đạt
+    role: str = ""              # tại S: role Cổng 1 (repro) | preserved / regressed / error
+    reject_reason: str = ""
+
+
+@dataclass
 class Gate1Result:
     runs: list[TestRun]
     role: EvidenceRole
@@ -77,6 +92,7 @@ class BugResult:
     fixed: bool | None          # test_g PASS@S (chấm ẩn)
     proposed: bool              # có được đề xuất lên MR không
     seconds: float = 0.0
+    checks: list[GeneratedCheck] = field(default_factory=list)   # chỉ mode agentic
 
     def save(self, path: str | Path) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)

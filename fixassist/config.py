@@ -33,6 +33,6 @@ class Config:
 
     @classmethod
     def load(cls, path: str | Path) -> "Config":
-        d = yaml.safe_load(Path(path).read_text())
+        d = yaml.safe_load(os.path.expandvars(Path(path).read_text()))   # cho phép ${VAR} trong yaml
         d["llm"] = LLMConfig(**d.get("llm", {}))
         return cls(**d)
