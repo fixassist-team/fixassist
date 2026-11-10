@@ -6,9 +6,27 @@ from ..schema import Gate1Result, TestRun
 from .worktree import Worktree
 
 
+def resolve_python(python: str) -> str:
+    """cfg.python → đường dẫn interpreter tuyệt đối.
+    "python"/"python3" → interpreter đang chạy FixAssist; thư mục venv → Scripts/python.exe hoặc bin/python;
+    đường dẫn tương đối tính từ thư mục hiện tại (gốc repo fixassist)."""
+    if python in ("python", "python3"):
+        return sys.executable
+    p = Path(python).resolve()
+    if p.is_dir():
+        for cand in (p / "Scripts" / "python.exe", p / "bin" / "python"):
+            if cand.exists():
+                return str(cand)
+    return str(p)
+
+
 def run_tests(cfg: Config, workdir: Path, test_files: list[str], state: str) -> TestRun:
     cmd = cfg.test_cmd.format(tests=" ".join(shlex.quote(t) for t in test_files))
-    cmd = re.sub(r"^python3?(?=\s)", shlex.quote(sys.executable), cmd)   # dùng đúng interpreter/venv đang chạy
+    # `python ...` → interpreter của cfg.python (mặc định: venv đang chạy). Windows: cmd.exe không hiểu nháy đơn
+    # của shlex.quote, và path có '\' nên phải thay bằng hàm (không phải chuỗi template của re.sub)
+    py = resolve_python(cfg.python)
+    exe = subprocess.list2cmdline([py]) if sys.platform == "win32" else shlex.quote(py)
+    cmd = re.sub(r"^python3?(?=\s)", lambda _: exe, cmd)
     t0 = time.time()
     try:
         r = subprocess.run(cmd, shell=True, cwd=workdir, capture_output=True, text=True, timeout=cfg.timeout)
