@@ -36,6 +36,12 @@ class Worktree:
 
     @staticmethod
     def apply(path: Path, diff: str) -> bool:
-        r = subprocess.run(["git", "-C", str(path), "apply", "--whitespace=nowarn", "-"], input=diff, text=True,
-                           capture_output=True)
-        return r.returncode == 0
+        # input dạng bytes (KHÔNG text=True): text mode trên Windows tự đổi \n → \r\n làm hỏng diff.
+        # Áp vào index (blob LF chuẩn) thay vì working tree → không vỡ khi core.autocrlf=true (Windows),
+        # rồi checkout-index để working tree phản ánh bản vá cho bước chạy test sau đó. (xem gate_mr.analyze, PR #13)
+        r = subprocess.run(["git", "-C", str(path), "apply", "--cached", "--whitespace=nowarn", "-"],
+                           input=diff.encode("utf-8"), capture_output=True)
+        if r.returncode != 0:
+            return False
+        r2 = subprocess.run(["git", "-C", str(path), "checkout-index", "-f", "-a"], capture_output=True)
+        return r2.returncode == 0
