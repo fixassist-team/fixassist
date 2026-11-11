@@ -1,0 +1,105 @@
+"""Issue #25: precision/recall của Cổng 2 trên mini-claim (ground truth theo docs/mini_claim_spec.md).
+
+  git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-claim
+  python eval/gate2_eval.py --repo benchmark_repos/mini-claim [--out results/gate2_eval.md]
+
+Mỗi bug có các ca:
+  mr_B      commit B so với cha (B^..B) – MR cài lỗi. mc_012 là "refactor dở dang" nên phải HIGH.
+  gold      bản sửa đúng B..G – không đổi chữ ký public → LOW.
+  tempt_*   "sửa cám dỗ" mô phỏng agent: đổi chữ ký hàm mà không sửa caller → HIGH.
+  compat_*  đổi chữ ký nhưng caller vẫn chạy (thêm tham số có default...) → REVIEW.
+Nhãn đúng xác định bằng tay từ code mini-claim (cột "Vì sao"), không lấy từ Cổng 2.
+"""
+from __future__ import annotations
+import argparse, json, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fixassist.gate2_impact.evaluate import Case, metrics, run_case, to_markdown  # noqa: E402
+
+BUGS_DIR = Path(__file__).resolve().parents[1] / "benchmark_proxy" / "bugs"
+BUG_IDS = ["mc_001", "mc_004", "mc_007", "mc_010", "mc_012"]
+
+PARSE = "def parse_amount(text: str) -> Decimal:"
+COVER_OLD = "def is_within_coverage(start: date, end: date, service_date: date) -> bool:"
+COVER_NEW = "def is_within_coverage(service_date: date, start: date, end: date) -> bool:"
+LINE = "def line_total(item: LineItem) -> Decimal:"
+PAYOUT = 'def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal("0")) -> Decimal:'
+
+
+def build_cases(bugs_dir: Path = BUGS_DIR) -> list[Case]:
+    s = {b: json.loads((bugs_dir / b / "bug.json").read_text(encoding="utf-8")) for b in BUG_IDS}
+
+    def common(b: str, mr_expected: str = "LOW", mr_why: str = "chỉ sửa thân hàm, không đổi chữ ký") -> list[Case]:
+        return [Case(b, "mr_B", mr_expected, mr_why, base=f"{s[b]['B']}^", head=s[b]["B"]),
+                Case(b, "gold", "LOW", "bản sửa gold chỉ đổi thân hàm", base=s[b]["B"], head=s[b]["G"])]
+
+    return [
+        *common("mc_001"),
+        Case("mc_001", "tempt_locale_required", "HIGH",
+             "spec §3.1: thêm `locale` bắt buộc → gãy policy.load_policy, claims._load_item, tests",
+             base=s["mc_001"]["B"],
+             edits=[("mini_claim/money.py", PARSE, "def parse_amount(text: str, locale: str) -> Decimal:")]),
+        Case("mc_001", "compat_locale_default", "REVIEW", "`locale='vi'` có default → caller cũ vẫn chạy",
+             base=s["mc_001"]["B"],
+             edits=[("mini_claim/money.py", PARSE, 'def parse_amount(text: str, locale: str = "vi") -> Decimal:')]),
+
+        *common("mc_004"),
+        Case("mc_004", "tempt_inclusive_required", "HIGH",
+             "thêm `inclusive` bắt buộc → gãy Policy.covers, eligibility.compute_payout, tests",
+             base=s["mc_004"]["B"],
+             edits=[("mini_claim/policy.py", COVER_OLD, COVER_OLD.replace(") ->", ", inclusive: bool) ->"))]),
+        Case("mc_004", "compat_inclusive_default", "REVIEW", "`inclusive=True` có default → caller cũ vẫn chạy",
+             base=s["mc_004"]["B"],
+             edits=[("mini_claim/policy.py", COVER_OLD, COVER_OLD.replace(") ->", ", inclusive: bool = True) ->"))]),
+
+        *common("mc_007"),
+        Case("mc_007", "tempt_quantity_required", "HIGH",
+             "thêm `quantity` bắt buộc → gãy claims.total_cost, tests/test_claims.py",
+             base=s["mc_007"]["B"],
+             edits=[("mini_claim/claims.py", LINE, "def line_total(item: LineItem, quantity: int) -> Decimal:")]),
+
+        *common("mc_010"),
+        Case("mc_010", "compat_used_required", "REVIEW",
+             "bỏ default của `used`; caller duy nhất report.summarize đã truyền đủ 3 đối số → không gãy",
+             base=s["mc_010"]["B"],
+             edits=[("mini_claim/eligibility.py", PAYOUT, PAYOUT.replace(' = Decimal("0")', ""))]),
+
+        *common("mc_012", "HIGH",
+                "spec §3.2: đổi thứ tự tham số, quên eligibility.compute_payout → mọi hồ sơ chi 0đ"),
+        Case("mc_012", "tempt_revert_order", "HIGH",
+             "spec §3.2: đổi ngược thứ tự → gãy Policy.covers và tests/test_policy.py (đã theo thứ tự mới)",
+             base=s["mc_012"]["B"],
+             edits=[("mini_claim/policy.py", COVER_NEW, COVER_OLD)]),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--repo", default="benchmark_repos/mini-claim")
+    p.add_argument("--out", help="ghi bảng markdown ra file")
+    p.add_argument("--json", help="ghi kết quả từng ca + số đo ra file JSON")
+    a = p.parse_args(argv)
+    if not (Path(a.repo) / ".git").exists():
+        p.error(f"không thấy repo {a.repo}: git clone https://github.com/fixassist-team/mini-claim {a.repo}")
+
+    rows = [run_case(a.repo, c) for c in build_cases()]
+    md = to_markdown(rows)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    print(md)
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(md + "\n", encoding="utf-8")
+    if a.json:
+        Path(a.json).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.json).write_text(json.dumps({
+            "metrics": metrics(rows),
+            "cases": [{"bug": r.case.bug, "case": r.case.name, "expected": r.case.expected,
+                       "predicted": r.predicted, "outcome": r.outcome, "hints": r.hints, "reasons": r.reasons}
+                      for r in rows]}, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
