@@ -12,14 +12,34 @@ from fixassist.gate1_bsg import Worktree, gate1, run_tests
 from fixassist.gate2_impact import gate2
 from fixassist.ci.report import to_markdown
 
-MODES = ("no-gate", "gate", "gate+feedback")
+MODES = ("no-gate", "gate", "gate+feedback", "agentic")
 
 
 def git_show(repo: str, commit: str, f: str) -> str:
     return subprocess.run(["git", "-C", repo, "show", f"{commit}:{f}"], capture_output=True, text=True).stdout
 
 
+def run_bug_agentic(cfg: Config, bug_dir: Path, seed: int) -> BugResult:
+    from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
+    from fixassist.validate.fixed import apply_diff
+    bug = BugSpec.load(bug_dir)
+    t0 = time.time()
+    with Worktree(cfg.repo, bug.B) as wt:
+        s = run_agentic(cfg, bug, wt)
+    patch, fixed = s["patch"], False
+    if not s.get("precheck_error"):
+        with Worktree(cfg.repo, bug.B) as wt:                # chấm ẩn bằng test_g
+            if not apply_diff(wt, patch.diff):
+                (wt / "test_fixassist_gold.py").write_text((bug_dir / bug.test_g).read_text())
+                fixed = run_tests(cfg, wt, ["test_fixassist_gold.py"], "S").passed
+    return BugResult(bug_id=bug.id, mode="agentic", seed=seed, patch=patch, gate1=s.get("gate1"), gate2=s.get("gate2"),
+                     fixed=fixed, proposed=bool(s.get("proposed")), seconds=round(time.time() - t0, 1),
+                     checks=s.get("checks", []))
+
+
 def run_bug(cfg: Config, bug_dir: Path, mode: str, seed: int) -> BugResult:
+    if mode == "agentic":
+        return run_bug_agentic(cfg, bug_dir, seed)
     bug = BugSpec.load(bug_dir)
     t0 = time.time()
     patch = g1 = g2 = None
