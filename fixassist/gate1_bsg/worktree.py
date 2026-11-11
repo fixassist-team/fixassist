@@ -12,13 +12,27 @@ class Worktree:
 
     def __enter__(self) -> Path:
         self.path = Path(tempfile.mkdtemp(prefix="fa_wt_"))
-        subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "-q", "--detach", str(self.path), self.commit],
-                       check=True)
+        try:
+            subprocess.run(
+                ["git", "-C", str(self.repo), "worktree", "add", "-q", "--detach", str(self.path), self.commit],
+                check=True, capture_output=True, text=True)
+        except BaseException:
+            # `git worktree add` lỗi → dọn thư mục tạm ngay, tránh rò rỉ (vì __exit__ sẽ không chạy)
+            self._cleanup()
+            raise
         return self.path
 
     def __exit__(self, *exc):
-        subprocess.run(["git", "-C", str(self.repo), "worktree", "remove", "--force", str(self.path)], check=False)
+        # Luôn dọn, kể cả khi thân `with` ném exception (__exit__ vẫn được gọi).
+        self._cleanup()
+
+    def _cleanup(self) -> None:
+        if self.path is None:
+            return
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "remove", "--force", str(self.path)],
+                       check=False, capture_output=True, text=True)
         shutil.rmtree(self.path, ignore_errors=True)
+        self.path = None
 
     @staticmethod
     def apply(path: Path, diff: str) -> bool:
