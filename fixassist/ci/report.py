@@ -1,8 +1,16 @@
 from __future__ import annotations
+from ..gate2_impact.impact import HINT_PREFIX, caller_hints
 from ..schema import BugResult, Gate2Result
 
 ICON = {"LOW": "🟢", "REVIEW": "🟡", "HIGH": "🔴", "INCONCLUSIVE": "⚪"}
 FOOTER = "\n> Gợi ý tự động – người review quyết định. Không auto-merge."
+
+
+def _hint_lines(g2: Gate2Result) -> list[str]:
+    hints = caller_hints(g2)
+    if not hints:
+        return []
+    return [f"- **Caller cần rà/sửa ({len(hints)}):**"] + [f"  - [ ] {h}" for h in hints]
 
 
 def gate2_markdown(g2: Gate2Result, title: str, notes: list[str] | None = None) -> str:
@@ -11,9 +19,11 @@ def gate2_markdown(g2: Gate2Result, title: str, notes: list[str] | None = None) 
     for it in g2.items:
         lines.append(f"  - `{it.symbol}` {it.change}; callers: {len(it.callers)}")
         lines += [f"    - {c}" for c in it.callers]
-    if g2.reasons:
+    lines += _hint_lines(g2)
+    reasons = [r for r in g2.reasons if not r.startswith(HINT_PREFIX)]
+    if reasons:
         lines.append("- **Lý do:**")
-        lines += [f"  - {r}" for r in g2.reasons]
+        lines += [f"  - {r}" for r in reasons]
     if not g2.items and not g2.reasons:
         lines.append("  - không có thay đổi signature public")
     lines += [f"- {n}" for n in (notes or [])]
@@ -31,6 +41,7 @@ def to_markdown(r: BugResult) -> str:
         lines.append(f"- **Cổng 2 (ảnh hưởng):** {ICON[r.gate2.label]} {r.gate2.label}")
         for it in r.gate2.items:
             lines.append(f"  - `{it.symbol}` {it.change}; callers: {len(it.callers)}")
+        lines += _hint_lines(r.gate2)
     if r.checks:
         lines.append(f"- **Check do validator sinh:** {sum(bool(c.valid) for c in r.checks)}/{len(r.checks)} hợp lệ")
         for c in r.checks:

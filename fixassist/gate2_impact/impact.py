@@ -12,6 +12,9 @@ Nhãn:
   REVIEW       đổi signature nhưng mọi caller vẫn tương thích (vd thêm tham số có default) / không có caller
   HIGH         có caller sẽ gãy (thiếu/đổi tên tham số bắt buộc, bị xoá...)
   INCONCLUSIVE không phân tích được (getattr động, *args/**kwargs ở caller, receiver không rõ kiểu, lỗi cú pháp)
+
+Với mỗi caller HIGH, `reasons` có thêm dòng "GỢI Ý: file:line `lời gọi` → cần sửa gì" (chưa tự sửa);
+đọc bằng `caller_hints(result)`.
 """
 from __future__ import annotations
 import ast
@@ -69,8 +72,13 @@ def _is_method(args: ast.arguments) -> bool:
 def check_call(sig: ast.arguments, call: ast.Call, bound: bool) -> tuple[str, str]:
     """Bind thử lời gọi vào signature. bound=True: receiver tự truyền self (obj.m(), self.m()).
     Trả (REVIEW|HIGH|INCONCLUSIVE, lý do)."""
+    return _bind(sig, call, bound)[:2]
+
+
+def _bind(sig: ast.arguments, call: ast.Call, bound: bool) -> tuple[str, str, str, object]:
+    """Như check_call, kèm (kind, data) để sinh gợi ý sửa: kind ∈ ok|dynamic|too_many|dup|unknown_kw|missing."""
     if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
-        return INCONCLUSIVE, "caller dùng *args/**kwargs, không xác định được đối số"
+        return INCONCLUSIVE, "caller dùng *args/**kwargs, không xác định được đối số", "dynamic", None
     posonly = [a.arg for a in sig.posonlyargs]
     pos = posonly + [a.arg for a in sig.args]
     n_def = len(sig.defaults)
@@ -83,22 +91,62 @@ def check_call(sig: ast.arguments, call: ast.Call, bound: bool) -> tuple[str, st
 
     n = len(call.args)
     if n > len(pos) and sig.vararg is None:
-        return HIGH, f"truyền {n} đối số vị trí, signature mới chỉ nhận {len(pos)}"
+        return HIGH, f"truyền {n} đối số vị trí, signature mới chỉ nhận {len(pos)}", "too_many", len(pos)
     assigned = set(pos[:n])
     for k in call.keywords:
         if k.arg in pos and k.arg not in posonly:
             if k.arg in assigned:
-                return HIGH, f"tham số '{k.arg}' bị truyền hai lần"
+                return HIGH, f"tham số '{k.arg}' bị truyền hai lần", "dup", k.arg
             assigned.add(k.arg)
         elif k.arg in kwonly:
             assigned.add(k.arg)
         elif sig.kwarg is None:
-            return HIGH, f"tham số '{k.arg}' không còn trong signature mới"
+            return HIGH, f"tham số '{k.arg}' không còn trong signature mới", "unknown_kw", k.arg
     missing = [p for p in pos if p not in assigned and p not in pos_default]
     missing += [p for p in kwonly if p not in assigned and p not in kwonly_default]
     if missing:
-        return HIGH, "thiếu tham số bắt buộc " + ", ".join(f"'{m}'" for m in missing)
-    return REVIEW, "lời gọi vẫn tương thích với signature mới"
+        return HIGH, "thiếu tham số bắt buộc " + ", ".join(f"'{m}'" for m in missing), "missing", missing
+    return REVIEW, "lời gọi vẫn tương thích với signature mới", "ok", None
+
+
+def _params(sig: ast.arguments | None) -> list[str]:
+    if sig is None:
+        return []
+    names = [a.arg for a in sig.posonlyargs + sig.args + sig.kwonlyargs]
+    return [p for p in names if p not in ("self", "cls")]
+
+
+def _quote(names) -> str:
+    return ", ".join(f"'{n}'" for n in names)
+
+
+def suggest_fix(t: "Target", kind: str, data: object) -> str:
+    """Gợi ý cần rà/sửa gì tại một caller HIGH (chưa tự sửa)."""
+    if kind == "removed":
+        if t.renamed_to:
+            return (f"có vẻ '{t.name}' được đổi tên thành '{t.renamed_to}': đổi lời gọi sang '{t.renamed_to}', "
+                    f"hoặc giữ alias `{t.name} = {t.renamed_to}` để caller cũ không gãy")
+        return f"'{t.symbol}' không còn: chuyển caller sang API thay thế, hoặc khôi phục '{t.symbol}'"
+    before, after = _params(t.before), _params(t.sig)
+    added = [p for p in after if p not in before]
+    gone = [p for p in before if p not in after]
+    new_sig = f"{t.name}({ast.unparse(t.sig)})" if t.sig else t.name
+    if kind == "missing":
+        hint = f"truyền thêm {_quote(data)} vào lời gọi (signature mới: `{new_sig}`)"
+        fresh = [m for m in data if m in added]
+        if fresh:
+            hint += f"; hoặc cho {_quote(fresh)} giá trị mặc định trong signature để giữ tương thích"
+        return hint
+    if kind == "unknown_kw":
+        if len(added) == 1 and data in gone:
+            return f"đổi `{data}=` thành `{added[0]}=` (tham số có vẻ được đổi tên)"
+        return f"bỏ hoặc đổi tên keyword `{data}=` theo signature mới `{new_sig}`"
+    if kind == "too_many":
+        hint = f"bớt đối số vị trí, chỉ còn {data} (signature mới: `{new_sig}`)"
+        return hint + (f"; tham số đã bị bỏ: {_quote(gone)}" if gone else "")
+    if kind == "dup":
+        return f"chỉ truyền '{data}' một lần (theo vị trí hoặc theo keyword)"
+    return f"rà lại lời gọi theo signature mới `{new_sig}`"
 
 
 # ---------------------------------------------------------------- caller search
@@ -110,6 +158,8 @@ class Target:
     name: str                   # tên hàm/method
     sig: ast.arguments | None   # None nếu bị xoá
     symbol: str
+    before: ast.arguments | None = None     # signature cũ (để gợi ý sửa)
+    renamed_to: str | None = None           # tên mới nếu symbol bị xoá có vẻ được đổi tên
 
 
 def _module_name(path: str) -> str:
@@ -148,6 +198,7 @@ class _CallerVisitor(ast.NodeVisitor):
     def __init__(self, t: Target, rel: str, in_target: bool):
         self.t, self.rel = t, rel
         self.hits: list[tuple[str, str, str]] = []   # (vị trí, nhãn, lý do)
+        self.hints: list[tuple[str, str, str]] = []  # (vị trí, lời gọi, gợi ý) cho caller HIGH
         self.funcs: set[str] = set()     # tên local trỏ tới hàm đích (gồm alias)
         self.classes: set[str] = set()   # tên local trỏ tới class đích
         self.modules: set[str] = set()   # tên dotted local trỏ tới module đích
@@ -205,9 +256,14 @@ class _CallerVisitor(ast.NodeVisitor):
 
     def _judge(self, call: ast.Call, bound: bool):
         if self.t.sig is None:
-            self._hit(call, HIGH, f"'{self.t.symbol}' bị xoá nhưng vẫn được gọi")
+            label, why, kind, data = HIGH, f"'{self.t.symbol}' bị xoá nhưng vẫn được gọi", "removed", None
         else:
-            self._hit(call, *check_call(self.t.sig, call, bound))
+            label, why, kind, data = _bind(self.t.sig, call, bound)
+        self._hit(call, label, why)
+        if label == HIGH:
+            text = ast.unparse(call)
+            text = text if len(text) <= 80 else text[:77] + "..."
+            self.hints.append((f"{self.rel}:{call.lineno}", text, suggest_fix(self.t, kind, data)))
 
     def visit_Call(self, node: ast.Call):
         f, t = node.func, self.t
@@ -246,11 +302,14 @@ class _CallerVisitor(ast.NodeVisitor):
 
 def find_callers(repo: Path, symbol: str, scope_dirs: list[str] | None = None,
                  module: str = "", before: ast.arguments | None = None,
-                 after: ast.arguments | None = None, removed: bool = False) -> list[tuple[str, str, str]]:
-    """Trả [(file:line, nhãn, lý do)]. `module` là file chứa symbol (vd 'toy_claim/money.py')."""
+                 after: ast.arguments | None = None, removed: bool = False,
+                 renamed_to: str | None = None,
+                 hints: list[tuple[str, str, str]] | None = None) -> list[tuple[str, str, str]]:
+    """Trả [(file:line, nhãn, lý do)]. `module` là file chứa symbol (vd 'toy_claim/money.py').
+    Nếu truyền list `hints`, thêm vào đó (file:line, lời gọi, gợi ý sửa) cho mỗi caller HIGH."""
     cls, _, name = symbol.rpartition(".")
     t = Target(module=_module_name(module) if module else "", cls=cls or None, name=name,
-               sig=None if removed else (after or before), symbol=symbol)
+               sig=None if removed else (after or before), symbol=symbol, before=before, renamed_to=renamed_to)
     roots = [repo / d for d in scope_dirs] if scope_dirs else [repo]
     hits: list[tuple[str, str, str]] = []
     for root in roots:
@@ -263,7 +322,26 @@ def find_callers(repo: Path, symbol: str, scope_dirs: list[str] | None = None,
             v = _CallerVisitor(t, rel, in_target=bool(module) and rel == Path(module).as_posix())
             v.visit(tree)
             hits += v.hits
+            if hints is not None:
+                hints += v.hints
     return hits
+
+
+HINT_PREFIX = "GỢI Ý: "
+
+
+def caller_hints(result: Gate2Result) -> list[str]:
+    """Các dòng gợi ý sửa caller HIGH trong `reasons` (đã bỏ tiền tố)."""
+    return [r[len(HINT_PREFIX):] for r in result.reasons if r.startswith(HINT_PREFIX)]
+
+
+def _renamed_to(symbol: str, defs_b: dict[str, ast.arguments], defs_a: dict[str, ast.arguments]) -> str | None:
+    """Symbol bị xoá + đúng 1 symbol mới cùng phạm vi (cùng class/module) → có vẻ là đổi tên."""
+    scope = symbol.rpartition(".")[0]
+    added = [s for s in defs_a if s not in defs_b and s.rpartition(".")[0] == scope]
+    same = [s for s in added if ast.unparse(defs_a[s]) == ast.unparse(defs_b[symbol])]
+    pick = same if len(same) == 1 else (added if len(added) == 1 else [])
+    return pick[0].rpartition(".")[2] if pick else None
 
 
 # ---------------------------------------------------------------- gate
@@ -296,8 +374,12 @@ def gate2(repo: Path, files_before: dict[str, str], files_after: dict[str, str],
                 reasons.append(f"REVIEW: {it.symbol} đổi khai báo class")
                 bump(REVIEW)
                 continue
+            removed = it.change == "removed"
+            hints: list[tuple[str, str, str]] = []
             hits = find_callers(repo, it.symbol, scope_dirs, module=f, before=defs_b.get(it.symbol),
-                                after=defs_a.get(it.symbol), removed=it.change == "removed")
+                                after=defs_a.get(it.symbol), removed=removed,
+                                renamed_to=_renamed_to(it.symbol, defs_b, defs_a) if removed else None,
+                                hints=hints)
             it.callers = [f"{loc} [{lbl}] {why}" for loc, lbl, why in hits]
             if not hits:
                 reasons.append(f"REVIEW: {it.symbol} đổi signature, không tìm thấy caller")
@@ -305,6 +387,7 @@ def gate2(repo: Path, files_before: dict[str, str], files_after: dict[str, str],
             for loc, lbl, why in hits:
                 reasons.append(f"{lbl}: {it.symbol} @ {loc}: {why}")
                 bump(lbl)
+            reasons += [f"{HINT_PREFIX}{loc} `{call}` → {hint}" for loc, call, hint in hints]
         items += changed
     if label == LOW:
         reasons.append("LOW: không đổi signature public")

@@ -32,6 +32,13 @@ python -m fixassist.ci.gate_mr --repo ... --base <B> --head <G> --post --project
 # GitLab thật (token trong env GITLAB_TOKEN, không hard-code)
 python -m fixassist.ci.gate_mr --repo ... --project grp/app --mr 12 --gitlab-url https://gitlab.example.com --post
 ```
+Khi nhãn HIGH, báo cáo có mục **"Caller cần rà/sửa"**: `file:line`, lời gọi, và gợi ý cần sửa gì.
+
+Đo precision/recall của Cổng 2 trên mini-claim (ground truth theo `docs/mini_claim_spec.md`):
+```bash
+git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-claim
+python eval/gate2_eval.py --repo benchmark_repos/mini-claim --out results/gate2_eval.md
+```
 
 ## Cấu trúc & owner
 | Đường dẫn | Owner |
