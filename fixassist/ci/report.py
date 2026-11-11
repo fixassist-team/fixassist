@@ -31,5 +31,10 @@ def to_markdown(r: BugResult) -> str:
         lines.append(f"- **Cổng 2 (ảnh hưởng):** {ICON[r.gate2.label]} {r.gate2.label}")
         for it in r.gate2.items:
             lines.append(f"  - `{it.symbol}` {it.change}; callers: {len(it.callers)}")
+    if r.checks:
+        lines.append(f"- **Check do validator sinh:** {sum(bool(c.valid) for c in r.checks)}/{len(r.checks)} hợp lệ")
+        for c in r.checks:
+            res = c.role if c.valid else f"loại – {c.reject_reason.splitlines()[0]}"
+            lines.append(f"  - `{c.kind}` {c.target or c.rationale[:80]}: {res}")
     lines.append(FOOTER)
     return "\n".join(lines)
