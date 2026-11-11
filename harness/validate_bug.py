@@ -14,7 +14,7 @@ for d in map(Path, a.bug_dirs):
     bug = BugSpec.load(d); res = {}
     for st, c in (("B", bug.B), ("G", bug.G)):
         with Worktree(cfg.repo, c) as wt:
-            (wt / "test_fixassist_gold.py").write_text((d / bug.test_g).read_text())
+            (wt / "test_fixassist_gold.py").write_text((d / bug.test_g).read_text(encoding="utf-8"), encoding="utf-8")
             res[st] = run_tests(cfg, wt, ["test_fixassist_gold.py"], st)
     ok = (not res["B"].passed) and res["G"].passed
     bad += not ok

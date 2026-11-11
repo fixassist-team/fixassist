@@ -50,6 +50,7 @@ class Gate1Result:
     role: EvidenceRole
     ok: bool                    # True nếu FAIL@B & PASS@S
     feedback: str = ""          # trả lại agent khi không ok
+    attempts: int = 1           # số lần chạy B/S/G (>1 nghĩa là đã retry do flaky/timeout)
 
 
 @dataclass
