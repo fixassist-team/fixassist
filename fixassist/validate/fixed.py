@@ -81,15 +81,17 @@ def check_run(c: GeneratedCheck, state: str) -> TestRun | None:
 
 def gate1_from_checks(checks: list[GeneratedCheck]) -> Gate1Result:
     """Cổng 1 trên các check repro hợp lệ (đã FAIL@B): ok khi có ≥1 check PASS@S → bug_discriminating."""
+    # Contract gate1_result dùng chung 2 engine (#24): role/ok/attempts/feedback/runs. Mode agentic chạy
+    # mỗi check đúng một lượt (không retry flaky ở mức gate1) → attempts=1, nêu tường minh cho đồng nhất.
     repro = [c for c in checks if c.kind == "repro" and c.valid]
     if not repro:
-        return Gate1Result(runs=[], role="error", ok=False,
+        return Gate1Result(runs=[], role="error", ok=False, attempts=1,
                            feedback="No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.")
     best = next((c for c in repro if c.role == "bug_discriminating"), repro[0])
     ok = best.role == "bug_discriminating"
     s = check_run(best, "S")
     fb = "" if ok else "The patch does not fix the bug: the reproduction test still FAILS after the patch:\n" + (s.log_tail[-800:] if s else "")
-    return Gate1Result(runs=list(best.runs), role=best.role, ok=ok, feedback=fb)
+    return Gate1Result(runs=list(best.runs), role=best.role, ok=ok, feedback=fb, attempts=1)
 
 
 def gate2_for_patch(cfg: Config, B: str, diff: str) -> Gate2Result | None:
