@@ -13,6 +13,7 @@ class LLMConfig:
     api_key_env: str = "FIXASSIST_LLM_KEY"
     temperature: float = 0.2
     max_tokens: int = 4096
+    reasoning_effort: str = ""        # "" = mặc định của model; "low" ≈ tắt thinking (mode agentic, endpoint hỗ trợ)
 
     @property
     def api_key(self) -> str:

@@ -33,7 +33,7 @@ def test_check_tools(toy):
     checks = []
     t = {x.name: x for x in make_check_tools(cfg(toy), toy.path, ["parse_money"], checks)}
     assert t["run_on_base"].invoke({"code": REPRO}).startswith("FAIL (rc=1)")
-    assert not (toy.path / "test_fa_probe.py").exists()                        # worktree của agent vẫn sạch
+    assert not list(toy.path.glob("test_fa_probe*.py"))                      # worktree của agent vẫn sạch
     assert "Accepted" in t["propose_check"].invoke({"kind": "repro", "code": REPRO, "rationale": "r"})
     assert "REJECTED" in t["propose_check"].invoke({"kind": "repro", "code": "def test_x():\n    pass\n",
                                                    "rationale": "r"})

@@ -105,6 +105,13 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
 
 
 def run_agentic(cfg: Config, bug: BugSpec, workdir: Path, **kw) -> AgentState:
+    state: AgentState = {}
     # mỗi vòng ≤ 7 node; dư để không chạm recursion_limit
-    return build_graph(cfg, **kw).invoke({"bug": bug, "workdir": str(workdir)},
-                                         {"recursion_limit": 8 * cfg.max_attempts + 5})
+    for mode, chunk in build_graph(cfg, **kw).stream({"bug": bug, "workdir": str(workdir)},
+                                                      {"recursion_limit": 8 * cfg.max_attempts + 5},
+                                                      stream_mode=["updates", "values"]):
+        if mode == "updates":
+            log.info("[%s] ✔ %s", bug.id, ", ".join(chunk))   # node vừa chạy xong
+        else:
+            state = chunk
+    return state

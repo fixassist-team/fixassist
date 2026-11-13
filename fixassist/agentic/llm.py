@@ -2,7 +2,7 @@
 from __future__ import annotations
 import logging
 from langchain.agents import create_agent
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from ..config import Config
 
@@ -19,8 +19,28 @@ def chat_model(cfg: Config):
                              temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens,
                              timeout=TIMEOUT, max_retries=2)
     from langchain_openai import ChatOpenAI
+    extra = {"reasoning_effort": cfg.llm.reasoning_effort} if cfg.llm.reasoning_effort else {}
     return ChatOpenAI(model=cfg.llm.model, base_url=cfg.llm.base_url, api_key=cfg.llm.api_key or "ollama",
-                      temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens, timeout=TIMEOUT, max_retries=2)
+                      temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens, timeout=TIMEOUT, max_retries=2,
+                      **extra)
+
+
+def _short(v, n: int = 80) -> str:
+    s = " ".join(str(v).split())
+    return s if len(s) <= n else s[:n] + "…"
+
+
+def _log_message(name: str, m) -> None:
+    """INFO: agent gọi tool gì / trả lời cuối; DEBUG: kết quả tool."""
+    if isinstance(m, AIMessage):
+        for tc in m.tool_calls:
+            log.info("%s → %s(%s)", name, tc["name"], ", ".join(f"{k}={_short(v, 40)}" for k, v in tc["args"].items()))
+        if not m.tool_calls:                                     # finish_reason=length: hết max_tokens (thường do thinking)
+            reasoning = ((m.usage_metadata or {}).get("output_token_details") or {}).get("reasoning", "?")
+            log.info("%s ✓ trả lời cuối (finish_reason=%s, reasoning_tokens=%s): %s", name,
+                     m.response_metadata.get("finish_reason"), reasoning, _short(m.text))
+    elif isinstance(m, ToolMessage):
+        log.debug("%s ← %s: %s", name, m.name, _short(m.content, 200))
 
 
 def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent") -> tuple[str, int]:
@@ -30,6 +50,8 @@ def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent"
     try:
         for st in agent.stream({"messages": [{"role": "user", "content": prompt}]}, {"recursion_limit": max_steps},
                                stream_mode="values"):
+            for m in st["messages"][len(msgs):]:                 # chỉ log message mới
+                _log_message(name, m)
             msgs = st["messages"]
     except GraphRecursionError:
         log.warning("%s hết %d bước, dùng kết quả đến thời điểm này", name, max_steps)
