@@ -1,6 +1,6 @@
 from fixassist.config import Config
 from fixassist.schema import GeneratedCheck
-from fixassist.validate.fixed import changed_functions, gate1_from_checks, precheck
+from fixassist.validate.fixed import changed_functions, gate1_for_checks, precheck
 from fixassist.validate.generated import judge_base, judge_patch, lint_check, run_at
 
 REPRO = "from m.calc import parse_money\n\ndef test_r():\n    assert parse_money('1.234.567') == 1234567\n"
@@ -70,10 +70,11 @@ def test_checks_contract_and_gate1(toy):
     for k in valid:
         judge_patch(k)
     assert [k.role for k in valid] == ["bug_discriminating", "preserved"]
-    g1 = gate1_from_checks(checks)
+    g1 = gate1_for_checks(c, toy.B, toy.diff(*FIX), checks)                     # gate1_bsg.gate1 dùng chung
     assert g1.ok and [r.state for r in g1.runs] == ["B", "S"]
 
 
-def test_gate1_without_valid_repro():
-    g1 = gate1_from_checks([GeneratedCheck("repro", WEAK, valid=False), GeneratedCheck("preserve", PRESERVE, valid=True)])
+def test_gate1_without_valid_repro(toy):
+    g1 = gate1_for_checks(cfg(toy), toy.B, toy.diff(*FIX),
+                          [GeneratedCheck("repro", WEAK, valid=False), GeneratedCheck("preserve", PRESERVE, valid=True)])
     assert not g1.ok and "reproduction" in g1.feedback

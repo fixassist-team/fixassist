@@ -36,7 +36,7 @@ def test_good_fix_is_proposed(toy):
 def test_wrong_fix_gets_feedback_and_checks_are_reused(toy):
     s, fbs, vc = run(toy, [toy.diff(*NOOP), toy.diff(*FIX)], [("repro", REPRO)])
     assert s["proposed"] and s["attempt"] == 2
-    assert "still FAILS" in fbs[1] and len(vc) == 1                               # validator chỉ chạy 1 lần
+    assert "vẫn FAIL" in fbs[1] and len(vc) == 1                                  # validator chỉ chạy 1 lần
     assert s["patch"].tokens == 25                                              # cộng dồn 2 vòng fixer + validator
 
 

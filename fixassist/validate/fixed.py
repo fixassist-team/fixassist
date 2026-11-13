@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from ..ci.gate_mr import analyze
 from ..config import Config
+from ..gate1_bsg.gate import gate1
 from ..gate1_bsg.worktree import Worktree
 from ..schema import Gate1Result, Gate2Result, GeneratedCheck, TestRun
 
@@ -79,17 +80,19 @@ def check_run(c: GeneratedCheck, state: str) -> TestRun | None:
     return next((r for r in c.runs if r.state == state), None)
 
 
-def gate1_from_checks(checks: list[GeneratedCheck]) -> Gate1Result:
-    """Cổng 1 trên các check repro hợp lệ (đã FAIL@B): ok khi có ≥1 check PASS@S → bug_discriminating."""
+def best_repro(checks: list[GeneratedCheck]) -> GeneratedCheck | None:
+    """Test repro làm bằng chứng: ưu tiên check đã FAIL@B và PASS@S, không có thì check repro hợp lệ đầu tiên."""
     repro = [c for c in checks if c.kind == "repro" and c.valid]
-    if not repro:
+    return next((c for c in repro if c.role == "bug_discriminating"), repro[0] if repro else None)
+
+
+def gate1_for_checks(cfg: Config, B: str, diff: str, checks: list[GeneratedCheck]) -> Gate1Result:
+    """Cổng 1 dùng chung với engine procedural (`gate1_bsg.gate1`), chạy trên test repro tốt nhất."""
+    c = best_repro(checks)
+    if c is None:
         return Gate1Result(runs=[], role="error", ok=False,
                            feedback="No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.")
-    best = next((c for c in repro if c.role == "bug_discriminating"), repro[0])
-    ok = best.role == "bug_discriminating"
-    s = check_run(best, "S")
-    fb = "" if ok else "The patch does not fix the bug: the reproduction test still FAILS after the patch:\n" + (s.log_tail[-800:] if s else "")
-    return Gate1Result(runs=list(best.runs), role=best.role, ok=ok, feedback=fb)
+    return gate1(cfg, cfg.repo, B, diff, c.code)
 
 
 def gate2_for_patch(cfg: Config, B: str, diff: str) -> Gate2Result | None:
