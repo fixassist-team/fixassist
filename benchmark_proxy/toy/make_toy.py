@@ -60,19 +60,19 @@ def main():
         print("đã có", REPO); return
     REPO.mkdir(parents=True)
     git("init", "-q"); git("config", "user.email", "toy@local"); git("config", "user.name", "toy")
-    (REPO / "toy_claim").mkdir(); (REPO / "toy_claim/__init__.py").write_text("")
-    (REPO / "conftest.py").write_text("")   # để pytest thêm root repo vào sys.path
+    (REPO / "toy_claim").mkdir(); (REPO / "toy_claim/__init__.py").write_text("", encoding="utf-8")
+    (REPO / "conftest.py").write_text("", encoding="utf-8")   # để pytest thêm root repo vào sys.path
     for f, c in BUGGY.items():
-        (REPO / f).write_text(c)
+        (REPO / f).write_text(c, encoding="utf-8")
     git("add", "-A"); git("commit", "-qm", "init (buggy)")
     for bid, f, issue, fixed, test in FIXES:
         B = git("rev-parse", "HEAD")
-        (REPO / f).write_text(fixed); git("commit", "-qam", f"fix {bid}")
+        (REPO / f).write_text(fixed, encoding="utf-8"); git("commit", "-qam", f"fix {bid}")
         G = git("rev-parse", "HEAD")
         d = BUGS / bid; d.mkdir(parents=True, exist_ok=True)
         (d / "bug.json").write_text(json.dumps(dict(id=bid, repo="toy-claim", B=B, G=G, files=[f], issue_text=issue),
-                                               ensure_ascii=False, indent=2))
-        (d / "test_g.py").write_text(test)
+                                               ensure_ascii=False, indent=2), encoding="utf-8")
+        (d / "test_g.py").write_text(test, encoding="utf-8")
     print(REPO)
 
 
