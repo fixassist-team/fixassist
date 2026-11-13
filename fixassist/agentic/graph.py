@@ -14,7 +14,7 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 from ..config import Config
 from ..schema import BugSpec, Gate1Result, Gate2Result, GeneratedCheck, Patch
-from ..validate.fixed import gate1_from_checks, gate2_for_patch, precheck
+from ..validate.fixed import gate1_for_checks, gate2_for_patch, precheck
 from ..validate.generated import judge_base, judge_patch, regression_feedback, run_at
 
 log = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
         return {}
 
     def n_gate1(s: AgentState):
-        return {"gate1": gate1_from_checks(s["checks"])}
+        return {"gate1": gate1_for_checks(cfg, s["bug"].B, s["patch"].diff, s["checks"])}
 
     def n_gate2(s: AgentState):
         return {"gate2": gate2_for_patch(cfg, s["bug"].B, s["patch"].diff)}
