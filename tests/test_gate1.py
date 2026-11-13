@@ -193,3 +193,44 @@ def test_successful_run_records_single_attempt(fake_env, monkeypatch):
     monkeypatch.setattr(gatemod, "run_tests", good)
     r = gate1(_cfg(), "repo", "B", "diff", "code", retries=3)
     assert r.role == "bug_discriminating" and r.ok and r.attempts == 1
+
+
+# ---- Nhánh G=None cho chạy thật (#24): không có bản sửa gốc → không đánh giá "misleading" ----
+
+def test_classify_without_g_skips_misleading():
+    """Khi thiếu G, bộ ba (FAIL@B, PASS@S) phải là bug_discriminating — KHÔNG thể là misleading.
+    Các vai còn lại vẫn phân đúng mà không cần G."""
+    assert classify(t("B", False), t("S", True)) == "bug_discriminating"   # không có G → không misleading
+    assert classify(t("B", False), t("S", True), None) == "bug_discriminating"
+    assert classify(t("B", True), t("S", True)) == "regression_only"
+    assert classify(t("B", False), t("S", False)) == "failing"
+    # Cùng dữ liệu B/S nhưng CÓ G fail → mới là misleading (đối chứng, chứng tỏ G mới mở nhánh này)
+    assert classify(t("B", False), t("S", True), t("G", False)) == "misleading"
+
+
+def test_gate1_without_g_runs_only_b_and_s(fake_env, monkeypatch):
+    """gate1 với G=None chỉ chạy B và S (không dựng worktree cho G) và trả bug_discriminating."""
+    seen = []
+
+    def rec(cfg, wd, tf, st):
+        seen.append(st)
+        return TestRun(state=st, passed=(st != "B"), returncode=(1 if st == "B" else 0), seconds=0)
+
+    monkeypatch.setattr(gatemod, "run_tests", rec)
+    r = gate1(_cfg(), "repo", "B", "diff", "code", G=None)      # chạy thật: không có G
+    assert seen == ["B", "S"]                                   # KHÔNG chạy state G
+    assert [run.state for run in r.runs] == ["B", "S"]
+    assert r.role == "bug_discriminating" and r.ok
+
+
+def test_gate1_with_g_detects_misleading(fake_env, monkeypatch):
+    """Đối chứng: khi CÓ G và test FAIL@G, gate1 phát hiện 'misleading' (nhánh G vẫn hoạt động)."""
+    def rec(cfg, wd, tf, st):
+        # FAIL@B, PASS@S, FAIL@G
+        passed = st == "S"
+        return TestRun(state=st, passed=passed, returncode=(0 if passed else 1), seconds=0)
+
+    monkeypatch.setattr(gatemod, "run_tests", rec)
+    r = gate1(_cfg(), "repo", "B", "diff", "code", G="Gsha")
+    assert [run.state for run in r.runs] == ["B", "S", "G"]
+    assert r.role == "misleading" and not r.ok
