@@ -3,7 +3,7 @@ python run.py --config configs/proxy.yaml --bug mc_001 --mode gate+feedback
 python run.py --config configs/proxy.yaml --all --modes no-gate,gate,gate+feedback --seeds 3
 """
 from __future__ import annotations
-import argparse, subprocess, time
+import argparse, logging, subprocess, time
 from pathlib import Path
 from fixassist.config import Config
 from fixassist.schema import BugSpec, BugResult
@@ -77,7 +77,13 @@ def main():
     ap.add_argument("--mode", default="gate+feedback", choices=MODES)
     ap.add_argument("--modes")
     ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("-v", "--verbose", action="count", default=0, help="-v: tiến độ từng bước; -vv: thêm kết quả tool")
     a = ap.parse_args()
+    if a.verbose:
+        logging.basicConfig(level=logging.DEBUG if a.verbose > 1 else logging.INFO,
+                            format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
+        for n in ("httpx", "httpx2", "httpcore", "openai", "anthropic", "langsmith"):   # log HTTP thô, rất ồn
+            logging.getLogger(n).setLevel(logging.WARNING)
     cfg = Config.load(a.config)
     bugs = sorted(Path(cfg.bugs_dir).iterdir()) if a.all else [Path(cfg.bugs_dir) / a.bug]
     modes = a.modes.split(",") if a.modes else [a.mode]
