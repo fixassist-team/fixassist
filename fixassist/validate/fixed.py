@@ -51,25 +51,35 @@ class Precheck:
     changed: list[str] = field(default_factory=list)    # hàm bị patch sửa → check sinh ra không được mock
 
 
+def _syntax_error(wt: Path) -> str:
+    """Lỗi cú pháp đầu tiên trong các file .py đã sửa ở index ("" nếu không có)."""
+    files = _git(wt, "diff", "--cached", "--name-only", "--diff-filter=AMR").stdout.decode("utf-8").split()
+    for f in (f for f in files if f.endswith(".py")):
+        try:
+            compile(_git(wt, "show", f":{f}").stdout.decode("utf-8", errors="replace"), f, "exec")
+        except SyntaxError as e:
+            return f"syntax error after the patch: {f}:{e.lineno}: {e.msg}"
+    return ""
+
+
 def precheck(cfg: Config, B: str, diff: str) -> Precheck:
-    """Patch áp được tại B (thử thêm --recount vì LLM hay đếm sai số dòng hunk) và file .py sau patch compile được."""
+    """Patch áp được tại B và file .py sau patch compile được. Thử lại với --recount vì LLM hay đếm sai số dòng hunk:
+    sai số dòng có thể làm `git apply` báo lỗi, hoặc báo thành công nhưng cắt cụt hunk → lỗi cú pháp."""
     if not diff.strip():
         return Precheck(error="no ```diff block in the answer")
     with Worktree(cfg.repo, B) as wt:
-        err = apply_diff(wt, diff)
-        if err and not apply_diff(wt, diff, "--recount"):
-            err = ""
+        err = apply_diff(wt, diff) or _syntax_error(wt)
         if err:
-            return Precheck(error="git apply failed: " + err[-600:])
+            _git(wt, "reset", "-q", "--hard")
+            if not apply_diff(wt, diff, "--recount") and not _syntax_error(wt):
+                err = ""
+        if err:
+            return Precheck(error=err[-600:] if err.startswith("syntax error") else "git apply failed: " + err[-600:])
         canon = _git(wt, "diff", "--cached", "--binary").stdout.decode("utf-8", errors="replace")
         files = _git(wt, "diff", "--cached", "--name-only", "--diff-filter=AMR").stdout.decode("utf-8").split()
         changed: list[str] = []
         for f in (f for f in files if f.endswith(".py")):
             after = _git(wt, "show", f":{f}").stdout.decode("utf-8", errors="replace")
-            try:
-                compile(after, f, "exec")
-            except SyntaxError as e:
-                return Precheck(error=f"syntax error after the patch: {f}:{e.lineno}: {e.msg}")
             before = _git(wt, "show", f"HEAD:{f}")
             changed += changed_functions(before.stdout.decode("utf-8", errors="replace") if before.returncode == 0
                                          else "", after)

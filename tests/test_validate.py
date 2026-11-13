@@ -51,6 +51,15 @@ def test_precheck_ok_and_recount(toy):
     assert precheck(cfg(toy), toy.B, bad_counts).error == ""
 
 
+def test_precheck_recount_when_short_hunk_truncates(toy):
+    # LLM khai thiếu số dòng: git apply vẫn "thành công" nhưng cắt cụt hunk → lỗi cú pháp; --recount áp đủ
+    # hunk ở cuối file (không có ngữ cảnh phía sau): các dòng '+' vượt số khai báo bị coi là rác cuối patch, bỏ qua
+    short = ('--- a/m/calc.py\n+++ b/m/calc.py\n@@ -4,4 +4,4 @@\n \n \n def fmt(n: int) -> str:\n'
+             '-    return f"{n:,}"\n+    if n < 0:\n+        return "-" + fmt(-n)\n+    return f"{n:,}"\n')
+    pc = precheck(cfg(toy), toy.B, short)
+    assert pc.error == "" and '+        return "-" + fmt(-n)' in pc.diff
+
+
 def test_precheck_errors(toy):
     assert "```diff" in precheck(cfg(toy), toy.B, "").error
     assert "git apply" in precheck(cfg(toy), toy.B, "--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1 +1 @@\n-nope\n+x\n").error
