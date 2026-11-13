@@ -25,8 +25,9 @@ def propose_patch_agentic(cfg: Config, bug: BugSpec, workdir: Path, feedback: st
     fb = f"Feedback from the previous verification:\n{feedback}\n" if feedback else ""
     prompt = PROMPT.format(issue=bug.issue_text, files="\n".join(f"- {f}" for f in bug.files), feedback=fb)
     t0 = time.time()
-    text, tokens = run_agent(llm or chat_model(cfg), make_read_tools(workdir, cfg.scope_dirs), prompt, MAX_STEPS,
-                             name="fixer")
+    text, tokens, calls = run_agent(llm or chat_model(cfg), make_read_tools(workdir, cfg.scope_dirs), prompt,
+                                    MAX_STEPS, name="fixer")
     diff = parse_diff(text)
     log.info("%s attempt=%d fixer %.1fs → %s", bug.id, attempt, time.time() - t0, "có diff" if diff else "KHÔNG có diff")
-    return Patch(bug_id=bug.id, diff=diff, test_code="", rationale=text[:2000], attempt=attempt, tokens=tokens)
+    return Patch(bug_id=bug.id, diff=diff, test_code="", rationale=text[:2000], attempt=attempt, tokens=tokens,
+                 tool_calls=calls)
