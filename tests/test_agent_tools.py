@@ -60,6 +60,16 @@ def test_fixer_agent_loop(toy):
     assert p.diff == diff and p.tokens == 10 and p.tool_calls == 1 and p.test_code == ""
 
 
+def test_fixer_empty_answer_is_nudged_once(toy):
+    diff = toy.diff(*FIX)
+    tok = {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}
+    llm = Scripted(messages=iter([call("read_file", 1, path="m/calc.py"),
+                                  AIMessage(content="", usage_metadata=tok),            # dừng lượt, không viết gì
+                                  AIMessage(content=f"```diff\n{diff}```", usage_metadata=tok)]))
+    p = propose_patch_agentic(cfg(toy), toy.bug(), toy.path, llm=llm)
+    assert p.diff == diff and p.tokens == 4 and p.tool_calls == 1                       # token gồm cả lượt nhắc
+
+
 def test_validator_agent_loop(toy):
     llm = Scripted(messages=iter([call("run_on_base", 1, code=REPRO),
                                   call("propose_check", 2, kind="repro", code=REPRO, rationale="tái hiện"),
