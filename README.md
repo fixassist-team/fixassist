@@ -40,6 +40,17 @@ git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-clai
 python eval/gate2_eval.py --repo benchmark_repos/mini-claim --out results/gate2_eval.md
 ```
 
+**Cổng 2 lai (rule + LLM)** – cần `pip install -e ".[agentic]"` và key LLM (mục `llm` trong config).
+Rule AST chạy trước; LLM được hỏi khi rule ra HIGH/REVIEW/INCONCLUSIVE (tuỳ chọn cả LOW) để bắt lỗi ngữ nghĩa rule
+không thấy (đổi thứ tự tham số, đổi kiểu trả về...) và kiểm chứng nhãn HIGH.
+- Nâng nhãn: confidence ≥ `--min-conf` (0.6); ra HIGH phải chỉ đúng `file:line` caller có thật.
+- Hạ HIGH: confidence ≥ `--min-conf-down` (0.9) **và** chỉ rõ mọi caller rule đánh HIGH là an toàn; hạ tối đa về REVIEW.
+- Các nhãn khác không bị hạ; LLM lỗi → giữ nhãn rule.
+```bash
+python -m fixassist.ci.gate_mr --repo ... --base <B> --head <G> --llm --config configs/proxy.yaml
+python eval/gate2_eval.py --repo benchmark_repos/mini-claim --llm --config configs/proxy.yaml --consult REVIEW,INCONCLUSIVE,LOW
+```
+
 ## Cấu trúc & owner
 | Đường dẫn | Owner |
 |---|---|
