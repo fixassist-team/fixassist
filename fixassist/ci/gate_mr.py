@@ -41,7 +41,9 @@ def diff_between(repo: str | Path, base: str, head: str) -> str:
     return r.stdout
 
 
-def analyze(repo: str | Path, base: str, diff: str, scope_dirs: list[str] | None = None) -> MRAnalysis:
+def analyze(repo: str | Path, base: str, diff: str, scope_dirs: list[str] | None = None,
+            gate=gate2) -> MRAnalysis:
+    """`gate(repo, before, after, scope_dirs)`: Cổng 2 rule (mặc định) hoặc bản lai rule + LLM."""
     """Áp `diff` lên worktree tại `base`, rồi chạy gate2 với file trước/sau. Caller được tìm trên code sau patch."""
     repo = Path(repo).resolve()
     if not diff.strip():
@@ -77,7 +79,7 @@ def analyze(repo: str | Path, base: str, diff: str, scope_dirs: list[str] | None
             if status.startswith("M"):
                 after[old] = _show(wt, "", old) or ""                   # `git show :path` = bản trong index
             # D (xoá) / R (đổi tên): không có `after` cho path cũ → gate2 báo "file removed"
-        a.result = gate2(wt, before, after, scope_dirs)
+        a.result = gate(wt, before, after, scope_dirs)
         return a
 
 
@@ -109,6 +111,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mock-dir", default="results/mr_notes", help="nơi mock client ghi note")
     p.add_argument("--scope-dir", action="append", default=None, help="chỉ tìm caller trong thư mục này (lặp được)")
     p.add_argument("--out", help="ghi báo cáo ra file thay vì chỉ in")
+    p.add_argument("--llm", action="store_true", help="Cổng 2 lai: hỏi thêm LLM ở ca rule yếu (cần --config)")
+    p.add_argument("--config", default="configs/proxy.yaml", help="config chứa mục llm")
+    p.add_argument("--consult", default="HIGH,REVIEW,INCONCLUSIVE", help="hỏi LLM khi rule ra các nhãn này")
+    p.add_argument("--min-conf", type=float, default=0.6, help="ngưỡng confidence để LLM được NÂNG nhãn")
+    p.add_argument("--min-conf-down", type=float, default=0.9, help="ngưỡng confidence để LLM được HẠ nhãn HIGH")
     args = p.parse_args(argv)
 
     if (args.post or (args.gitlab_url and not args.head and not args.diff_file)) and not (args.project and args.mr):
@@ -136,7 +143,17 @@ def main(argv: list[str] | None = None) -> int:
     else:
         p.error("cần --head, --diff-file, hoặc --gitlab-url + --project + --mr")
 
-    body = render(analyze(args.repo, base, diff, args.scope_dir), title)
+    gate = gate2
+    if args.llm:
+        from ..config import Config
+        from ..gate2_impact.llm_judge import gate2_hybrid, judge_from_config
+        judge = judge_from_config(Config.load(args.config))
+        consult = tuple(x.strip().upper() for x in args.consult.split(","))
+
+        def gate(repo, before, after, scope):
+            return gate2_hybrid(repo, before, after, scope, judge=judge, consult=consult, min_conf=args.min_conf,
+                                min_conf_down=args.min_conf_down)
+    body = render(analyze(args.repo, base, diff, args.scope_dir, gate=gate), title)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(body)

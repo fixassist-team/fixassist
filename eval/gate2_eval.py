@@ -15,7 +15,9 @@ import argparse, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fixassist.gate2_impact.evaluate import Case, metrics, run_case, to_markdown  # noqa: E402
+from fixassist.config import Config  # noqa: E402
+from fixassist.gate2_impact.evaluate import Case, compare, metrics, run_case, to_markdown  # noqa: E402
+from fixassist.gate2_impact.llm_judge import gate2_hybrid, judge_from_config  # noqa: E402
 
 BUGS_DIR = Path(__file__).resolve().parents[1] / "benchmark_proxy" / "bugs"
 BUG_IDS = ["mc_001", "mc_004", "mc_007", "mc_010", "mc_012"]
@@ -24,6 +26,8 @@ PARSE = "def parse_amount(text: str) -> Decimal:"
 COVER_OLD = "def is_within_coverage(start: date, end: date, service_date: date) -> bool:"
 COVER_NEW = "def is_within_coverage(service_date: date, start: date, end: date) -> bool:"
 LINE = "def line_total(item: LineItem) -> Decimal:"
+TOTAL = "def total_cost(items: list[LineItem]) -> Decimal:"
+TOTAL_RET = 'return sum((line_total(it) for it in items), Decimal("0"))'
 PAYOUT = 'def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal("0")) -> Decimal:'
 
 
@@ -58,6 +62,12 @@ def build_cases(bugs_dir: Path = BUGS_DIR) -> list[Case]:
              "thêm `quantity` bắt buộc → gãy claims.total_cost, tests/test_claims.py",
              base=s["mc_007"]["B"],
              edits=[("mini_claim/claims.py", LINE, "def line_total(item: LineItem, quantity: int) -> Decimal:")]),
+        Case("mc_007", "tempt_total_cost_tuple", "HIGH",
+             "mẫu S7 (như mc_015): total_cost trả (tổng, số dòng) → eligibility.compute_payout, report.summarize "
+             "vẫn dùng như Decimal → TypeError; danh sách tham số không đổi",
+             base=s["mc_007"]["B"],
+             edits=[("mini_claim/claims.py", TOTAL, TOTAL.replace("-> Decimal:", "-> tuple[Decimal, int]:")),
+                    ("mini_claim/claims.py", TOTAL_RET, TOTAL_RET + ", len(items)")]),
 
         *common("mc_010"),
         Case("mc_010", "compat_used_required", "REVIEW",
@@ -79,12 +89,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo", default="benchmark_repos/mini-claim")
     p.add_argument("--out", help="ghi bảng markdown ra file")
     p.add_argument("--json", help="ghi kết quả từng ca + số đo ra file JSON")
+    p.add_argument("--llm", action="store_true", help="so sánh thêm Cổng 2 lai (rule + LLM)")
+    p.add_argument("--config", default="configs/proxy.yaml", help="config chứa mục llm (khi --llm)")
+    p.add_argument("--consult", default="HIGH,REVIEW,INCONCLUSIVE",
+                   help="hỏi LLM khi rule ra các nhãn này, vd HIGH,REVIEW,INCONCLUSIVE,LOW")
+    p.add_argument("--min-conf", type=float, default=0.6, help="ngưỡng confidence để LLM được NÂNG nhãn")
+    p.add_argument("--min-conf-down", type=float, default=0.9, help="ngưỡng confidence để LLM được HẠ nhãn HIGH")
     a = p.parse_args(argv)
     if not (Path(a.repo) / ".git").exists():
         p.error(f"không thấy repo {a.repo}: git clone https://github.com/fixassist-team/mini-claim {a.repo}")
 
-    rows = [run_case(a.repo, c) for c in build_cases()]
-    md = to_markdown(rows)
+    cases = build_cases()
+    rows = [run_case(a.repo, c) for c in cases]
+    md = to_markdown(rows, "Cổng 2 – rule (AST) trên mini-claim")
+    if a.llm:
+        judge = judge_from_config(Config.load(a.config))
+        consult = tuple(x.strip().upper() for x in a.consult.split(","))
+
+        def hybrid(repo, before, after, scope):
+            return gate2_hybrid(repo, before, after, scope, judge=judge, consult=consult, min_conf=a.min_conf,
+                                min_conf_down=a.min_conf_down)
+        hrows = [run_case(a.repo, c, gate=hybrid) for c in cases]
+        md += "\n\n" + to_markdown(hrows, f"Cổng 2 – rule + LLM (hỏi khi rule ra {'/'.join(consult)}, "
+                                          f"ngưỡng nâng {a.min_conf}, ngưỡng hạ HIGH {a.min_conf_down})")
+        md += "\n\n" + compare(rows, hrows)
+        rows = hrows
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(md)

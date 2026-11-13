@@ -8,7 +8,7 @@ Caller được tìm trên code SAU patch (worktree tại head / base + edits), 
 Lớp dương tính = HIGH (patch làm gãy caller). precision = TP/(TP+FP), recall = TP/(TP+FN).
 """
 from __future__ import annotations
-import subprocess
+import re, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from ..gate1_bsg.worktree import Worktree
@@ -55,14 +55,15 @@ def apply_edits(src: str, edits: list[tuple[str, str]]) -> str:
     return src
 
 
-def run_case(repo: str | Path, c: Case, scope_dirs: list[str] | None = None) -> Row:
+def run_case(repo: str | Path, c: Case, scope_dirs: list[str] | None = None, gate=gate2) -> Row:
+    """`gate(repo, before, after, scope_dirs)`: mặc định Cổng 2 rule; truyền bản lai (llm_judge) để so sánh."""
     repo = Path(repo).resolve()
     if c.head:
         files = [f for f in _git(repo, "diff", "--name-only", c.base, c.head).split() if f.endswith(".py")]
         with Worktree(repo, c.head) as wt:
             before = {f: _git(repo, "show", f"{c.base}:{f}") for f in files}
             after = {f: _git(repo, "show", f"{c.head}:{f}") for f in files}
-            res = gate2(wt, before, after, scope_dirs)
+            res = gate(wt, before, after, scope_dirs)
     else:
         by_file: dict[str, list[tuple[str, str]]] = {}
         for f, old, new in c.edits:
@@ -72,7 +73,7 @@ def run_case(repo: str | Path, c: Case, scope_dirs: list[str] | None = None) -> 
             after = {f: apply_edits(before[f], eds) for f, eds in by_file.items()}
             for f, src in after.items():
                 (wt / f).write_text(src, encoding="utf-8")
-            res = gate2(wt, before, after, scope_dirs)
+            res = gate(wt, before, after, scope_dirs)
     n_high = sum(c_.count("[HIGH]") for it in res.items for c_ in it.callers)
     return Row(case=c, predicted=res.label, n_high_callers=n_high, hints=caller_hints(res), reasons=res.reasons)
 
@@ -90,6 +91,37 @@ def metrics(rows: list[Row]) -> dict:
 
 def _fmt(x: float | None) -> str:
     return "–" if x is None else f"{x:.2f}"
+
+
+_TOKENS = re.compile(r"^LLM: .*\[tokens=(\d+)\]$")
+
+
+def llm_usage(rows: list[Row]) -> tuple[int, int]:
+    """(số ca có gọi LLM, tổng tokens) – đọc từ dòng 'LLM: ... [tokens=N]' trong reasons."""
+    hits = [int(m.group(1)) for r in rows for x in r.reasons if (m := _TOKENS.match(x))]
+    return len(hits), sum(hits)
+
+
+def compare(rule: list[Row], hybrid: list[Row]) -> str:
+    """Bảng so sánh rule vs rule+LLM trên cùng bộ ca."""
+    a, b = metrics(rule), metrics(hybrid)
+    calls, tokens = llm_usage(hybrid)
+    lines = ["### So sánh rule vs rule + LLM", "",
+             "| Cổng 2 | TP | FP | FN | TN | Precision | Recall | F1 | Đúng nhãn | Lần gọi LLM | Tokens |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for name, m, c, t in (("rule", a, 0, 0), ("rule + LLM", b, calls, tokens)):
+        lines.append(f"| {name} | {m['TP']} | {m['FP']} | {m['FN']} | {m['TN']} | {_fmt(m['precision'])} | "
+                     f"{_fmt(m['recall'])} | {_fmt(m['f1'])} | {_fmt(m['label_accuracy'])} | {c} | {t} |")
+    changed = [(x, y) for x, y in zip(rule, hybrid) if x.predicted != y.predicted]
+    if changed:
+        lines += ["", "**Ca LLM đổi nhãn:**"]
+        for x, y in changed:
+            ok = "✅ đúng hơn" if y.predicted == y.case.expected else ("❌ sai hơn" if x.predicted == x.case.expected
+                                                                      else "↔ vẫn sai")
+            llm = next((r for r in y.reasons if r.startswith("LLM: ")), "")
+            lines.append(f"- `{y.case.bug}/{y.case.name}` (đúng: {y.case.expected}): {x.predicted} → "
+                         f"{y.predicted} {ok}. {llm}")
+    return "\n".join(lines)
 
 
 def to_markdown(rows: list[Row], title: str = "Cổng 2 trên mini-claim") -> str:
