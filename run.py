@@ -84,7 +84,7 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--bug")
     ap.add_argument("--all", action="store_true")
-    ap.add_argument("--engine", default="procedural", choices=ENGINES)
+    ap.add_argument("--engine", default="agentic", choices=ENGINES)
     ap.add_argument("--engines", help="nhiều engine, vd procedural,agentic")
     ap.add_argument("--mode", default="gate+feedback", choices=MODES)
     ap.add_argument("--modes")
