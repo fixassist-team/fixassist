@@ -33,7 +33,8 @@ class Patch:
     test_code: str              # test tái hiện do agent viết
     rationale: str = ""
     attempt: int = 1
-    tokens: int = 0
+    tokens: int = 0             # tổng mọi lần gọi LLM của bug (mọi vòng, mọi agent)
+    tool_calls: int = 0         # tổng số lần gọi tool (engine procedural: 0)
 
 
 @dataclass

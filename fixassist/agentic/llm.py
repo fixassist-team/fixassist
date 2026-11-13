@@ -43,8 +43,8 @@ def _log_message(name: str, m) -> None:
         log.debug("%s ← %s: %s", name, m.name, _short(m.content, 200))
 
 
-def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent") -> tuple[str, int]:
-    """Chạy agent tới khi trả lời cuối hoặc hết `max_steps` bước graph. Trả (câu trả lời cuối, tổng token)."""
+def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent") -> tuple[str, int, int]:
+    """Chạy agent tới khi trả lời cuối hoặc hết `max_steps` bước graph. Trả (câu trả lời cuối, tổng token, số tool call)."""
     agent = create_agent(llm, tools, name=name)
     msgs: list = []
     try:
@@ -58,5 +58,6 @@ def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent"
     ais = [m for m in msgs if isinstance(m, AIMessage)]
     text = next((str(m.text or "") for m in reversed(ais) if not m.tool_calls), "")
     tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ais)
-    log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens", name, len(ais), sum(len(m.tool_calls) for m in ais), tokens)
-    return text, tokens
+    calls = sum(len(m.tool_calls) for m in ais)
+    log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens", name, len(ais), calls, tokens)
+    return text, tokens, calls

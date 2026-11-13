@@ -57,12 +57,12 @@ def test_fixer_agent_loop(toy):
                                   AIMessage(content=f"Nháp:\n```diff\nbỏ\n```\nBản cuối:\n```diff\n{diff}```",
                                             usage_metadata={"input_tokens": 5, "output_tokens": 5, "total_tokens": 10})]))
     p = propose_patch_agentic(cfg(toy), toy.bug(), toy.path, llm=llm)
-    assert p.diff == diff and p.tokens == 10 and p.test_code == ""
+    assert p.diff == diff and p.tokens == 10 and p.tool_calls == 1 and p.test_code == ""
 
 
 def test_validator_agent_loop(toy):
     llm = Scripted(messages=iter([call("run_on_base", 1, code=REPRO),
                                   call("propose_check", 2, kind="repro", code=REPRO, rationale="tái hiện"),
                                   AIMessage(content="Đã đề xuất 1 check")]))
-    checks, _ = generate_checks(cfg(toy), toy.bug(), toy.path, "diff", ["parse_money"], llm=llm)
-    assert [(c.kind, c.rationale, c.valid) for c in checks] == [("repro", "tái hiện", None)]
+    checks, _, calls = generate_checks(cfg(toy), toy.bug(), toy.path, "diff", ["parse_money"], llm=llm)
+    assert [(c.kind, c.rationale, c.valid) for c in checks] == [("repro", "tái hiện", None)] and calls == 2

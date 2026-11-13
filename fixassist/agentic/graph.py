@@ -36,7 +36,7 @@ class AgentState(TypedDict, total=False):
 
 def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable | None = None):
     """`fixer(cfg, bug, workdir, feedback, attempt) -> Patch`,
-    `validator(cfg, bug, workdir, diff, changed) -> (checks, tokens)`; mặc định là 2 agent LangChain."""
+    `validator(cfg, bug, workdir, diff, changed) -> (checks, tokens, tool_calls)`; mặc định là 2 agent LangChain."""
     if fixer is None:
         from .fixer import propose_patch_agentic as fixer
     if validator is None:
@@ -47,7 +47,10 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
 
     def n_fixer(s: AgentState):
         k = s.get("attempt", 0) + 1
-        return {"attempt": k, "patch": fixer(cfg, s["bug"], Path(s["workdir"]), s.get("feedback", ""), attempt=k)}
+        p = fixer(cfg, s["bug"], Path(s["workdir"]), s.get("feedback", ""), attempt=k)
+        if "patch" in s:                                         # token / tool call cộng dồn qua mọi vòng
+            p = replace(p, tokens=p.tokens + s["patch"].tokens, tool_calls=p.tool_calls + s["patch"].tool_calls)
+        return {"attempt": k, "patch": p}
 
     def n_precheck(s: AgentState):
         pc = precheck(cfg, s["bug"].B, s["patch"].diff)
@@ -61,12 +64,13 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
         old = s.get("checks", [])
         if any(c.valid and c.kind == "repro" for c in old):     # hợp đồng B không phụ thuộc patch → dùng lại
             return {}
-        new, tokens = validator(cfg, s["bug"], Path(s["workdir"]), s["patch"].diff, s.get("changed", []))
+        new, tokens, calls = validator(cfg, s["bug"], Path(s["workdir"]), s["patch"].diff, s.get("changed", []))
         todo = [c for c in new if c.valid is None]               # check bị lint từ chối không chạy
         run_at(cfg, s["bug"].B, todo)
         for c in todo:
             judge_base(c)
-        return {"checks": old + new, "patch": replace(s["patch"], tokens=s["patch"].tokens + tokens)}
+        return {"checks": old + new, "patch": replace(s["patch"], tokens=s["patch"].tokens + tokens,
+                                                      tool_calls=s["patch"].tool_calls + calls)}
 
     def n_run_checks(s: AgentState):
         valid = [c for c in s["checks"] if c.valid]

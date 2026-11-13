@@ -19,7 +19,7 @@ def run(toy, diffs, checks, attempts=3):
 
     def validator(c, b, wd, diff, changed):
         validator_calls.append(changed)
-        return [GeneratedCheck(kind, code) for kind, code in checks], 5
+        return [GeneratedCheck(kind, code) for kind, code in checks], 5, 2
 
     s = run_agentic(cfg(toy, attempts), toy.bug(), toy.path, fixer=fixer, validator=validator)
     return s, feedbacks, validator_calls
@@ -30,13 +30,14 @@ def test_good_fix_is_proposed(toy):
     assert s["proposed"] and s["attempt"] == 1 and vc == [["parse_money"]]
     assert s["gate1"].role == "bug_discriminating" and s["gate2"].label == "LOW"
     assert [c.role for c in s["checks"]] == ["bug_discriminating", "preserved"]
-    assert s["patch"].tokens == 15                                              # fixer + validator
+    assert s["patch"].tokens == 15 and s["patch"].tool_calls == 2               # fixer + validator
 
 
 def test_wrong_fix_gets_feedback_and_checks_are_reused(toy):
     s, fbs, vc = run(toy, [toy.diff(*NOOP), toy.diff(*FIX)], [("repro", REPRO)])
     assert s["proposed"] and s["attempt"] == 2
     assert "still FAILS" in fbs[1] and len(vc) == 1                               # validator chỉ chạy 1 lần
+    assert s["patch"].tokens == 25                                              # cộng dồn 2 vòng fixer + validator
 
 
 def test_regression_blocks_proposal(toy):
