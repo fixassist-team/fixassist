@@ -1,13 +1,13 @@
-"""Bộ validate CỐ ĐỊNH (code thường, luôn chạy, LLM không bỏ qua được): precheck → Cổng 1 → Cổng 2."""
+"""Bộ validate CỐ ĐỊNH (code thường, luôn chạy, LLM không bỏ qua được): precheck → Cổng 1.
+Cổng 1 gọi đúng `gate1_bsg.gate1` như engine procedural; Cổng 2 + test_g chạy chung trong run.py."""
 from __future__ import annotations
 import ast, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from ..ci.gate_mr import analyze
 from ..config import Config
 from ..gate1_bsg.gate import gate1
 from ..gate1_bsg.worktree import Worktree
-from ..schema import Gate1Result, Gate2Result, GeneratedCheck, TestRun
+from ..schema import Gate1Result, GeneratedCheck, TestRun
 
 _FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -93,7 +93,3 @@ def gate1_for_checks(cfg: Config, B: str, diff: str, checks: list[GeneratedCheck
         return Gate1Result(runs=[], role="error", ok=False,
                            feedback="No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.")
     return gate1(cfg, cfg.repo, B, diff, c.code)
-
-
-def gate2_for_patch(cfg: Config, B: str, diff: str) -> Gate2Result | None:
-    return analyze(cfg.repo, B, diff, cfg.scope_dirs).result

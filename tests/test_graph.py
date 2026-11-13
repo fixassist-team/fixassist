@@ -10,7 +10,7 @@ NOOP = ("return int(float(s))", "return int(float(s.strip()))")                 
 BREAK = ("return int(float(s))", "return int(s.replace('.', '')) if '.' in s else 0")   # sửa lỗi nhưng phá hành vi cũ
 
 
-def run(toy, diffs, checks, attempts=3):
+def run(toy, diffs, checks, attempts=3, gated=True):
     feedbacks, validator_calls = [], []
 
     def fixer(c, b, wd, feedback, attempt):
@@ -21,14 +21,14 @@ def run(toy, diffs, checks, attempts=3):
         validator_calls.append(changed)
         return [GeneratedCheck(kind, code) for kind, code in checks], 5, 2
 
-    s = run_agentic(cfg(toy, attempts), toy.bug(), toy.path, fixer=fixer, validator=validator)
+    s = run_agentic(cfg(toy, attempts), toy.bug(), toy.path, fixer=fixer, validator=validator, gated=gated)
     return s, feedbacks, validator_calls
 
 
 def test_good_fix_is_proposed(toy):
     s, fbs, vc = run(toy, [toy.diff(*FIX)], [("repro", REPRO), ("preserve", PRESERVE)])
     assert s["proposed"] and s["attempt"] == 1 and vc == [["parse_money"]]
-    assert s["gate1"].role == "bug_discriminating" and s["gate2"].label == "LOW"
+    assert s["gate1"].role == "bug_discriminating" and [r.state for r in s["gate1"].runs] == ["B", "S"]
     assert [c.role for c in s["checks"]] == ["bug_discriminating", "preserved"]
     assert s["patch"].tokens == 15 and s["patch"].tool_calls == 2               # fixer + validator
 
@@ -59,3 +59,8 @@ def test_unusable_diff_goes_back_to_fixer(toy):
 def test_unusable_diff_on_last_attempt_ends(toy):
     s, fbs, vc = run(toy, [""], [("repro", REPRO)], attempts=1)
     assert not s["proposed"] and s["precheck_error"] and vc == []
+
+
+def test_no_gate_stops_after_validator(toy):
+    s, fbs, vc = run(toy, [toy.diff(*FIX)], [("repro", REPRO)], gated=False)
+    assert len(vc) == 1 and "gate1" not in s and s["checks"][0].valid and s["checks"][0].role == ""
