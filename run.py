@@ -13,6 +13,7 @@ from fixassist.agent import propose_patch
 from fixassist.gate1_bsg import Worktree, gate1, run_tests
 from fixassist.gate2_impact import gate2
 from fixassist.ci.report import to_markdown
+from fixassist.validate.fixed import precheck
 from fixassist.validate.generated import regression_feedback
 
 ENGINES = ("procedural", "agentic")
@@ -32,6 +33,9 @@ def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
     for k in range(1, attempts + 1):
         patch = propose_patch(cfg, bug, wt, feedback, attempt=k)
         tokens += patch.tokens
+        pc = precheck(cfg, bug.B, patch.diff)       # chuẩn hoá diff (--recount) như engine agentic, cùng cách áp
+        if not pc.error:
+            patch = replace(patch, diff=pc.diff)
         if mode == "no-gate":
             break
         g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
