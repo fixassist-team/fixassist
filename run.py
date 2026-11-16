@@ -45,9 +45,12 @@ def run_bug(cfg: Config, bug_dir: Path, mode: str, seed: int) -> BugResult:
     patch = g1 = g2 = None
     feedback = ""
     attempts = cfg.max_attempts if mode == "gate+feedback" else 1
+    tokens = 0
     with Worktree(cfg.repo, bug.B) as wt:
         for k in range(1, attempts + 1):
             patch = propose_patch(cfg, bug, wt, feedback, attempt=k)
+            tokens += patch.tokens
+            patch.tokens = tokens               # tổng token mọi lần thử, không chỉ lần cuối
             if mode == "no-gate":
                 break
             g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
