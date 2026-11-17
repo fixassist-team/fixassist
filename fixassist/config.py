@@ -1,8 +1,15 @@
 from __future__ import annotations
-import os
+import os, re
 from dataclasses import dataclass, field
 from pathlib import Path
 import yaml
+
+_VAR = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
+
+
+def expand_env(text: str) -> str:
+    """`${VAR}` / `${VAR:-mặc định}` như shell: biến chưa set hoặc rỗng → mặc định; không có mặc định → giữ nguyên."""
+    return _VAR.sub(lambda m: os.environ.get(m[1]) or (m[2] if m[2] is not None else m[0]), text)
 
 
 @dataclass
@@ -13,6 +20,7 @@ class LLMConfig:
     api_key_env: str = "FIXASSIST_LLM_KEY"
     temperature: float = 0.2
     max_tokens: int = 4096
+    reasoning_effort: str = ""        # "" = mặc định của model; "low" ≈ tắt thinking (mode agentic, endpoint hỗ trợ)
 
     @property
     def api_key(self) -> str:
@@ -33,6 +41,6 @@ class Config:
 
     @classmethod
     def load(cls, path: str | Path) -> "Config":
-        d = yaml.safe_load(os.path.expandvars(Path(path).read_text()))   # cho phép ${VAR} trong yaml
+        d = yaml.safe_load(expand_env(Path(path).read_text()))
         d["llm"] = LLMConfig(**d.get("llm", {}))
         return cls(**d)

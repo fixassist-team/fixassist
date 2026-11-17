@@ -1,6 +1,6 @@
 from fixassist.config import Config
 from fixassist.schema import GeneratedCheck
-from fixassist.validate.fixed import changed_functions, gate1_from_checks, precheck
+from fixassist.validate.fixed import changed_functions, gate1_for_checks, precheck
 from fixassist.validate.generated import judge_base, judge_patch, lint_check, run_at
 
 REPRO = "from m.calc import parse_money\n\ndef test_r():\n    assert parse_money('1.234.567') == 1234567\n"
@@ -51,6 +51,15 @@ def test_precheck_ok_and_recount(toy):
     assert precheck(cfg(toy), toy.B, bad_counts).error == ""
 
 
+def test_precheck_recount_when_short_hunk_truncates(toy):
+    # LLM khai thiếu số dòng: git apply vẫn "thành công" nhưng cắt cụt hunk → lỗi cú pháp; --recount áp đủ
+    # hunk ở cuối file (không có ngữ cảnh phía sau): các dòng '+' vượt số khai báo bị coi là rác cuối patch, bỏ qua
+    short = ('--- a/m/calc.py\n+++ b/m/calc.py\n@@ -4,4 +4,4 @@\n \n \n def fmt(n: int) -> str:\n'
+             '-    return f"{n:,}"\n+    if n < 0:\n+        return "-" + fmt(-n)\n+    return f"{n:,}"\n')
+    pc = precheck(cfg(toy), toy.B, short)
+    assert pc.error == "" and '+        return "-" + fmt(-n)' in pc.diff
+
+
 def test_precheck_errors(toy):
     assert "```diff" in precheck(cfg(toy), toy.B, "").error
     assert "git apply" in precheck(cfg(toy), toy.B, "--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1 +1 @@\n-nope\n+x\n").error
@@ -70,10 +79,11 @@ def test_checks_contract_and_gate1(toy):
     for k in valid:
         judge_patch(k)
     assert [k.role for k in valid] == ["bug_discriminating", "preserved"]
-    g1 = gate1_from_checks(checks)
+    g1 = gate1_for_checks(c, toy.B, toy.diff(*FIX), checks)                     # gate1_bsg.gate1 dùng chung
     assert g1.ok and [r.state for r in g1.runs] == ["B", "S"]
 
 
-def test_gate1_without_valid_repro():
-    g1 = gate1_from_checks([GeneratedCheck("repro", WEAK, valid=False), GeneratedCheck("preserve", PRESERVE, valid=True)])
+def test_gate1_without_valid_repro(toy):
+    g1 = gate1_for_checks(cfg(toy), toy.B, toy.diff(*FIX),
+                          [GeneratedCheck("repro", WEAK, valid=False), GeneratedCheck("preserve", PRESERVE, valid=True)])
     assert not g1.ok and "reproduction" in g1.feedback

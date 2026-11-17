@@ -1,7 +1,7 @@
 """Bộ validate DO LLM SINH: lint chống gian lận, chạy từng check tại B và S, chấm theo hợp đồng của kind.
 Hợp đồng tại B không phụ thuộc patch → check hợp lệ được dùng lại qua các vòng sửa."""
 from __future__ import annotations
-import ast
+import ast, uuid
 from pathlib import Path
 from ..config import Config
 from ..gate1_bsg.gate import classify, run_tests
@@ -126,8 +126,9 @@ def regression_feedback(checks: list[GeneratedCheck]) -> str:
 
 
 def probe_on_base(cfg: Config, workdir: Path, code: str) -> TestRun:
-    """Chạy thử một file test trên worktree sạch tại B (cho tool run_on_base), xoá file sau khi chạy."""
-    p = Path(workdir) / "test_fa_probe.py"
+    """Chạy thử một file test trên worktree sạch tại B (cho tool run_on_base), xoá file sau khi chạy.
+    Tên file riêng mỗi lần: ToolNode chạy song song các tool call trong cùng một lượt LLM."""
+    p = Path(workdir) / f"test_fa_probe_{uuid.uuid4().hex[:8]}.py"
     p.write_text(code, encoding="utf-8")
     try:
         return run_tests(cfg, Path(workdir), [p.name], "B")
