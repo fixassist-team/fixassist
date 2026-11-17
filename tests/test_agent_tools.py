@@ -33,7 +33,7 @@ def test_check_tools(toy):
     checks = []
     t = {x.name: x for x in make_check_tools(cfg(toy), toy.path, ["parse_money"], checks)}
     assert t["run_on_base"].invoke({"code": REPRO}).startswith("FAIL (rc=1)")
-    assert not (toy.path / "test_fa_probe.py").exists()                        # worktree của agent vẫn sạch
+    assert not list(toy.path.glob("test_fa_probe*.py"))                      # worktree của agent vẫn sạch
     assert "Accepted" in t["propose_check"].invoke({"kind": "repro", "code": REPRO, "rationale": "r"})
     assert "REJECTED" in t["propose_check"].invoke({"kind": "repro", "code": "def test_x():\n    pass\n",
                                                    "rationale": "r"})
@@ -57,12 +57,22 @@ def test_fixer_agent_loop(toy):
                                   AIMessage(content=f"Nháp:\n```diff\nbỏ\n```\nBản cuối:\n```diff\n{diff}```",
                                             usage_metadata={"input_tokens": 5, "output_tokens": 5, "total_tokens": 10})]))
     p = propose_patch_agentic(cfg(toy), toy.bug(), toy.path, llm=llm)
-    assert p.diff == diff and p.tokens == 10 and p.test_code == ""
+    assert p.diff == diff and p.tokens == 10 and p.tool_calls == 1 and p.test_code == ""
+
+
+def test_fixer_empty_answer_is_nudged_once(toy):
+    diff = toy.diff(*FIX)
+    tok = {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}
+    llm = Scripted(messages=iter([call("read_file", 1, path="m/calc.py"),
+                                  AIMessage(content="", usage_metadata=tok),            # dừng lượt, không viết gì
+                                  AIMessage(content=f"```diff\n{diff}```", usage_metadata=tok)]))
+    p = propose_patch_agentic(cfg(toy), toy.bug(), toy.path, llm=llm)
+    assert p.diff == diff and p.tokens == 4 and p.tool_calls == 1                       # token gồm cả lượt nhắc
 
 
 def test_validator_agent_loop(toy):
     llm = Scripted(messages=iter([call("run_on_base", 1, code=REPRO),
                                   call("propose_check", 2, kind="repro", code=REPRO, rationale="tái hiện"),
                                   AIMessage(content="Đã đề xuất 1 check")]))
-    checks, _ = generate_checks(cfg(toy), toy.bug(), toy.path, "diff", ["parse_money"], llm=llm)
-    assert [(c.kind, c.rationale, c.valid) for c in checks] == [("repro", "tái hiện", None)]
+    checks, _, calls = generate_checks(cfg(toy), toy.bug(), toy.path, "diff", ["parse_money"], llm=llm)
+    assert [(c.kind, c.rationale, c.valid) for c in checks] == [("repro", "tái hiện", None)] and calls == 2

@@ -33,7 +33,8 @@ class Patch:
     test_code: str              # test tái hiện do agent viết
     rationale: str = ""
     attempt: int = 1
-    tokens: int = 0
+    tokens: int = 0             # tổng mọi lần gọi LLM của bug (mọi vòng, mọi agent)
+    tool_calls: int = 0         # tổng số lần gọi tool (engine procedural: 0)
 
 
 @dataclass
@@ -93,7 +94,8 @@ class BugResult:
     fixed: bool | None          # test_g PASS@S (chấm ẩn)
     proposed: bool              # có được đề xuất lên MR không
     seconds: float = 0.0
-    checks: list[GeneratedCheck] = field(default_factory=list)   # chỉ mode agentic
+    checks: list[GeneratedCheck] = field(default_factory=list)   # chỉ engine agentic
+    engine: str = "procedural"  # bộ sinh patch: procedural (agent/repair.py) | agentic (agentic/graph.py)
 
     def save(self, path: str | Path) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
