@@ -10,6 +10,7 @@ LLM chỉ sinh diff (fixer) và check (validator); harness chạy, chấm và qu
 from __future__ import annotations
 import logging
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
@@ -38,9 +39,11 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
     """`fixer(cfg, bug, workdir, feedback, attempt) -> Patch`,
     `validator(cfg, bug, workdir, diff, changed) -> (checks, tokens, tool_calls)`; mặc định là 2 agent LangChain."""
     if fixer is None:
-        from .fixer import propose_patch_agentic as fixer
+        from .fixer import propose_patch_agentic
+        fixer = partial(propose_patch_agentic, history=[])      # hội thoại fixer giữ qua các lượt của graph này
     if validator is None:
-        from .validator import generate_checks as validator
+        from .validator import stateful_validator
+        validator = stateful_validator()
 
     def can_retry(s: AgentState) -> bool:
         return s["attempt"] < cfg.max_attempts
