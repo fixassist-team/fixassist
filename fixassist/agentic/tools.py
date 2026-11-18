@@ -22,6 +22,19 @@ def guarded(fn):
 
 def make_read_tools(workdir: str | Path, scope_dirs: list[str] | None = None) -> list:
     root = Path(workdir).resolve()
+    seen: set = set()
+
+    def once(fn):
+        """Gọi lại y hệt (cùng tool, cùng tham số) → nhắc dùng kết quả cũ thay vì trả lại cả khối nội dung."""
+        @functools.wraps(fn)
+        def wrapper(*a, **kw):
+            key = (fn.__name__, a, tuple(sorted(kw.items())))
+            if key in seen:
+                return f"ALREADY CALLED {fn.__name__} with the same arguments: the result is above, use it."
+            out = fn(*a, **kw)
+            seen.add(key)                                        # chỉ ghi khi thành công: lỗi thì được gọi lại
+            return out
+        return wrapper
 
     def safe(rel: str) -> Path:
         p = (root / rel).resolve()
@@ -36,6 +49,7 @@ def make_read_tools(workdir: str | Path, scope_dirs: list[str] | None = None) ->
 
     @tool
     @guarded
+    @once
     def list_files(subdir: str = ".", pattern: str = "*.py") -> str:
         """List files in the repository (relative paths), filtered by a glob, e.g. pattern='*.py'."""
         out = [p.relative_to(root).as_posix() for p in files(safe(subdir), pattern)]
@@ -43,6 +57,7 @@ def make_read_tools(workdir: str | Path, scope_dirs: list[str] | None = None) ->
 
     @tool
     @guarded
+    @once
     def read_file(path: str, start: int = 1, end: int = 300) -> str:
         """Read a file in the repository; returns lines [start, end] with line numbers."""
         lines = safe(path).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -51,6 +66,7 @@ def make_read_tools(workdir: str | Path, scope_dirs: list[str] | None = None) ->
 
     @tool
     @guarded
+    @once
     def grep(pattern: str, glob: str = "*.py") -> str:
         """Search repository files for a regex; returns 'file:line: content' (at most 100 results)."""
         rx, hits = re.compile(pattern), []
@@ -64,6 +80,7 @@ def make_read_tools(workdir: str | Path, scope_dirs: list[str] | None = None) ->
 
     @tool
     @guarded
+    @once
     def find_callers(symbol: str, module: str = "") -> str:
         """Find call sites of a function/method via AST (e.g. 'parse_money' or 'Claim.total').
         `module` is the file defining the symbol (e.g. 'toy_claim/money.py'), if known, for more precise import resolution."""
