@@ -35,9 +35,10 @@ def call_llm(cfg: Config, prompt: str) -> tuple[str, int]:
         return text, r.usage.input_tokens + r.usage.output_tokens
     from openai import OpenAI
     client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key or "ollama")
+    extra = {"reasoning_effort": cfg.llm.reasoning_effort} if cfg.llm.reasoning_effort else {}   # như agentic
     r = client.chat.completions.create(model=cfg.llm.model, temperature=cfg.llm.temperature,
                                        max_tokens=cfg.llm.max_tokens,
-                                       messages=[{"role": "user", "content": prompt}])
+                                       messages=[{"role": "user", "content": prompt}], **extra)
     return r.choices[0].message.content or "", (r.usage.total_tokens if r.usage else 0)
 
 

@@ -1,9 +1,11 @@
 """Orchestrator (owner #1). Ví dụ:
 python run.py --config configs/proxy.yaml --bug mc_001 --mode gate+feedback
-python run.py --config configs/proxy.yaml --all --modes no-gate,gate,gate+feedback --seeds 3
+python run.py --config configs/proxy.yaml --bug toy_001 --engine agentic --mode gate+feedback -v
+python run.py --config configs/proxy.yaml --all --engines procedural,agentic --modes no-gate,gate,gate+feedback --seeds 3
 """
 from __future__ import annotations
-import argparse, subprocess, time
+import argparse, logging, subprocess, time
+from dataclasses import replace
 from pathlib import Path
 from fixassist.config import Config
 from fixassist.schema import BugSpec, BugResult
@@ -11,54 +13,58 @@ from fixassist.agent import propose_patch
 from fixassist.gate1_bsg import Worktree, gate1, run_tests
 from fixassist.gate2_impact import gate2
 from fixassist.ci.report import to_markdown
+from fixassist.validate.fixed import precheck
+from fixassist.validate.generated import regression_feedback
 
-MODES = ("no-gate", "gate", "gate+feedback", "agentic")
+ENGINES = ("procedural", "agentic")
+MODES = ("no-gate", "gate", "gate+feedback")
 
 
 def git_show(repo: str, commit: str, f: str) -> str:
     return subprocess.run(["git", "-C", repo, "show", f"{commit}:{f}"], capture_output=True, text=True).stdout
 
 
-def run_bug_agentic(cfg: Config, bug_dir: Path, seed: int) -> BugResult:
-    from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
-    from fixassist.validate.fixed import apply_diff
-    bug = BugSpec.load(bug_dir)
-    t0 = time.time()
-    with Worktree(cfg.repo, bug.B) as wt:
-        s = run_agentic(cfg, bug, wt)
-    patch, fixed = s["patch"], False
-    if not s.get("precheck_error"):
-        with Worktree(cfg.repo, bug.B) as wt:                # chấm ẩn bằng test_g
-            if not apply_diff(wt, patch.diff):
-                (wt / "test_fixassist_gold.py").write_text((bug_dir / bug.test_g).read_text())
-                fixed = run_tests(cfg, wt, ["test_fixassist_gold.py"], "S").passed
-    return BugResult(bug_id=bug.id, mode="agentic", seed=seed, patch=patch, gate1=s.get("gate1"), gate2=s.get("gate2"),
-                     fixed=fixed, proposed=bool(s.get("proposed")), seconds=round(time.time() - t0, 1),
-                     checks=s.get("checks", []))
-
-
-def run_bug(cfg: Config, bug_dir: Path, mode: str, seed: int) -> BugResult:
-    if mode == "agentic":
-        return run_bug_agentic(cfg, bug_dir, seed)
-    bug = BugSpec.load(bug_dir)
-    t0 = time.time()
-    patch = g1 = g2 = None
+def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
+    """agent/repair.py: 1 lần gọi LLM mỗi vòng → diff + test; vòng phản hồi qua Cổng 1."""
+    patch = g1 = None
     feedback = ""
-    attempts = cfg.max_attempts if mode == "gate+feedback" else 1
     tokens = 0
+    attempts = cfg.max_attempts if mode == "gate+feedback" else 1
+    for k in range(1, attempts + 1):
+        patch = propose_patch(cfg, bug, wt, feedback, attempt=k)
+        tokens += patch.tokens
+        pc = precheck(cfg, bug.B, patch.diff)       # chuẩn hoá diff (--recount) như engine agentic, cùng cách áp
+        if not pc.error:
+            patch = replace(patch, diff=pc.diff)
+        if mode == "no-gate":
+            break
+        g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
+        if g1.ok or mode == "gate":
+            break
+        feedback = g1.feedback
+    return replace(patch, tokens=tokens), g1, []
+
+
+def generate_agentic(cfg: Config, bug: BugSpec, wt: Path, mode: str):
+    """agentic/graph.py: fixer + validator agent; vòng phản hồi qua cùng Cổng 1 (gate1_bsg.gate1)."""
+    from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
+    from fixassist.validate.fixed import best_repro
+    attempts = cfg.max_attempts if mode == "gate+feedback" else 1
+    s = run_agentic(replace(cfg, max_attempts=attempts), bug, wt, gated=mode != "no-gate")
+    checks = s.get("checks", [])
+    repro = best_repro(checks)                                      # test sinh ra = test repro làm bằng chứng Cổng 1
+    return replace(s["patch"], test_code=repro.code if repro else ""), s.get("gate1"), checks
+
+
+def run_bug(cfg: Config, bug_dir: Path, engine: str, mode: str, seed: int) -> BugResult:
+    """Một harness cho mọi engine: sinh patch (+ Cổng 1 trong vòng phản hồi) → Cổng 2 → chấm ẩn test_g."""
+    bug = BugSpec.load(bug_dir)
+    t0 = time.time()
+    generate = generate_agentic if engine == "agentic" else generate_procedural
     with Worktree(cfg.repo, bug.B) as wt:
-        for k in range(1, attempts + 1):
-            patch = propose_patch(cfg, bug, wt, feedback, attempt=k)
-            tokens += patch.tokens
-            patch.tokens = tokens               # tổng token mọi lần thử, không chỉ lần cuối
-            if mode == "no-gate":
-                break
-            g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
-            if g1.ok or mode == "gate":
-                break
-            feedback = g1.feedback
+        patch, g1, checks = generate(cfg, bug, wt, mode)
+        g2 = None
         before = {f: (wt / f).read_text() for f in bug.files}
-        after = {}
         if Worktree.apply(wt, patch.diff):
             after = {f: (wt / f).read_text() for f in bug.files if (wt / f).exists()}
             g2 = gate2(wt, before, after, cfg.scope_dirs)
@@ -67,9 +73,10 @@ def run_bug(cfg: Config, bug_dir: Path, mode: str, seed: int) -> BugResult:
             fixed = run_tests(cfg, wt, ["test_fixassist_gold.py"], "S").passed
         else:
             fixed = False
-    proposed = (mode == "no-gate") or bool(g1 and g1.ok)
+    # agentic: check preserve/caller hợp lệ bị phá cũng chặn đề xuất (procedural không có check này)
+    proposed = (mode == "no-gate") or bool(g1 and g1.ok and not regression_feedback(checks))
     return BugResult(bug_id=bug.id, mode=mode, seed=seed, patch=patch, gate1=g1, gate2=g2, fixed=fixed,
-                     proposed=proposed, seconds=round(time.time() - t0, 1))
+                     proposed=proposed, seconds=round(time.time() - t0, 1), checks=checks, engine=engine)
 
 
 def main():
@@ -77,22 +84,33 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--bug")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--engine", default="agentic", choices=ENGINES)
+    ap.add_argument("--engines", help="nhiều engine, vd procedural,agentic")
     ap.add_argument("--mode", default="gate+feedback", choices=MODES)
     ap.add_argument("--modes")
     ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("-v", "--verbose", action="count", default=0, help="-v: tiến độ từng bước; -vv: thêm kết quả tool")
     a = ap.parse_args()
+    if a.verbose:
+        logging.basicConfig(level=logging.DEBUG if a.verbose > 1 else logging.INFO,
+                            format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
+        for n in ("httpx", "httpx2", "httpcore", "openai", "anthropic", "langsmith"):   # log HTTP thô, rất ồn
+            logging.getLogger(n).setLevel(logging.WARNING)
     cfg = Config.load(a.config)
     bugs = sorted(Path(cfg.bugs_dir).iterdir()) if a.all else [Path(cfg.bugs_dir) / a.bug]
     modes = a.modes.split(",") if a.modes else [a.mode]
+    engines = a.engines.split(",") if a.engines else [a.engine]
     for b in bugs:
-        for m in modes:
-            for s in range(a.seeds):
-                r = run_bug(cfg, b, m, s)
-                out = Path(cfg.results_dir) / b.name / f"{m}_s{s}.json"
-                r.save(out)
-                out.with_suffix(".md").write_text(to_markdown(r))
-                print(f"{b.name} {m} s{s}: proposed={r.proposed} fixed={r.fixed} role={r.gate1 and r.gate1.role} "
-                      f"risk={r.gate2 and r.gate2.label}")
+        for e in engines:
+            for m in modes:
+                for s in range(a.seeds):
+                    r = run_bug(cfg, b, e, m, s)
+                    out = Path(cfg.results_dir) / b.name / f"{e}_{m}_s{s}.json"
+                    r.save(out)
+                    out.with_suffix(".md").write_text(to_markdown(r))
+                    print(f"{b.name} {e} {m} s{s}: proposed={r.proposed} fixed={r.fixed} "
+                          f"role={r.gate1 and r.gate1.role} risk={r.gate2 and r.gate2.label} "
+                          f"tokens={r.patch.tokens} tool_calls={r.patch.tool_calls} seconds={r.seconds}")
 
 
 if __name__ == "__main__":
