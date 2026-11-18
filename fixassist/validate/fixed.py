@@ -1,12 +1,13 @@
-"""Bộ validate CỐ ĐỊNH (code thường, luôn chạy, LLM không bỏ qua được): precheck → Cổng 1 → Cổng 2."""
+"""Bộ validate CỐ ĐỊNH (code thường, luôn chạy, LLM không bỏ qua được): precheck → Cổng 1.
+Cổng 1 gọi đúng `gate1_bsg.gate1` như engine procedural; Cổng 2 + test_g chạy chung trong run.py."""
 from __future__ import annotations
 import ast, subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from ..ci.gate_mr import analyze
 from ..config import Config
+from ..gate1_bsg.gate import gate1
 from ..gate1_bsg.worktree import Worktree
-from ..schema import Gate1Result, Gate2Result, GeneratedCheck, TestRun
+from ..schema import Gate1Result, GeneratedCheck, TestRun
 
 _FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -50,25 +51,35 @@ class Precheck:
     changed: list[str] = field(default_factory=list)    # hàm bị patch sửa → check sinh ra không được mock
 
 
+def _syntax_error(wt: Path) -> str:
+    """Lỗi cú pháp đầu tiên trong các file .py đã sửa ở index ("" nếu không có)."""
+    files = _git(wt, "diff", "--cached", "--name-only", "--diff-filter=AMR").stdout.decode("utf-8").split()
+    for f in (f for f in files if f.endswith(".py")):
+        try:
+            compile(_git(wt, "show", f":{f}").stdout.decode("utf-8", errors="replace"), f, "exec")
+        except SyntaxError as e:
+            return f"syntax error after the patch: {f}:{e.lineno}: {e.msg}"
+    return ""
+
+
 def precheck(cfg: Config, B: str, diff: str) -> Precheck:
-    """Patch áp được tại B (thử thêm --recount vì LLM hay đếm sai số dòng hunk) và file .py sau patch compile được."""
+    """Patch áp được tại B và file .py sau patch compile được. Thử lại với --recount vì LLM hay đếm sai số dòng hunk:
+    sai số dòng có thể làm `git apply` báo lỗi, hoặc báo thành công nhưng cắt cụt hunk → lỗi cú pháp."""
     if not diff.strip():
         return Precheck(error="no ```diff block in the answer")
     with Worktree(cfg.repo, B) as wt:
-        err = apply_diff(wt, diff)
-        if err and not apply_diff(wt, diff, "--recount"):
-            err = ""
+        err = apply_diff(wt, diff) or _syntax_error(wt)
         if err:
-            return Precheck(error="git apply failed: " + err[-600:])
+            _git(wt, "reset", "-q", "--hard")
+            if not apply_diff(wt, diff, "--recount") and not _syntax_error(wt):
+                err = ""
+        if err:
+            return Precheck(error=err[-600:] if err.startswith("syntax error") else "git apply failed: " + err[-600:])
         canon = _git(wt, "diff", "--cached", "--binary").stdout.decode("utf-8", errors="replace")
         files = _git(wt, "diff", "--cached", "--name-only", "--diff-filter=AMR").stdout.decode("utf-8").split()
         changed: list[str] = []
         for f in (f for f in files if f.endswith(".py")):
             after = _git(wt, "show", f":{f}").stdout.decode("utf-8", errors="replace")
-            try:
-                compile(after, f, "exec")
-            except SyntaxError as e:
-                return Precheck(error=f"syntax error after the patch: {f}:{e.lineno}: {e.msg}")
             before = _git(wt, "show", f"HEAD:{f}")
             changed += changed_functions(before.stdout.decode("utf-8", errors="replace") if before.returncode == 0
                                          else "", after)
@@ -79,18 +90,16 @@ def check_run(c: GeneratedCheck, state: str) -> TestRun | None:
     return next((r for r in c.runs if r.state == state), None)
 
 
-def gate1_from_checks(checks: list[GeneratedCheck]) -> Gate1Result:
-    """Cổng 1 trên các check repro hợp lệ (đã FAIL@B): ok khi có ≥1 check PASS@S → bug_discriminating."""
+def best_repro(checks: list[GeneratedCheck]) -> GeneratedCheck | None:
+    """Test repro làm bằng chứng: ưu tiên check đã FAIL@B và PASS@S, không có thì check repro hợp lệ đầu tiên."""
     repro = [c for c in checks if c.kind == "repro" and c.valid]
-    if not repro:
+    return next((c for c in repro if c.role == "bug_discriminating"), repro[0] if repro else None)
+
+
+def gate1_for_checks(cfg: Config, B: str, diff: str, checks: list[GeneratedCheck]) -> Gate1Result:
+    """Cổng 1 dùng chung với engine procedural (`gate1_bsg.gate1`), chạy trên test repro tốt nhất."""
+    c = best_repro(checks)
+    if c is None:
         return Gate1Result(runs=[], role="error", ok=False,
                            feedback="No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.")
-    best = next((c for c in repro if c.role == "bug_discriminating"), repro[0])
-    ok = best.role == "bug_discriminating"
-    s = check_run(best, "S")
-    fb = "" if ok else "The patch does not fix the bug: the reproduction test still FAILS after the patch:\n" + (s.log_tail[-800:] if s else "")
-    return Gate1Result(runs=list(best.runs), role=best.role, ok=ok, feedback=fb)
-
-
-def gate2_for_patch(cfg: Config, B: str, diff: str) -> Gate2Result | None:
-    return analyze(cfg.repo, B, diff, cfg.scope_dirs).result
+    return gate1(cfg, cfg.repo, B, diff, c.code)

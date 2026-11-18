@@ -60,7 +60,7 @@ def run_one(cfg, bug_dir: Path, engine: str, mode: str, seed: int):
     engine procedural (mode no-gate/gate/gate+feedback của run.py hiện tại)."""
     import run
     if "engine" in inspect.signature(run.run_bug).parameters:
-        return run.run_bug(cfg, bug_dir, mode, seed, engine=engine)
+        return run.run_bug(cfg, bug_dir, engine=engine, mode=mode, seed=seed)
     if engine != "procedural":
         raise NotImplementedError(f"run.py chưa hỗ trợ --engine {engine} (chờ issue #agent)")
     return run.run_bug(cfg, bug_dir, mode, seed)
