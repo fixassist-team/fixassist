@@ -43,8 +43,8 @@ def diff_between(repo: str | Path, base: str, head: str) -> str:
 
 def analyze(repo: str | Path, base: str, diff: str, scope_dirs: list[str] | None = None,
             gate=gate2) -> MRAnalysis:
-    """`gate(repo, before, after, scope_dirs)`: Cổng 2 rule (mặc định) hoặc bản lai rule + LLM."""
-    """Áp `diff` lên worktree tại `base`, rồi chạy gate2 với file trước/sau. Caller được tìm trên code sau patch."""
+    """Áp `diff` lên worktree tại `base`, rồi chạy Cổng 2 với file trước/sau (caller tìm trên code sau patch).
+    `gate(repo, before, after, scope_dirs)`: mặc định gate2 rule; truyền bản lai rule+LLM khi gọi từ CLI."""
     repo = Path(repo).resolve()
     if not diff.strip():
         return MRAnalysis(result=gate2(repo, {}, {}), error="")
@@ -111,8 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mock-dir", default="results/mr_notes", help="nơi mock client ghi note")
     p.add_argument("--scope-dir", action="append", default=None, help="chỉ tìm caller trong thư mục này (lặp được)")
     p.add_argument("--out", help="ghi báo cáo ra file thay vì chỉ in")
-    p.add_argument("--llm", action="store_true", help="Cổng 2 lai: hỏi thêm LLM ở ca rule yếu (cần --config)")
-    p.add_argument("--config", default="configs/proxy.yaml", help="config chứa mục llm")
+    p.add_argument("--no-llm", action="store_true", help="Chỉ dùng Cổng 2 rule (tắt lớp LLM mặc định)")
+    p.add_argument("--config", default="configs/proxy.yaml", help="config chứa mục llm cho lớp LLM")
     p.add_argument("--consult", default="HIGH,REVIEW,INCONCLUSIVE", help="hỏi LLM khi rule ra các nhãn này")
     p.add_argument("--min-conf", type=float, default=0.6, help="ngưỡng confidence để LLM được NÂNG nhãn")
     p.add_argument("--min-conf-down", type=float, default=0.9, help="ngưỡng confidence để LLM được HẠ nhãn HIGH")
@@ -143,16 +143,21 @@ def main(argv: list[str] | None = None) -> int:
     else:
         p.error("cần --head, --diff-file, hoặc --gitlab-url + --project + --mr")
 
-    gate = gate2
-    if args.llm:
-        from ..config import Config
-        from ..gate2_impact.llm_judge import gate2_hybrid, judge_from_config
-        judge = judge_from_config(Config.load(args.config))
-        consult = tuple(x.strip().upper() for x in args.consult.split(","))
+    gate = gate2                                    # mặc định: Cổng 2 lai rule + LLM (dưới đây)
+    if not args.no_llm:
+        try:
+            from ..config import Config
+            from ..gate2_impact.llm_judge import gate2_hybrid, judge_from_config
+            judge = judge_from_config(Config.load(args.config))
+            consult = tuple(x.strip().upper() for x in args.consult.split(","))
 
-        def gate(repo, before, after, scope):
-            return gate2_hybrid(repo, before, after, scope, judge=judge, consult=consult, min_conf=args.min_conf,
-                                min_conf_down=args.min_conf_down)
+            def gate(repo, before, after, scope):
+                return gate2_hybrid(repo, before, after, scope, judge=judge, consult=consult, min_conf=args.min_conf,
+                                    min_conf_down=args.min_conf_down)
+        except Exception as e:                      # noqa: BLE001 – thiếu langchain/config/key: lùi về rule, không chặn CI
+            print(f"[gate_mr] không bật được lớp LLM ({type(e).__name__}: {e}); dùng Cổng 2 rule. "
+                  f"Tắt hẳn bằng --no-llm.", file=sys.stderr)
+            gate = gate2
     body = render(analyze(args.repo, base, diff, args.scope_dir, gate=gate), title)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")

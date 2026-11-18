@@ -93,7 +93,7 @@ def test_bad_diff_is_inconclusive(repo):
 def test_cli_post_with_mock(repo, tmp_path: Path, capsys):
     r, B, G = repo
     rc = gate_mr.main(["--repo", str(r), "--base", B, "--head", G, "--post", "--project", "grp/app",
-                       "--mr", "3", "--mock-dir", str(tmp_path / "notes")])
+                       "--mr", "3", "--mock-dir", str(tmp_path / "notes"), "--no-llm"])   # test rule-only, không gọi LLM
     assert rc == 0
     out = capsys.readouterr().out
     assert "HIGH" in out
