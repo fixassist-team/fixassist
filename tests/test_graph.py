@@ -2,15 +2,16 @@
 import pytest
 
 pytest.importorskip("langgraph")
+from dataclasses import replace  # noqa: E402
 from fixassist.agentic.graph import run_agentic  # noqa: E402
-from fixassist.schema import GeneratedCheck, Patch  # noqa: E402
+from fixassist.schema import Gate2Result, GeneratedCheck, Patch  # noqa: E402
 from test_validate import FIX, PRESERVE, REPRO, WEAK, cfg  # noqa: E402
 
 NOOP = ("return int(float(s))", "return int(float(s.strip()))")                 # không sửa được lỗi
 BREAK = ("return int(float(s))", "return int(s.replace('.', '')) if '.' in s else 0")   # sửa lỗi nhưng phá hành vi cũ
 
 
-def run(toy, diffs, checks, attempts=3, gated=True):
+def run(toy, diffs, checks, attempts=3, gated=True, gate2_fn=None, gate2_feedback=True):
     feedbacks, validator_calls = [], []
 
     def fixer(c, b, wd, feedback, attempt):
@@ -21,8 +22,47 @@ def run(toy, diffs, checks, attempts=3, gated=True):
         validator_calls.append(changed)
         return [GeneratedCheck(kind, code) for kind, code in checks], 5, 2
 
-    s = run_agentic(cfg(toy, attempts), toy.bug(), toy.path, fixer=fixer, validator=validator, gated=gated)
+    c = cfg(toy, attempts)
+    if not gate2_feedback:
+        c = replace(c, gate2_feedback=False)
+    s = run_agentic(c, toy.bug(), toy.path, fixer=fixer, validator=validator, gated=gated, gate2_fn=gate2_fn)
     return s, feedbacks, validator_calls
+
+
+def _fake_gate2(labels):
+    """gate2_fn giả: trả nhãn theo thứ tự mỗi lần gọi (điều khiển vòng feedback mà không cần LLM)."""
+    seq = iter(labels)
+
+    def fn(B, diff):
+        lab = next(seq)
+        return Gate2Result(label=lab, items=[], reasons=([f"{lab}: demo caller gãy"] if lab != "LOW" else []))
+    return fn
+
+
+def test_gate2_high_loops_back_to_fixer(toy):
+    s, fbs, vc = run(toy, [toy.diff(*FIX), toy.diff(*FIX)], [("repro", REPRO), ("preserve", PRESERVE)],
+                     gate2_fn=_fake_gate2(["HIGH", "LOW"]))
+    assert s["attempt"] == 2                                   # HIGH lần 1 → quay lại fixer
+    assert s["gate2"].label == "LOW" and s["proposed"]
+    assert "Gate 2" in fbs[1] and "HIGH" in fbs[1]             # feedback Cổng 2 được bơm vào fixer
+
+
+def test_gate2_inconclusive_also_loops(toy):
+    s, fbs, vc = run(toy, [toy.diff(*FIX), toy.diff(*FIX)], [("repro", REPRO), ("preserve", PRESERVE)],
+                     gate2_fn=_fake_gate2(["INCONCLUSIVE", "LOW"]))
+    assert s["attempt"] == 2 and s["gate2"].label == "LOW"
+
+
+def test_gate2_feedback_off_no_gate2_node(toy):
+    s, fbs, vc = run(toy, [toy.diff(*FIX)], [("repro", REPRO), ("preserve", PRESERVE)],
+                     gate2_fn=_fake_gate2(["HIGH"]), gate2_feedback=False)
+    assert s["attempt"] == 1 and "gate2" not in s and s["proposed"]   # cờ tắt → không có vòng Cổng 2
+
+
+def test_gate2_high_until_last_attempt_still_proposed(toy):
+    s, fbs, vc = run(toy, [toy.diff(*FIX), toy.diff(*FIX)], [("repro", REPRO), ("preserve", PRESERVE)],
+                     attempts=2, gate2_fn=_fake_gate2(["HIGH", "HIGH"]))
+    assert s["attempt"] == 2 and s["gate2"].label == "HIGH" and s["proposed"]   # hết lượt vẫn đề xuất, để người review
 
 
 def test_good_fix_is_proposed(toy):
