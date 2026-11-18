@@ -10,6 +10,8 @@ from ..config import Config
 log = logging.getLogger(__name__)
 TIMEOUT = 180                   # giây mỗi lần gọi LLM; không đặt thì một request treo sẽ treo cả pipeline
 NUDGE_STEPS = 6                 # bước graph cho lượt nhắc lại (đủ 1–2 tool call rồi trả lời)
+HISTORY_CHARS = 120_000         # ~30k token: hội thoại nối tiếp dài hơn thì rút gọn kết quả tool cũ nhất
+KEEP_CHARS = 1500
 
 
 def chat_model(cfg: Config):
@@ -62,18 +64,50 @@ def _final_text(msgs: list) -> str:
     return next((str(m.text or "") for m in reversed(msgs) if isinstance(m, AIMessage) and not m.tool_calls), "")
 
 
+def _closed(msgs: list) -> list:
+    """Bỏ AIMessage cuối còn tool call chưa có kết quả (bị cắt do hết bước): API từ chối hội thoại như vậy."""
+    msgs = list(msgs)
+    while msgs and isinstance(msgs[-1], AIMessage) and msgs[-1].tool_calls:
+        msgs.pop()
+    return msgs
+
+
+def _compact(msgs: list, max_chars: int = HISTORY_CHARS, keep: int = KEEP_CHARS) -> list:
+    """Cắt kết quả tool CŨ NHẤT còn `keep` ký tự cho tới khi cả hội thoại ≤ `max_chars`: mỗi lượt LLM gửi lại toàn bộ
+    hội thoại, nên lịch sử dài làm lượt sau vừa đắt vừa dễ hết bước. Agent đọc lại được nếu cần."""
+    msgs = list(msgs)
+    total = sum(len(str(m.content)) for m in msgs)
+    for i, m in enumerate(msgs):
+        if total <= max_chars:
+            break
+        text = str(m.content)
+        if isinstance(m, ToolMessage) and len(text) > keep:
+            short = text[:keep] + f"\n... (older tool result truncated from {len(text)} chars; read again if needed)"
+            msgs[i] = m.model_copy(update={"content": short})
+            total -= len(text) - len(short)
+    return msgs
+
+
 def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent",
-              done: Callable[[str], bool] | None = None, nudge: str = "") -> tuple[str, int, int]:
+              done: Callable[[str], bool] | None = None, nudge: str = "",
+              history: list | None = None) -> tuple[str, int, int]:
     """Chạy agent tới khi trả lời cuối hoặc hết `max_steps` bước graph. Trả (câu trả lời cuối, tổng token, số tool call).
-    `done(text)` sai (vd. model dừng lượt mà không viết gì, hoặc hết bước) → nhắc `nudge` đúng 1 lần, tiếp tục hội thoại."""
+    `done(text)` sai (vd. model dừng lượt mà không viết gì, hoặc hết bước) → nhắc `nudge` đúng 1 lần, tiếp tục hội thoại.
+    `history`: hội thoại lần chạy trước → `prompt` nối tiếp vào đó thay vì bắt đầu lại (rút gọn nếu quá dài);
+    được cập nhật tại chỗ.
+    Token / tool call / câu trả lời chỉ tính phần mới của lần chạy này."""
     agent = create_agent(llm, tools, name=name)
-    msgs = _stream(agent, [{"role": "user", "content": prompt}], max_steps, name)
-    if done and not done(_final_text(msgs)):
+    start = _compact(_closed(history or []))
+    msgs = _stream(agent, start + [HumanMessage(prompt)], max_steps, name)
+    if done and not done(_final_text(msgs[len(start):])):
         log.info("%s: câu trả lời cuối chưa đạt → nhắc lại 1 lần", name)
-        msgs = _stream(agent, msgs + [HumanMessage(nudge)], NUDGE_STEPS, name)
-    ais = [m for m in msgs if isinstance(m, AIMessage)]
-    text = _final_text(msgs)
+        msgs = _stream(agent, _closed(msgs) + [HumanMessage(nudge)], NUDGE_STEPS, name)
+    new = msgs[len(start):]
+    ais = [m for m in new if isinstance(m, AIMessage)]
+    text = _final_text(new)
     tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ais)
     calls = sum(len(m.tool_calls) for m in ais)
     log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens", name, len(ais), calls, tokens)
+    if history is not None:
+        history[:] = msgs
     return text, tokens, calls

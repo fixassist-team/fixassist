@@ -60,6 +60,36 @@ def test_precheck_recount_when_short_hunk_truncates(toy):
     assert pc.error == "" and '+        return "-" + fmt(-n)' in pc.diff
 
 
+def test_precheck_rebuilds_hunk_without_trailing_context(toy):
+    # ca gn_623cbfbc: header đếm sai và hunk giữa file không có ngữ cảnh phía sau → git apply và --recount đều hỏng
+    d = ("--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1,2 +1,2 @@\n def parse_money(s: str) -> int:\n     s = s.strip()\n"
+         "-    return int(float(s))\n+    return int(s.replace('.', ''))\n")
+    pc = precheck(cfg(toy), toy.B, d)
+    assert pc.error == "" and pc.changed == ["parse_money"]
+    assert "+    return int(s.replace('.', ''))" in pc.diff and "\n \n \n def fmt" in pc.diff     # diff chuẩn có ngữ cảnh
+
+
+def test_precheck_rebuild_tolerates_bare_header_and_line_numbers(toy):
+    d = ('--- a/m/calc.py\n+++ b/m/calc.py\n@@\n 5: def fmt(n: int) -> str:\n-6:     return f"{n:,}"\n'
+         '+    return f"{n:,} VND"\n')
+    pc = precheck(cfg(toy), toy.B, d)
+    assert pc.error == "" and '+    return f"{n:,} VND"' in pc.diff
+
+
+def test_precheck_rebuild_reports_missing_lines_and_bad_paths(toy):
+    err = precheck(cfg(toy), toy.B, "--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1 +1 @@\n-nope\n+x\n").error
+    assert "m/calc.py hunk 1" in err and "'nope'" in err
+    assert "unsupported path" in precheck(cfg(toy), toy.B, "--- a/x.py\n+++ b/../x.py\n@@ -0,0 +1 @@\n+x = 1\n").error
+
+
+def test_failing_repro_feedback_shows_the_test(toy):
+    checks = [GeneratedCheck("repro", REPRO)]
+    run_at(cfg(toy), toy.B, checks)
+    judge_base(checks[0])
+    g = gate1_for_checks(cfg(toy), toy.B, toy.diff("return int(float(s))", "return int(float(s.strip()))"), checks)
+    assert g.role == "failing" and REPRO in g.feedback and "still FAILS" in g.feedback
+
+
 def test_precheck_errors(toy):
     assert "```diff" in precheck(cfg(toy), toy.B, "").error
     assert "git apply" in precheck(cfg(toy), toy.B, "--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1 +1 @@\n-nope\n+x\n").error
