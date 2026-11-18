@@ -27,12 +27,10 @@ def call_llm(cfg: Config, prompt: str) -> tuple[str, int]:
     if not cfg.llm.api_key and "localhost" not in cfg.llm.base_url:
         raise RuntimeError(f"Thiếu API key: export {cfg.llm.api_key_env}=...")
     if cfg.llm.provider == "anthropic":
-        import anthropic
-        client = anthropic.Anthropic(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key)
-        r = client.messages.create(model=cfg.llm.model, max_tokens=cfg.llm.max_tokens, temperature=cfg.llm.temperature,
-                                   messages=[{"role": "user", "content": prompt}])
-        text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
-        return text, r.usage.input_tokens + r.usage.output_tokens
+        from ..agentic.llm import chat_model            # dùng chung client langchain với agentic (so sánh công bằng,
+        msg = chat_model(cfg).invoke([{"role": "user", "content": prompt}])   # và xử lý đúng SDK anthropic mới)
+        text = str(getattr(msg, "text", None) or msg.content)
+        return text, (getattr(msg, "usage_metadata", None) or {}).get("total_tokens", 0)
     from openai import OpenAI
     client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key or "ollama")
     extra = {"reasoning_effort": cfg.llm.reasoning_effort} if cfg.llm.reasoning_effort else {}   # như agentic
