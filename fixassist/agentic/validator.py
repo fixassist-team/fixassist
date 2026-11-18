@@ -58,13 +58,13 @@ def make_check_tools(cfg: Config, workdir: Path, changed: list[str], checks: lis
 
 
 def generate_checks(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed: list[str],
-                    llm=None) -> tuple[list[GeneratedCheck], int]:
-    """Trả (check đã đề xuất — gồm cả check bị lint từ chối, tokens). Check chưa chạy: valid=None."""
+                    llm=None) -> tuple[list[GeneratedCheck], int, int]:
+    """Trả (check đã đề xuất — gồm cả check bị lint từ chối, tokens, số tool call). Check chưa chạy: valid=None."""
     checks: list[GeneratedCheck] = []
     tools = make_read_tools(workdir, cfg.scope_dirs) + make_check_tools(cfg, workdir, changed, checks)
     prompt = PROMPT.format(issue=bug.issue_text, diff=diff, changed=", ".join(changed) or "(unknown)",
                            max_checks=MAX_CHECKS)
-    _, tokens = run_agent(llm or chat_model(cfg), tools, prompt, MAX_STEPS, name="validator")
+    _, tokens, calls = run_agent(llm or chat_model(cfg), tools, prompt, MAX_STEPS, name="validator")
     log.info("%s validator: %d check đề xuất, %d bị lint từ chối", bug.id, len(checks),
              sum(c.valid is False for c in checks))
-    return checks, tokens
+    return checks, tokens, calls
