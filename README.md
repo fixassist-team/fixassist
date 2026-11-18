@@ -79,3 +79,7 @@ python -m fixassist.ci.gate_mr --repo ... --project grp/app --mr 12 --gitlab-url
 | `docs/` | tài liệu | #2, #7 |
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.
+
+## Hồ sơ quy trình và kiểm thử (issue #27)
+
+Xem [bộ tài liệu chương 3](docs/README.md): BPMN as-is/to-be (draw.io, SVG và PNG), test plan và bản nháp chương 3.
