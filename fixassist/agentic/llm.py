@@ -29,6 +29,17 @@ def chat_model(cfg: Config):
                       **extra)
 
 
+def _cache_middleware(llm) -> list:
+    """Bật prompt caching block-level cho endpoint Anthropic (giảm chi phí history gửi lại mỗi lượt ReAct).
+    Chỉ áp cho ChatAnthropic; provider khác (OpenAI/Ollama) không có block cache_control nên bỏ qua."""
+    try:
+        from langchain_anthropic import ChatAnthropic
+        from .caching import BlockCacheMiddleware
+    except ImportError:
+        return []
+    return [BlockCacheMiddleware()] if isinstance(llm, ChatAnthropic) else []
+
+
 def _short(v, n: int = 80) -> str:
     s = " ".join(str(v).split())
     return s if len(s) <= n else s[:n] + "…"
@@ -96,7 +107,7 @@ def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent"
     `history`: hội thoại lần chạy trước → `prompt` nối tiếp vào đó thay vì bắt đầu lại (rút gọn nếu quá dài);
     được cập nhật tại chỗ.
     Token / tool call / câu trả lời chỉ tính phần mới của lần chạy này."""
-    agent = create_agent(llm, tools, name=name)
+    agent = create_agent(llm, tools, name=name, middleware=_cache_middleware(llm))
     start = _compact(_closed(history or []))
     msgs = _stream(agent, start + [HumanMessage(prompt)], max_steps, name)
     if done and not done(_final_text(msgs[len(start):])):
@@ -106,8 +117,10 @@ def run_agent(llm, tools: list, prompt: str, max_steps: int, name: str = "agent"
     ais = [m for m in new if isinstance(m, AIMessage)]
     text = _final_text(new)
     tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ais)
+    cached = sum(((m.usage_metadata or {}).get("input_token_details") or {}).get("cache_read", 0) for m in ais)
     calls = sum(len(m.tool_calls) for m in ais)
-    log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens", name, len(ais), calls, tokens)
+    log.info("%s: %d lượt LLM, %d lần gọi tool, %d tokens (%d token input đọc từ cache)",
+             name, len(ais), calls, tokens, cached)
     if history is not None:
         history[:] = msgs
     return text, tokens, calls
