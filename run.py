@@ -42,18 +42,19 @@ def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
         if g1.ok or mode == "gate":
             break
         feedback = g1.feedback
-    return replace(patch, tokens=tokens), g1, []
+    return replace(patch, tokens=tokens), g1, [], None
 
 
 def generate_agentic(cfg: Config, bug: BugSpec, wt: Path, mode: str):
-    """agentic/graph.py: fixer + validator agent; vòng phản hồi qua cùng Cổng 1 (gate1_bsg.gate1)."""
+    """agentic/graph.py: fixer + validator agent; vòng phản hồi qua Cổng 1, và Cổng 2 nếu bật cfg.gate2_feedback."""
     from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
     from fixassist.validate.fixed import best_repro
     attempts = cfg.max_attempts if mode == "gate+feedback" else 1
     s = run_agentic(replace(cfg, max_attempts=attempts), bug, wt, gated=mode != "no-gate")
     checks = s.get("checks", [])
     repro = best_repro(checks)                                      # test sinh ra = test repro làm bằng chứng Cổng 1
-    return replace(s["patch"], test_code=repro.code if repro else ""), s.get("gate1"), checks
+    # s["gate2"] có khi vòng Cổng 2 đã chạy (lai rule+LLM); None thì run_bug tự tính rule
+    return replace(s["patch"], test_code=repro.code if repro else ""), s.get("gate1"), checks, s.get("gate2")
 
 
 def run_bug(cfg: Config, bug_dir: Path, engine: str, mode: str, seed: int) -> BugResult:
@@ -62,12 +63,12 @@ def run_bug(cfg: Config, bug_dir: Path, engine: str, mode: str, seed: int) -> Bu
     t0 = time.time()
     generate = generate_agentic if engine == "agentic" else generate_procedural
     with Worktree(cfg.repo, bug.B) as wt:
-        patch, g1, checks = generate(cfg, bug, wt, mode)
-        g2 = None
+        patch, g1, checks, g2 = generate(cfg, bug, wt, mode)   # g2: có khi agentic đã chạy vòng Cổng 2 (lai)
         before = {f: (wt / f).read_text() for f in bug.files}
         if Worktree.apply(wt, patch.diff):
             after = {f: (wt / f).read_text() for f in bug.files if (wt / f).exists()}
-            g2 = gate2(wt, before, after, cfg.scope_dirs)
+            if g2 is None:                                      # chưa có → Cổng 2 rule như cũ
+                g2 = gate2(wt, before, after, cfg.scope_dirs)
             # chấm ẩn bằng test_g
             (wt / "test_fixassist_gold.py").write_text((bug_dir / bug.test_g).read_text())
             fixed = run_tests(cfg, wt, ["test_fixassist_gold.py"], "S").passed

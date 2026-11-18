@@ -36,6 +36,7 @@ class Config:
     scope_dirs: list[str] = field(default_factory=list)
     timeout: int = 300
     max_attempts: int = 3
+    gate2_feedback: bool = True         # agentic: nhãn Cổng 2 HIGH/INCONCLUSIVE → quay lại fixer sinh lại (gate+feedback)
     results_dir: str = "results"
     llm: LLMConfig = field(default_factory=LLMConfig)
 
