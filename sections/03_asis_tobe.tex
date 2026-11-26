@@ -1,0 +1,140 @@
+% Đối chiếu khóa BibTeX với thư mục tham khảo của báo cáo chung.
+% yang2026llmrepair: arXiv:2506.23749v3
+% xu2026validation: arXiv:2607.28871
+% waseem2026rippleref: arXiv:2610.24790
+\section{Phân tích quy trình sửa lỗi và review}
+\label{sec:asis-tobe}
+
+\subsection{Quy trình hiện tại (as-is)}
+\label{sec:fixassist-asis}
+
+Quy trình ở Hình~\ref{fig:fixassist-asis} được mô hình hóa từ phỏng vấn
+leader của nhóm phát triển \texttt{llm-demo-service} tại GreenNode ngày
+06/11/2026. Khi backend (BE) báo bug, dev tiếp nhận qua nhóm chat, tái
+hiện lỗi bằng debugger với dữ liệu gây lỗi, sửa mã và lặp lại bước kiểm
+tra. Dev có thể dùng LLM để tìm lỗi và sinh patch, sau đó đọc patch,
+chạy debugger và viết test. Dev chạy test trên mã cũ để kiểm tra khả
+năng tái hiện lỗi và chạy lại trên mã đã sửa trước khi mở merge request
+(MR) trên GitLab.
+
+Leader đọc patch, dùng IDE để tìm caller và có thể checkout mã về máy
+để chạy thử hoặc debug. Nếu cần chỉnh sửa, dev cập nhật MR. Nếu chấp
+thuận, leader merge vào nhánh staging. Bước deploy trong sơ đồ biểu
+diễn việc đưa bản đã merge lên môi trường staging để kiểm thử.
+Lỗi hồi quy phát hiện tại staging dẫn đến một lượt báo lỗi mới.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.79\textheight,keepaspectratio]{figures/asis.png}
+  \caption{BPMN quy trình xử lý bug và review MR hiện tại. Các tác vụ
+  viền đậm đánh dấu những bước kiểm tra thủ công được khảo sát.}
+  \label{fig:fixassist-asis}
+\end{figure}
+
+\subsection{Điểm nghẽn và yêu cầu kiểm chứng}
+
+Bảng~\ref{tab:fixassist-pain-points} đối chiếu thao tác hiện tại với
+bằng chứng cần có trước review. Phỏng vấn ghi nhận nhu cầu giảm thời
+gian review và số lần debug thủ công. Mục~\ref{sec:fixassist-user-eval}
+trình bày cách thu thập hai chỉ số này trong pilot.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Đối chiếu điểm nghẽn trong quy trình hiện tại với hai cổng.}
+  \label{tab:fixassist-pain-points}
+  \small
+  \begin{tabular}{@{}p{0.44\linewidth}p{0.49\linewidth}@{}}
+    \hline
+    \textbf{Điểm nghẽn từ phỏng vấn} & \textbf{Yêu cầu đối với FixAssist} \\
+    \hline
+    Dev chạy debugger và kiểm tra test trên mã cũ và mã đã sửa.
+    Leader có thể lặp lại thao tác khi cần kiểm chứng patch
+    (Q3, Q4, Q7, Q10). &
+    Cổng 1 tự chạy cùng test trên hai trạng thái mã và cung cấp kết
+    quả cùng log. Cặp kết quả giúp reviewer nhận biết test có phân
+    biệt được trạng thái lỗi hay không. \\
+    \hline
+    Việc rà ảnh hưởng liên mô-đun dựa vào IDE và kiểm tra thủ công,
+    chưa có checklist. Leader dè dặt khi patch do AI sinh có thể ảnh
+    hưởng mô-đun khác (Q6--Q8, Q11, Q12). &
+    Cổng 2 cung cấp nhãn rủi ro, thay đổi chữ ký hàm, vị trí caller
+    liên quan và gợi ý rà hoặc sửa caller khi có bằng chứng. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Quy trình đề xuất (to-be)}
+\label{sec:fixassist-tobe}
+
+Trong Hình~\ref{fig:fixassist-tobe}, dev chuẩn hóa mô tả lỗi, dữ liệu
+tái hiện, commit lỗi \(B\) và các tệp gợi ý thành \texttt{BugSpec}.
+FixAssist chuẩn bị bằng chứng trước bước review. Dev kiểm tra patch
+ứng viên và mở hoặc cập nhật MR. FixAssist công bố bằng chứng dưới
+dạng comment tham vấn. Leader đọc patch, quyết định yêu cầu sửa hoặc
+chấp thuận merge. Việc deploy staging và kiểm thử sau merge vẫn thuộc
+quy trình của nhóm.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.79\textheight,keepaspectratio]{figures/tobe.png}
+  \caption{BPMN quy trình đề xuất với hai cổng kiểm chứng, vòng feedback
+  có giới hạn và comment FixAssist trước khi leader review.}
+  \label{fig:fixassist-tobe}
+\end{figure}
+
+\paragraph{Engine agentic.}
+Engine chính dùng LangGraph để điều phối hai agent có vai trò độc
+lập~\cite{yang2026llmrepair}. Fixer dùng công cụ đọc kho mã để sinh
+patch. Sau khi \textit{precheck} xác nhận diff áp được và mã Python
+hợp lệ về cú pháp, validator tạo test tái hiện (\texttt{repro}) và có
+thể tạo check bảo toàn hành vi (\texttt{preserve}) hoặc check cho
+caller (\texttt{caller}). Validator có thể thử check trên \(B\).
+Harness thực thi và chấm check trên \(B\) và trên trạng thái \(S\)
+sau khi áp patch. Mỗi agent duy trì ngữ cảnh hội thoại qua các lượt
+của mình. Sau khi có test \texttt{repro} hợp lệ trên \(B\), đồ thị
+dùng lại các check đã xác nhận trên \(B\) và chạy lại chúng trên
+\(S\) ứng với patch mới. Ở endpoint Anthropic, prompt caching theo
+khối tái sử dụng tiền tố ngữ cảnh qua các lần gọi LLM. Engine
+procedural được dùng làm baseline chi phí, đối chiếu token và thời gian
+chạy ở cấp engine. Pilot người dùng sử dụng engine agentic.
+
+\paragraph{Cổng 1.}
+Cùng một test tái hiện phải thất bại trên \(B\) và thành công trên
+\(S\) (\(\mathrm{FAIL}@B\), \(\mathrm{PASS}@S\)), theo nguyên tắc
+đối chiếu bằng chứng thực thi qua các trạng thái mã~\cite{xu2026validation}.
+Harness loại lỗi thu thập test và timeout khỏi bằng chứng tái hiện
+hợp lệ. Khi có check \texttt{preserve} hoặc \texttt{caller} hợp lệ
+trên \(B\), check đó cũng phải thành công trên \(S\) để patch được
+đề xuất. Bằng chứng này có phạm vi giới hạn trong hành vi được test
+kiểm tra. Review vẫn cần xem xét các trường hợp ngoài dữ liệu tái
+hiện để phát hiện \textit{overfitting}.
+
+\paragraph{Cổng 2 và feedback.}
+Sau khi patch đạt điều kiện đề xuất, Cổng 2 dùng cây cú pháp trừu
+tượng (AST) để phát hiện thay đổi chữ ký hàm và phân tích caller
+trong phạm vi kho mã đã cấu hình, theo hướng đánh giá tác động ở cấp
+kho mã~\cite{waseem2026rippleref}. Kết quả gồm bốn nhãn
+\texttt{LOW}, \texttt{REVIEW}, \texttt{HIGH} và
+\texttt{INCONCLUSIVE}. \texttt{LOW} biểu thị rủi ro thấp trong phạm
+vi phân tích, \texttt{REVIEW} đề nghị rà thêm, \texttt{HIGH} báo
+tác động đáng kể cần điều tra và \texttt{INCONCLUSIVE} cho biết bằng
+chứng còn thiếu. Ở chế độ lai, phân tích theo quy tắc chạy trước và
+tầng LLM bổ sung đánh giá cho các nhãn thuộc phạm vi tham vấn.
+
+Ở chế độ \texttt{gate+feedback}, lỗi precheck, thiếu bằng chứng Cổng
+1 hoặc check hồi quy thất bại tạo feedback cho fixer. Khi
+\texttt{gate2\_feedback} được bật, \texttt{HIGH} hoặc
+\texttt{INCONCLUSIVE} cũng có thể kích hoạt lượt mới. Cấu hình mẫu
+cho phép tối đa ba lượt. Khi hết ngân sách, dev dùng trạng thái và
+log của lượt chạy để tiếp tục xử lý. Nếu Cổng 1 chưa đạt, dev có thể
+kiểm chứng và sửa lỗi thủ công trước khi mở hoặc cập nhật MR. Comment
+nêu rõ phần bằng chứng còn thiếu để leader cân nhắc khi review.
+
+\paragraph{Tích hợp MR.}
+Luồng đề xuất đưa bằng chứng B/S, nhãn Cổng 2 và thông tin caller vào
+MR để reviewer tra cứu tại một chỗ. Mã hiện có xuất báo cáo Markdown
+gồm kết quả của cả hai cổng từ \texttt{run.py}, còn lệnh
+\texttt{fixassist.ci.gate\_mr} đăng comment Cổng 2 lên MR hoặc ghi
+note mô phỏng. Trong pilot, người điều phối dùng báo cáo từ cùng
+patch để chuẩn bị comment hai cổng. Quyền của FixAssist trên MR giới
+hạn ở thao tác comment. Leader chịu trách nhiệm quyết định merge.
