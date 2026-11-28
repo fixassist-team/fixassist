@@ -1,0 +1,51 @@
+% ============================================================
+% CHƯƠNG 4 — THIẾT KẾ HỆ THỐNG  —  OWNER: \#1 + \#2 (ducerick2, HowlingVoid28)
+% Mục tiêu: input/output, kiến trúc tổng thể (2 engine, 1 harness, 2 cổng), luồng xử lý,
+%           chọn paradigm agentic. Hình: figures/flow_all.png
+% Nguồn: slides/fixassist_script.tex (mục Kiến trúc, Luồng), slides/fixassist_overview.tex
+% ============================================================
+\section{Thiết kế hệ thống}
+\label{sec:design}
+
+\subsection{Đầu vào và đầu ra}
+Đầu vào là một file mô tả bug \code{bug.json}: mô tả lỗi theo lời người dùng
+(\code{issue\_text}), commit chứa lỗi (B) và commit sửa gốc (G, chỉ dùng để chấm),
+cùng danh sách file liên quan. Kèm theo là một \emph{bộ test ẩn} \code{test\_g.py}
+mà agent không được nhìn thấy, dùng làm chuẩn chấm đúng--sai. Đầu ra là một comment
+trên MR: patch đề xuất, bằng chứng của hai cổng, và gợi ý rà soát. Nguyên tắc xuyên
+suốt: LLM \emph{chỉ sinh patch và test}; việc chạy, chấm và gắn nhãn do harness lo.
+
+\subsection{Kiến trúc tổng thể}
+Hệ thống có \textbf{hai engine} sinh patch dùng chung một harness và cùng hai cổng:
+\begin{itemize}
+  \item \textbf{Agentic} (engine chính, cài bằng LangGraph~\cite{langgraph}): một
+        agent \emph{fixer} tự đọc repo qua các công cụ chỉ-đọc rồi sinh patch; một
+        agent \emph{validator} độc lập viết test. Tách hai agent để bằng chứng
+        khách quan.
+  \item \textbf{Procedural} (baseline): sinh patch một lượt (single-shot) để so
+        sánh chi phí.
+\end{itemize}
+Cả hai đi qua cùng Cổng~1, Cổng~2 và được chấm bằng test ẩn để đo overfitting.
+
+\begin{figure}[t]\centering
+  \includegraphics[width=\textwidth]{figures/flow_all.png}
+  \caption{Luồng xử lý một bug: fixer sinh patch $\to$ precheck $\to$ validator sinh
+  test $\to$ harness chạy test trên B/S $\to$ Cổng 1 (bằng chứng) $\to$ decide $\to$
+  Cổng 2 (ảnh hưởng) $\to$ comment. Khi bằng chứng chưa đạt, feedback quay lại fixer.}
+  \label{fig:flow}
+\end{figure}
+
+\subsection{Luồng xử lý}
+Một bug được xử lý tuần tự (Hình~\ref{fig:flow}): (1) fixer sinh patch; (2) precheck
+chuẩn hóa và kiểm tra patch áp được; (3) validator sinh test; (4) harness chạy test
+trên code lỗi (B) và code đã vá (S); (5) Cổng~1 phân loại bằng chứng; (6) bước
+\emph{decide} xác định có đề xuất hay không. Nếu bằng chứng chưa đạt --- patch không
+áp được, test tái hiện vẫn fail, hoặc một ràng buộc bị phá --- hệ thống gửi feedback
+và agent sinh lại, \textbf{tối đa ba vòng}. Cuối cùng, Cổng~2 và bước chấm ẩn chạy
+trong harness.
+
+\subsection{Chọn paradigm}
+\TODO{\#1/\#2 lập luận chọn agentic làm chính (khả năng tự định vị lỗi, đa bước) và
+giữ procedural làm baseline; dẫn chiếu taxonomy ở Chương~\ref{sec:background}.
+Nêu interface JSON chung (\code{patch}, \code{gate1\_result}, \code{gate2\_result})
+để hai engine thay thế nhau mà không đổi phần còn lại.}

@@ -103,3 +103,21 @@ Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.
 ## Hồ sơ quy trình và kiểm thử (issue #27)
 
 Xem [bộ tài liệu chương 3](docs/README.md): BPMN as-is/to-be (draw.io, SVG và PNG), test plan và bản nháp chương 3.
+
+## Cấu trúc kho nộp môn (IT5440 – Đề tài 04-TT, Nhóm M8)
+
+Kho này đồng thời là mã nguồn đồ án và nơi nộp tài liệu môn học. Bố cục theo hướng dẫn của giảng viên:
+
+| Thư mục | Nội dung |
+|---|---|
+| **`Code`** | Mã nguồn FixAssist **nằm ở gốc kho** (`fixassist/`, `prompts/`, `eval/`, `harness/`, `run.py`…). Toàn bộ kho chính là phần Code. |
+| **`Reference/`** | Tài liệu tham khảo (PDF) nhóm đã nghiên cứu: 3 bài arXiv nền tảng cho thiết kế hai cổng. |
+| **`Paper/`** | Báo cáo tiểu luận (LaTeX nguồn + `main.pdf`), hướng tới bản đủ để nộp arXiv. |
+| **`Presentation/`** | Các bản trình bày theo tuần (`Nhóm_M8_week1..4.pdf`). |
+
+**Reference – tài liệu tham khảo chính**
+- `2506.23749` – Survey LLM Program Repair (định hướng thiết kế: không fine-tune).
+- `2607.28871` – Validation Evidence, BSG-VA (cơ sở **Cổng 1**: test FAIL@B, PASS@S).
+- `2610.24790` – Refactorings Ripple / phân tích tác động (cơ sở **Cổng 2**).
+
+Thành viên Nhóm M8 xem slide tiêu đề trong `Presentation/`.
