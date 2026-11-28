@@ -1,0 +1,75 @@
+% ============================================================
+% CHƯƠNG 5.3 — CÀI ĐẶT: CỔNG 2 + CI  —  OWNER: \#5 Dev Cổng 2 + CI (qminh369)
+% Mục tiêu: Cổng 2 phân tích ảnh hưởng (AST, hybrid rule+LLM) + bot comment MR.
+% Hình: figures/gate2.png ; Nguồn code: fixassist/gate2_impact/, fixassist/ci/gate_mr.py
+% ============================================================
+\subsection{Cổng 2 --- Phân tích ảnh hưởng tới repo}
+\label{sec:impl-gate2}
+Cổng~2 đánh giá tác động của patch lên phần còn lại của repo. Hệ thống so sánh
+signature của hàm/class trước--sau khi vá bằng AST, rồi tìm các caller bị ảnh hưởng
+qua import, kế thừa và alias. Kết quả gắn một trong bốn nhãn: \textbf{LOW},
+\textbf{REVIEW}, \textbf{HIGH}, hoặc \textbf{INCONCLUSIVE}.
+
+\begin{figure}[t]\centering
+  \includegraphics[width=0.92\textwidth]{figures/gate2.png}
+  \caption{Cổng 2: so sánh signature bằng AST, truy vết caller, gắn nhãn rủi ro.}
+  \label{fig:gate2}
+\end{figure}
+
+\paragraph{Mặc định rule + LLM (hybrid).}
+Tầng \emph{rule tĩnh} (AST) chạy trước: nếu patch không đổi signature public thì gắn
+LOW ngay; nếu đổi signature và có caller thì nghiêng về HIGH. Tầng \emph{LLM} chỉ được
+tham vấn ở các nhãn còn mơ hồ (\code{HIGH, REVIEW, INCONCLUSIVE}) để bắt lỗi ngữ nghĩa
+mà phân tích tĩnh bỏ sót (ví dụ đổi ý nghĩa giá trị trả về mà không đổi signature).
+Để tránh LLM ``nói liều'', hệ thống áp ngưỡng confidence bất đối xứng: LLM chỉ được
+\emph{nâng} nhãn khi confidence $\ge 0.6$, và chỉ được \emph{hạ} nhãn HIGH khi confidence
+$\ge 0.9$ --- ưu tiên an toàn, chỉ giảm cảnh báo khi thật sự chắc. Action ứng với mỗi
+nhãn ở Bảng~\ref{tab:gate2action}.
+
+\begin{table}[t]\centering
+\caption{Nhãn Cổng 2 và hành động tương ứng.}
+\label{tab:gate2action}
+\small
+\begin{tabular}{p{2.4cm}p{4.0cm}p{4.6cm}}
+\toprule
+\textbf{Nhãn} & \textbf{Ý nghĩa} & \textbf{Action} \\
+\midrule
+LOW & Không đổi signature public & Đề xuất patch (kèm bằng chứng Cổng~1) \\
+REVIEW & Đổi nhẹ / chưa chắc an toàn & Đề xuất kèm cảnh báo cần xem kỹ \\
+HIGH & Đổi public signature + có caller & Quay lại fixer qua vòng feedback (\S\ref{sec:impl-agent}); nếu không hạ được $\to$ comment kèm nhãn rủi ro \\
+INCONCLUSIVE & Thiếu thông tin để kết luận & Quay lại fixer / comment để người review quyết \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Gợi ý caller khi HIGH.}
+Khi nhãn HIGH (đổi public signature và có caller thực), Cổng~2 liệt kê các caller cần
+rà dưới dạng checklist \code{file:line}, giúp reviewer biết chính xác nơi có thể vỡ.
+Độ chính xác của tầng truy vết caller được đo bằng precision/recall trên ground-truth
+mini-claim (\TODO{\#5 điền số sau khi chấm trên mini-claim}).
+
+\subsection{Tích hợp CI / comment lên MR}
+Module \code{ci/gate\_mr.py} là hình hài ``công cụ'' của FixAssist trong CI. Luồng:
+(1) lấy \code{base}/\code{head} của MR; (2) dựng worktree tại \code{base} và áp diff;
+(3) chạy Cổng~2 (hybrid) trên cặp file trước/sau, truy caller trên bản đã vá; (4) gom
+kết quả \emph{hai cổng} thành một comment Markdown và post lên MR (client GitLab;
+chế độ mock ghi ra file để kiểm thử). Comment gồm: nhãn vai bằng chứng Cổng~1 (ví dụ
+\code{bug\_discriminating}) với trạng thái FAIL\,@B / PASS\,@S, nhãn + danh sách caller
+của Cổng~2, và các check do validator sinh (xem mẫu ở \S\ref{sec:demo}).
+
+\paragraph{Nguyên tắc an toàn.} \code{gate\_mr.py} \textbf{chỉ comment, không bao giờ
+auto-merge}; mọi comment đều kết thúc bằng dòng ``\emph{Gợi ý tự động --- người review
+quyết định}''. Patch và code của repo không rời hạ tầng nội bộ: lời gọi LLM đi qua
+endpoint nội bộ, đáp ứng ràng buộc bảo mật (\S\ref{sec:discuss}). Nhờ dùng chung
+schema kết quả với harness benchmark, cùng một lõi hai cổng vừa chấm điểm ngoại tuyến
+vừa phục vụ comment MR trực tuyến --- không phải cài đặt hai lần.
+
+\paragraph{Lộ trình đưa vào CI thật.} Từ harness hiện tại tới một công cụ chạy thường
+trực cần ba mảnh ghép kỹ thuật: (1) \emph{trigger} --- webhook GitLab sự kiện mở/cập
+nhật MR gọi \code{gate\_mr.py} (hoặc hook theo ticket bug); (2) \emph{đóng gói} ---
+dịch vụ chạy trong container nội bộ GreenNode, cấu hình theo repo qua \code{REPO\_CONFIGS};
+(3) \emph{quản lý secret} --- token GitLab và endpoint LLM đặt trong secret store, không
+hardcode. Quy trình áp dụng rút gọn: \emph{MR mở $\to$ CI gọi FixAssist (container nội
+bộ) $\to$ agent sinh patch+test $\to$ Cổng~1+2 $\to$ bot comment bằng chứng + nhãn $\to$
+reviewer quyết}. Chính sách vận hành giữ nguyên: nhãn HIGH làm nổi cảnh báo nhưng
+\emph{không} chặn merge --- con người vẫn là người quyết định cuối.

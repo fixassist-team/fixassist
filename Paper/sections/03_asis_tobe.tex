@@ -1,0 +1,101 @@
+% ============================================================
+% CHƯƠNG 3 — HIỆN TRẠNG (AS-IS) & ĐỀ XUẤT (TO-BE)  —  OWNER: \#7 QA/Quy trình (nguyenhue123)
+% ============================================================
+\section{Hiện trạng quy trình và đề xuất}
+\label{sec:asis}
+
+\subsection{Quy trình xử lý bug hiện tại (as-is)}
+Quy trình hiện tại tại GreenNode tuyến tính (Hình~\ref{fig:asis}). Gánh nặng xác định
+``patch có đúng và an toàn không'' dồn vào bước \emph{review} thủ công, trong khi nhiều
+module nghiệp vụ gần như không có unit test đi kèm.
+
+\begin{figure}[t]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+\node[fbox](n1){Bug};
+\node[fbox,right=of n1](n2){Nhận};
+\node[fbox,right=of n2](n3){Tái hiện};
+\node[fbox,right=of n3](n4){Sửa tay};
+\node[fbox,right=of n4](n5){Test tay\\(nếu có)};
+\node[fbox,right=of n5](n6){MR};
+\node[fbad,right=of n6](n7){Review\\(đọc diff thô)};
+\node[fbox,right=of n7](n8){Merge};
+\node[fbox,right=of n8](n9){Deploy};
+\foreach \a/\b in {n1/n2,n2/n3,n3/n4,n4/n5,n5/n6,n6/n7,n7/n8,n8/n9}
+  \draw[far](\a)--(\b);
+\end{tikzpicture}}
+\caption{Quy trình xử lý bug hiện tại (as-is). Nút \emph{review} (đỏ) là nơi dồn gánh
+nặng kiểm chứng thủ công.}
+\label{fig:asis}
+\end{figure}
+
+\subsection{Điểm đau và ánh xạ sang hai cổng}
+Bảng~\ref{tab:pain} đối chiếu trực tiếp mỗi điểm đau rút từ phỏng vấn với thành phần
+của FixAssist giải quyết nó.
+
+\begin{table}[t]\centering
+\caption{Điểm đau trong quy trình as-is và cổng kiểm chứng tương ứng.}
+\label{tab:pain}
+\small
+\begin{tabular}{p{6.4cm}p{4.6cm}}
+\toprule
+\textbf{Điểm đau (as-is)} & \textbf{Thành phần giải quyết} \\
+\midrule
+Ít/không có unit test $\to$ không biết patch sửa đúng chưa & \textbf{Cổng 1 (BSG)}: bằng chứng FAIL@B, PASS@S \\
+Không rõ thay đổi có làm vỡ caller khác & \textbf{Cổng 2 (impact)}: truy vết caller, nhãn rủi ro \\
+Review đọc diff thô, tốn thời gian, dễ sót & Bằng chứng + nhãn đính kèm sẵn trên MR \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Quy trình đề xuất (to-be)}
+FixAssist được chèn \emph{trước} bước review như một ``người chuẩn bị bằng chứng'' tự
+động (Hình~\ref{fig:tobe}): sinh patch kèm test, chạy qua hai cổng, rồi \emph{comment}
+bằng chứng Cổng~1 và nhãn rủi ro Cổng~2 lên MR. Điểm cốt lõi: FixAssist \textbf{chỉ
+comment, không auto-merge} --- quyền quyết định cuối thuộc về người review.
+
+\begin{figure}[t]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+\node[fbox](n1){Bug};
+\node[fbox,right=of n1](n2){Nhận};
+\node[fbox,right=of n2](n4){Sửa};
+\node[fbox,right=of n4](n6){MR};
+\node[fgood,right=of n6](fa){FixAssist\\patch+test\\2 cổng};
+\node[fbox,right=of fa](n7){Review};
+\node[fbox,right=of n7](n8){Merge};
+\node[fbox,right=of n8](n9){Deploy};
+\foreach \a/\b in {n1/n2,n2/n4,n4/n6,n6/fa,fa/n7,n7/n8,n8/n9}
+  \draw[far](\a)--(\b);
+\node[font=\scriptsize\itshape,hgreen,above=1mm of fa,align=center]{comment:\\bằng chứng + nhãn};
+\end{tikzpicture}}
+\caption{Quy trình đề xuất (to-be). FixAssist (xanh) chèn trước review, chỉ comment.}
+\label{fig:tobe}
+\end{figure}
+
+\subsection{Kịch bản minh hoạ before/after}
+\label{sec:demo}
+Xét một bug thật rút gọn từ GreenNode: hàm \code{\_lines\_match} trong bộ đối soát dòng
+tiền coi hai dòng là trùng khi \emph{cùng số tiền và cùng tên} nhưng \emph{bỏ qua số
+lượng}, dẫn tới gộp nhầm hai dòng ``300.000'' có số lượng 3 và 5.
+
+\paragraph{Before.} Reviewer chỉ thấy diff thô, phải tự suy luận patch có đúng và có
+làm vỡ caller khác không; không có test, review dựa vào niềm tin.
+
+\paragraph{After.} FixAssist để lại comment dưới đây; reviewer có ngay bằng chứng phân
+biệt lỗi (Cổng~1) và đánh giá ảnh hưởng (Cổng~2):
+
+\begin{center}
+\fcolorbox{black}{gray!8}{\parbox{0.9\linewidth}{\small
+\textbf{FixAssist --- MR !42: sửa đối soát dòng tiền trùng}\\[2pt]
+$\bullet$~\textbf{Cổng 1:} \texttt{bug\_discriminating} --- \textcolor{hgreen}{\checkmark{} hợp lệ}
+\quad B: \textcolor{hred}{FAIL} $\cdot$ S: \textcolor{hgreen}{PASS}\\
+$\bullet$~\textbf{Cổng 2:} \textcolor{hgreen}{LOW} --- không đổi signature public, caller không ảnh hưởng\\
+$\bullet$~\textbf{Check validator:} 2/2 (\texttt{repro}: khác quantity phải \emph{không} trùng; \texttt{preserve}: cùng amount+tên+quantity vẫn trùng)\\[2pt]
+\textit{> Gợi ý tự động --- người review quyết định. Không auto-merge.}
+}}
+\end{center}
+
+\noindent Giá trị FixAssist mang lại chính là chênh lệch giữa hai cột: review chuyển từ
+``đọc diff và đoán'' sang ``kiểm tra bằng chứng có sẵn''. Mức tác động định lượng được
+đo trong pilot ở \S\ref{sec:usereval}.

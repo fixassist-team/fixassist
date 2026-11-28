@@ -1,0 +1,80 @@
+% ============================================================
+% CHƯƠNG 6 — THỰC NGHIỆM  —  OWNER: \#6 Data & Eval (khanhpg)
+% Bảng số đã điền SẴN từ kết quả chạy agentic (slides/fixassist_overview.tex, cập nhật 18/11).
+% Việc của \#6: viết phân tích, phân tích lỗi, và (nếu chạy) bổ sung cột procedural.
+% ============================================================
+\section{Thực nghiệm và kết quả}
+\label{sec:exp}
+
+\subsection{Thiết kế thực nghiệm}
+\paragraph{Dữ liệu.} Bốn benchmark:
+\begin{itemize}
+  \item \textbf{toy} (3) --- lỗi mẫu sinh tự động, dùng kiểm thử nhanh.
+  \item \textbf{BugsInPy} (16) --- lỗi thực tế từ kho \code{youtube-dl}~\cite{bugsinpy2020}.
+  \item \textbf{mini-claim} (15) --- kho do nhóm tự xây, 15 dạng lỗi thực tế.
+  \item \textbf{GreenNode} (10) --- lỗi thực tế trên \code{llm-demo-service} (sandbox nội bộ).
+\end{itemize}
+Một bug được coi là hợp lệ khi test ẩn \emph{fail} trên B và \emph{pass} trên G.
+
+\paragraph{Chỉ số} (theo chuẩn APR):
+\begin{itemize}
+  \item \textbf{fix\%} (correct) --- tỉ lệ patch \emph{đúng}, chấm bằng test ẩn \code{test\_g}.
+  \item \textbf{proposed\%} (plausible) --- tỉ lệ patch \emph{vượt cổng} và được đề xuất (lý tưởng $=$ fix\%).
+  \item \textbf{proposed $-$ fix} --- tỉ lệ vượt cổng nhưng sai: \emph{quá khớp} (overfitting).
+  \item \textbf{HIGH\%} --- tỉ lệ patch bị Cổng 2 gắn nhãn HIGH; \textbf{token}/\textbf{tool}/\textbf{giây} --- chi phí/bug.
+\end{itemize}
+
+\paragraph{Thiết lập.} Ba chế độ: \emph{no-gate} (không cổng), \emph{gate} (hai cổng),
+\emph{gate+feedback} (hai cổng + vòng sinh lại). LLM: GLM qua endpoint nội bộ
+GreenNode, \code{reasoning\_effort=low}. Mỗi cấu hình một hạt giống (pass@1).
+
+\subsection{Kết quả}
+Bảng~\ref{tab:results} trình bày engine \textbf{agentic} trên 44 bug của bốn benchmark.
+
+\begin{table}[t]\centering
+\caption{Kết quả engine agentic theo benchmark và chế độ. Hàng tô đậm là GreenNode
+(ứng dụng thực tế). token là trung vị/bug.}
+\label{tab:results}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Chế độ} & \textbf{fix\%} & \textbf{prop.\%} &
+\textbf{HIGH\%} & \textbf{token} & \textbf{tool} & \textbf{giây} \\
+\midrule
+toy (3)        & no-gate       & 100 & 100 & 0 & 15978 & 8  & 23 \\
+               & gate          & 100 & 67  & 0 & 14568 & 8  & 30 \\
+               & gate+feedback & 100 & 100 & 0 & 15743 & 8  & 31 \\
+\midrule
+mini-claim (15)& no-gate       & 100 & 100 & 0 & 44800 & 12 & 37 \\
+               & gate          & 100 & 100 & 0 & 38794 & 12 & 47 \\
+               & gate+feedback & 93  & 100 & 0 & 29219 & 13 & 50 \\
+\midrule
+BugsInPy (16)  & no-gate       & 81  & 100 & 0 & 45904 & 13 & 46 \\
+               & gate          & 94  & 94  & 0 & 61074 & 15 & 53 \\
+               & gate+feedback & 94  & 100 & 0 & 43630 & 13 & 60 \\
+\midrule
+\rowcolor{hustprimary!12}
+\textbf{GreenNode (10)} & no-gate       & 70  & 100 & 0 & 58637 & 14 & 59 \\
+\rowcolor{hustprimary!12}
+               & gate          & 90  & 90  & 0 & 71278 & 15 & 74 \\
+\rowcolor{hustprimary!12}
+               & gate+feedback & 100 & 100 & 0 & 87280 & 16 & 77 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Phân tích}
+Kết quả trọng tâm trên \textbf{GreenNode} (10 bug thực tế): fix rate tăng từ
+\textbf{70\%} (no-gate) lên \textbf{90\%} (gate) và \textbf{100\%} (gate+feedback).
+Ở no-gate, proposed là 100\% trong khi fix chỉ 70\% --- khoảng cách 30\% chính là
+các patch overfitting bị đề xuất nhầm, đúng cái Cổng~1 sinh ra để chặn. BugsInPy
+cũng tăng từ 81\% lên 94\%. Với hai benchmark đơn giản hơn (toy, mini-claim),
+no-gate đã gần tuyệt đối nên cổng không cải thiện thêm. Nói cách khác, \emph{cổng và
+vòng feedback phát huy giá trị rõ nhất trên các bug khó và thực tế}.
+
+\TODO{\#6 bổ sung:
+(1) phân tích lỗi: vì sao mini-claim gate+feedback tụt còn 93\% (feedback làm hỏng
+1 patch đang đúng?); liệt kê 2--3 ca lỗi điển hình.
+(2) chi phí: cổng/feedback tăng token \& thời gian bao nhiêu, có đáng không.
+(3) NẾU đã chạy procedural: thêm bảng/đoạn so sánh agentic vs procedural (fix\% vs
+token) để trả lời ``agentic có bù được chi phí không''.}

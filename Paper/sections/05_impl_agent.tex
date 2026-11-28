@@ -1,0 +1,62 @@
+% ============================================================
+% CHƯƠNG 5.1 — CÀI ĐẶT: AGENT (agentic LangGraph)  —  OWNER: \#3 Dev Agent (Grizzlazy)
+% Mục tiêu: mô tả engine agentic đã CHỐT (fixer + validator độc lập, ReAct, feedback,
+%           caching, dừng sớm). Procedural chỉ nhắc như baseline.
+% Nguồn code: fixassist/agentic/{graph.py, llm.py, validator.py, caching.py, tools.py}
+% Hình: figures/node_fixer.png, figures/node_validator.png
+% ============================================================
+\section{Cài đặt}
+\label{sec:impl}
+
+\subsection{Engine agentic: fixer và validator độc lập}
+\label{sec:impl-agent}
+Engine chính cài bằng LangGraph~\cite{langgraph}. Hai agent chạy vòng ReAct với bộ
+công cụ riêng (Bảng~\ref{tab:agents}): \emph{fixer} đọc repo và sinh một khối
+\code{diff}; \emph{validator} viết test kiểm chứng. Điểm thiết kế cốt lõi là
+\textbf{tính độc lập}: validator chỉ được chạy thử test trên code lỗi (B) qua công
+cụ \code{run\_on\_base}, \emph{không bao giờ} thấy code đã vá (S) --- nên không thể
+chỉnh test cho khớp patch cụ thể của fixer.
+
+\begin{table}[t]\centering
+\caption{Hai agent độc lập trong engine agentic.}
+\label{tab:agents}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Fixer} & \textbf{Validator} \\
+\midrule
+Mục tiêu   & sinh patch sửa lỗi & sinh test kiểm chứng patch \\
+Công cụ    & chỉ-đọc: \code{read\_file}, \code{grep}, \code{list} &
+             chỉ-đọc + \code{run\_on\_base} + \code{propose\_check} \\
+Kết quả    & một khối \code{diff} & check \emph{repro}/\emph{preserve}/\emph{caller} \\
+Ràng buộc  & không ghi vào repo & chỉ chạy thử trên B, không thấy S \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\TODO{\#3 chèn và giải thích Hình node\_fixer.png và node\_validator.png (một lượt
+ReAct của mỗi agent). Mô tả prompt (prompts/repair\_v*.txt, validator\_v*.txt) và
+cách parse diff/test.}
+
+\subsection{Vòng phản hồi gate2-feedback}
+\TODO{\#3 mô tả node \code{gate2\_feedback} trong graph.py: khi \emph{decide} chưa
+đạt (Cổng 1 bằng chứng chưa đủ, HOẶC Cổng 2 nhãn HIGH/INCONCLUSIVE) và còn lượt
+retry, hệ thống bơm lý do vào \emph{history của fixer} rồi sinh lại patch; lặp tối
+đa 3 vòng. Cờ \code{gate2\_feedback} mặc định bật (config.py).}
+
+\subsection{Tối ưu chi phí}
+Kiến trúc agentic gửi lại toàn bộ hội thoại mỗi lượt ReAct (chi phí tăng theo bình
+phương số lượt), nhân với hai agent và ba lần thử. Hai biện pháp đã cài:
+\begin{itemize}
+  \item \textbf{Prompt caching mức block} (\code{caching.py}): gắn
+        \code{cache\_control} lên system prompt và message cuối. Endpoint GLM của
+        GreenNode nói chuẩn Anthropic và honor cache ở mức block --- đo được
+        88--93\% token input đọc từ cache trên các lượt sau.
+  \item \textbf{Dừng sớm validator}: khi đã đủ bộ check (repro + preserve +
+        caller), agent dừng ngay thay vì chạy hết số bước tối đa.
+\end{itemize}
+\TODO{\#3 bổ sung: vì sao caching giảm \emph{chi phí} chứ không giảm \emph{số token};
+và tác động của reasoning\_effort=low lên GLM (cắt thinking, giảm token/thời gian).}
+
+\subsection{Baseline procedural}
+\TODO{\#3 mô tả ngắn engine procedural (agent/repair.py): sinh patch một lượt, dùng
+chung client LLM và cùng hai cổng; chỉ để so sánh chi phí.}
