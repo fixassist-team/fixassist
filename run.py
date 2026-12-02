@@ -14,7 +14,7 @@ from fixassist.gate1_bsg import Worktree, gate1, run_tests
 from fixassist.gate2_impact import gate2
 from fixassist.ci.report import to_markdown
 from fixassist.validate.fixed import precheck
-from fixassist.validate.generated import regression_feedback
+from fixassist.validate.generated import generalize_blocks, regression_feedback
 
 ENGINES = ("procedural", "agentic")
 MODES = ("no-gate", "gate", "gate+feedback")
@@ -75,7 +75,9 @@ def run_bug(cfg: Config, bug_dir: Path, engine: str, mode: str, seed: int) -> Bu
         else:
             fixed = False
     # agentic: check preserve/caller hợp lệ bị phá cũng chặn đề xuất (procedural không có check này)
-    proposed = (mode == "no-gate") or bool(g1 and g1.ok and not regression_feedback(checks))
+    # generalize: chỉ property/differential (ensemble theo đa số) mới chặn — xem cfg.generalize_block
+    proposed = (mode == "no-gate") or bool(g1 and g1.ok and not regression_feedback(checks)
+                                            and not generalize_blocks(checks, cfg.generalize_block))
     return BugResult(bug_id=bug.id, mode=mode, seed=seed, patch=patch, gate1=g1, gate2=g2, fixed=fixed,
                      proposed=proposed, seconds=round(time.time() - t0, 1), checks=checks, engine=engine)
 
