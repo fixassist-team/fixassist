@@ -14,18 +14,20 @@ HISTORY_CHARS = 120_000         # ~30k token: hội thoại nối tiếp dài h�
 KEEP_CHARS = 1500
 
 
-def chat_model(cfg: Config):
+def chat_model(cfg: Config, temperature: float | None = None):
+    """`temperature`: ghi đè nhiệt độ của cfg (vd validator chạy nhiệt độ thấp cho ổn định, hoặc >0 khi lấy ensemble)."""
     if not cfg.llm.api_key and "localhost" not in cfg.llm.base_url:
         raise RuntimeError(f"Thiếu API key: export {cfg.llm.api_key_env}=...")
-    if cfg.llm.provider == "anthropic":
-        from langchain_anthropic import ChatAnthropic
-        return ChatAnthropic(model=cfg.llm.model, base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
-                             temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens,
-                             timeout=TIMEOUT, max_retries=2)
-    from langchain_openai import ChatOpenAI
+    temp = cfg.llm.temperature if temperature is None else temperature
     extra = {"reasoning_effort": cfg.llm.reasoning_effort} if cfg.llm.reasoning_effort else {}
+    if cfg.llm.provider == "anthropic":
+        from langchain_anthropic import ChatAnthropic   # reasoning_effort="low" cắt thinking (GLM honor param này)
+        return ChatAnthropic(model=cfg.llm.model, base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                             temperature=temp, max_tokens=cfg.llm.max_tokens,
+                             timeout=TIMEOUT, max_retries=2, **extra)
+    from langchain_openai import ChatOpenAI
     return ChatOpenAI(model=cfg.llm.model, base_url=cfg.llm.base_url, api_key=cfg.llm.api_key or "ollama",
-                      temperature=cfg.llm.temperature, max_tokens=cfg.llm.max_tokens, timeout=TIMEOUT, max_retries=2,
+                      temperature=temp, max_tokens=cfg.llm.max_tokens, timeout=TIMEOUT, max_retries=2,
                       **extra)
 
 
