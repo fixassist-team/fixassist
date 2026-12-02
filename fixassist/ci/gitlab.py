@@ -34,9 +34,25 @@ class GitLabClient:
         if not self.token:
             raise RuntimeError(f"thiếu token GitLab: đặt biến môi trường {token_env}")
 
+    def _project_url(self, project: str | int) -> str:
+        return f"{self.base_url}/projects/{urllib.parse.quote(str(project), safe='')}"   # "grp/repo" -> "grp%2Frepo"
+
     def _url(self, project: str | int, mr_iid: int, tail: str) -> str:
-        pid = urllib.parse.quote(str(project), safe="")      # "group/repo" -> "group%2Frepo"
-        return f"{self.base_url}/projects/{pid}/merge_requests/{mr_iid}/{tail}"
+        return f"{self._project_url(project)}/merge_requests/{mr_iid}/{tail}"
+
+    def list_mrs(self, project: str | int, state: str = "opened", updated_after: str = "",
+                 target_branch: str = "") -> list[dict]:
+        """GET /projects/:id/merge_requests?state=... (≤ 100 MR mới cập nhật nhất). Chỉ đọc."""
+        q = {"state": state, "order_by": "updated_at", "sort": "desc", "per_page": 100}
+        q.update({k: v for k, v in (("updated_after", updated_after), ("target_branch", target_branch)) if v})
+        return self._request("GET", f"{self._project_url(project)}/merge_requests?{urllib.parse.urlencode(q)}")
+
+    def list_open_mrs(self, project: str | int, updated_after: str = "") -> list[dict]:
+        return self.list_mrs(project, "opened", updated_after)
+
+    def get_mr(self, project: str | int, mr_iid: int) -> dict:
+        """GET /projects/:id/merge_requests/:iid (có `diff_refs`, danh sách thì không)."""
+        return self._request("GET", f"{self._project_url(project)}/merge_requests/{mr_iid}")
 
     def _request(self, method: str, url: str, payload: dict | None = None) -> dict:
         data = json.dumps(payload).encode() if payload is not None else None
@@ -61,6 +77,18 @@ class MockGitLabClient:
         self.out_dir = Path(out_dir)
         self.mrs = mrs or {}
         self.notes: list[dict] = []
+
+    def list_mrs(self, project: str | int, state: str = "opened", updated_after: str = "",
+                 target_branch: str = "") -> list[dict]:
+        return [m for m in self.mrs.values() if m.get("state", "opened") == state
+                and (not updated_after or m.get("updated_at", "") > updated_after)
+                and (not target_branch or m.get("target_branch") == target_branch)]
+
+    def list_open_mrs(self, project: str | int, updated_after: str = "") -> list[dict]:
+        return self.list_mrs(project, "opened", updated_after)
+
+    def get_mr(self, project: str | int, mr_iid: int) -> dict:
+        return self.mrs[mr_iid]
 
     def get_mr_diff(self, project: str | int, mr_iid: int) -> dict:
         if mr_iid not in self.mrs:
