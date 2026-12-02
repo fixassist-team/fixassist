@@ -16,6 +16,8 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from ..config import Config
+from ..schema import Gate2Result
+from . import mail
 from .commits import commit_bug, commit_diff, fix_commits, patch_key
 from .gate_mr import analyze, diff_between, render
 from .gitlab import GitLabClient
@@ -23,7 +25,6 @@ from .sandbox import ensure_sandbox
 from .verify import verdict, verify, verify_markdown
 
 log = logging.getLogger(__name__)
-FOOTER = "> Chạy ngầm (shadow): chỉ gửi cho bạn, chưa post lên MR. Gợi ý tự động – người review quyết định."
 
 
 def _now() -> str:
@@ -58,11 +59,44 @@ def fetch_mr(repo: str, iid: int, target: str, token_env: str = "GITLAB_TOKEN", 
     return _git(repo, "merge-base", f"refs/remotes/origin/{target}", head), head
 
 
-def notify(text: str) -> None:
+def mr_people_emails(mr: dict) -> list[str]:
+    """Email người tạo + reviewer của MR. GitLab không trả email (public_email thường trống) và email commit hay
+    sai (git config chưa đặt) → <username>@FIXASSIST_EMAIL_DOMAIN, ngoại lệ qua FIXASSIST_EMAIL_MAP
+    ("user1=a@x.com,user2=b@y.com"). Không đặt domain → [] (chỉ gửi FIXASSIST_NOTIFY_TO)."""
+    domain = os.environ.get("FIXASSIST_EMAIL_DOMAIN", "").strip().lstrip("@")
+    if not domain:
+        return []
+    overrides = dict(p.strip().split("=", 1) for p in os.environ.get("FIXASSIST_EMAIL_MAP", "").split(",") if "=" in p)
+    out: list[str] = []
+    for u in [mr.get("author") or {}, *(mr.get("reviewers") or [])]:
+        name = u.get("username")
+        email = overrides.get(name, f"{name}@{domain}").strip() if name else ""
+        if email and email not in out:
+            out.append(email)
+    return out
+
+
+def notify_payload(text: str, to: list[str] = (), html: str = "") -> dict:
+    """{"text"} cho Slack/Google Chat/Mattermost. Webhook chuyển mail (Apps Script/Power Automate): thêm `to`
+    (FIXASSIST_NOTIFY_TO + `to` của từng MR, cách nhau dấu phẩy) và `secret` (FIXASSIST_NOTIFY_SECRET) để phía nhận
+    kiểm tra. Chỉ thêm khi có giá trị: Google Chat từ chối trường lạ."""
+    payload = {"text": text}
+    rcpt = [a.strip() for a in os.environ.get("FIXASSIST_NOTIFY_TO", "").split(",") if a.strip()]
+    rcpt += [a for a in to if a not in rcpt]
+    if rcpt:
+        payload["to"] = ",".join(rcpt)
+    if os.environ.get("FIXASSIST_NOTIFY_SECRET"):
+        payload["secret"] = os.environ["FIXASSIST_NOTIFY_SECRET"]
+    if html and rcpt:                               # html chỉ cho webhook chuyển mail (có người nhận)
+        payload["html"] = html
+    return payload
+
+
+def notify(text: str, to: list[str] = (), html: str = "") -> None:
     url = os.environ.get("FIXASSIST_NOTIFY_WEBHOOK", "")
     if not url:
         return
-    req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(), method="POST",
+    req = urllib.request.Request(url, data=json.dumps(notify_payload(text, to, html)).encode(), method="POST",
                                  headers={"Content-Type": "application/json"})
     try:
         urllib.request.urlopen(req, timeout=15).close()
@@ -92,10 +126,12 @@ def process_mr(cfg: Config, mr: dict, st: State, out: Path, run_verify: bool, se
     base, head = fetch_mr(cfg.repo, iid, target, head_sha=refs.get("head_sha", ""))
     if refs.get("base_sha") and refs.get("head_sha"):
         base, head = refs["base_sha"], refs["head_sha"]
-    sections, verdicts = [], []
+    sections, verdicts, g2 = [], [], None
+    items: list[mail.Item] = []
     if st.gate2.get(str(iid)) != head:
-        sections.append(render(analyze(cfg.repo, base, diff_between(cfg.repo, base, head), cfg.scope_dirs),
-                               f"Cổng 2 !{iid}"))
+        a = analyze(cfg.repo, base, diff_between(cfg.repo, base, head), cfg.scope_dirs)
+        g2 = a.result or Gate2Result(label="INCONCLUSIVE", items=[], reasons=[a.error])
+        sections.append(render(a, f"Cổng 2 !{iid}"))
         st.gate2[str(iid)] = head
     for c in fix_commits(cfg.repo, f"{base}..{head}"):
         key = patch_key(cfg.repo, c)
@@ -106,6 +142,7 @@ def process_mr(cfg: Config, mr: dict, st: State, out: Path, run_verify: bool, se
             skip = skip or "--no-verify"
             sections.append(f"#### `fix_{c.sha[:8]}` {c.subject}\n- bỏ qua: {skip}")
             st.done[key] = {"sha": c.sha, "verdict": "skipped", "reason": skip}
+            items.append(("skipped", c, None, skip))
             continue
         d = out / "verify" / bug.id
         d.mkdir(parents=True, exist_ok=True)
@@ -115,12 +152,13 @@ def process_mr(cfg: Config, mr: dict, st: State, out: Path, run_verify: bool, se
         (d / "verify.md").write_text(md, encoding="utf-8")
         sections.append(md)
         verdicts.append(verdict(r))
+        items.append((verdicts[-1], c, r, ""))
         st.done[key] = {"sha": c.sha, "verdict": verdicts[-1], "report": str(d / "verify.md")}
     if not sections:
         return ""
     head_line = (f"## MR !{iid}: {mr.get('title', '')}\n{mr.get('web_url', '')} · tác giả "
                  f"{(mr.get('author') or {}).get('username', '?')} · `{base[:8]}..{head[:8]}` → `{target}`")
-    report = "\n\n".join([head_line, *sections, FOOTER]) + "\n"
+    report = "\n\n".join([head_line, *sections]) + "\n"
     path = out / "reports" / f"mr{iid}_{head[:8]}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report, encoding="utf-8")
@@ -128,7 +166,8 @@ def process_mr(cfg: Config, mr: dict, st: State, out: Path, run_verify: bool, se
     with (out / "digest.md").open("a", encoding="utf-8") as f:
         f.write(f"- {_now()} {summary}\n")
     if send:
-        notify(summary)
+        text, html = mail.build(mr, g2, items, report)
+        notify(text, to=mr_people_emails(mr), html=html)
     return report
 
 

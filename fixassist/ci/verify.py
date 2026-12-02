@@ -11,6 +11,7 @@ from ..schema import BugResult, BugSpec, Patch
 from ..validate.fixed import best_repro
 from ..validate.generated import regression_feedback
 from .gate_mr import analyze
+from .explain import fields_of
 from .report import ICON
 
 VERDICTS = {
@@ -38,10 +39,12 @@ def shrink_diff(diff: str) -> str:
     return "".join(out)
 
 
-def verify(cfg: Config, bug: BugSpec, diff: str, **kw) -> BugResult:
-    """`kw` chuyển tiếp cho run_agentic (vd `validator=` giả trong test)."""
+def verify(cfg: Config, bug: BugSpec, diff: str, explainer=None, **kw) -> BugResult:
+    """`kw` chuyển tiếp cho run_agentic (vd `validator=` giả trong test). Ca ✅/❓/⚠️ được diễn giải bằng lời qua
+    `explainer(cfg, result, verdict, message, diff) -> (JSON các ô chữ, tokens)` (mặc định ci/explain.describe)."""
     from ..agentic.graph import run_agentic                         # cần `pip install -e ".[agentic]"`
     from ..agentic.validator import stateful_validator
+    from .explain import describe
     t0 = time.time()
 
     def fixer(c, b, wd, feedback, attempt=1):
@@ -57,9 +60,13 @@ def verify(cfg: Config, bug: BugSpec, diff: str, **kw) -> BugResult:
     checks = s.get("checks", [])
     repro = best_repro(checks)
     g2 = analyze(cfg.repo, bug.B, s["patch"].diff, cfg.scope_dirs).result
-    return BugResult(bug_id=bug.id, mode="verify", seed=0, patch=replace(s["patch"], test_code=repro.code if repro else ""),
-                     gate1=s.get("gate1"), gate2=g2, fixed=None, proposed=bool(s.get("proposed")),
-                     seconds=round(time.time() - t0, 1), checks=checks, engine="verify")
+    r = BugResult(bug_id=bug.id, mode="verify", seed=0, patch=replace(s["patch"], test_code=repro.code if repro else ""),
+                  gate1=s.get("gate1"), gate2=g2, fixed=None, proposed=bool(s.get("proposed")),
+                  checks=checks, engine="verify")
+    r.explanation, tokens = (explainer or describe)(cfg, r, verdict(r), bug.issue_text, shrink_diff(diff))
+    r.patch = replace(r.patch, tokens=r.patch.tokens + tokens)
+    r.seconds = round(time.time() - t0, 1)
+    return r
 
 
 def verdict(r: BugResult) -> str:
@@ -78,6 +85,14 @@ def verdict(r: BugResult) -> str:
 def verify_markdown(r: BugResult, subject: str) -> str:
     v = verdict(r)
     lines = [f"#### `{r.bug_id}` {subject}", f"- **Kết luận:** {VERDICTS[v]}"]
+    f = fields_of(r)
+    for key, title in (("checked", "Bot đã kiểm tra"), ("proved", "Đã chứng minh"), ("assessment", "Nhận định của bot"),
+                       ("next_step", "Gợi ý")):
+        if f[key]:
+            lines.append(f"- **{title}:** {f[key]}")
+    if f["still_wrong"]:
+        lines.append("- **Còn chưa đạt:**")
+        lines += [f"  - {w}" for w in f["still_wrong"]]
     if r.gate2:
         lines.append(f"- **Cổng 2:** {ICON[r.gate2.label]} {r.gate2.label}"
                      + "".join(f"; `{it.symbol}` {it.change}" for it in r.gate2.items[:3]))
