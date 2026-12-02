@@ -1,0 +1,59 @@
+{#- Template mail FixAssist chế độ vá bug (fixassist/ci/intake.py: Jinja2 → markdown → HTML). Dòng đầu = tiêu đề mail
+(webhook thêm "[FixAssist] "). Sửa file này để đổi bố cục/giọng văn, không cần sửa code.
+Biến do harness điền: issue{iid, title, url, author}, mr{iid, url, branch} (None khi không tạo MR), headline,
+headline_sentence, icon, verdict, passed, total, files, impact{icon, sentence, details}.
+Biến do LLM viết (prompts/explain_v2.txt): checked, proved, still_wrong, assessment, next_step.
+LLM không quyết định kết luận: icon/verdict/passed/total và việc có tạo MR hay không luôn do harness. -#}
+Issue #{{ issue.iid }} · {{ headline }} · {{ issue.title | truncate(70) }}
+
+Chào {{ greeting or issue.author }},
+
+FixAssist vừa xử lý issue **[#{{ issue.iid }} {{ issue.title }}]({{ issue.url }})** của bạn.
+
+> **Tóm lại:** {{ headline_sentence }}
+
+{% if mr %}
+### {{ icon }} Bản vá đã sẵn sàng để review
+- **Merge request:** [!{{ mr.iid }}]({{ mr.url }}) (Draft, nhánh `{{ mr.branch }}`) – chưa merge, người review quyết định.
+- **File đã sửa:** {% for f in files %}`{{ f }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% elif key == "evidence" %}
+### {{ icon }} Bản vá có bằng chứng (chạy thử, chưa tạo MR)
+- **File sửa:** {% for f in files %}`{{ f }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% else %}
+### {{ icon }} Chưa tạo được bản vá có bằng chứng
+{% endif %}
+{% if checked %}
+- **Bot đã kiểm tra:** {{ checked }}
+{% endif %}
+{% if total %}
+- **Kết quả:** {{ passed }}/{{ total }} kiểm tra đạt sau bản vá.
+{% endif %}
+{% if proved %}
+- **Đã chứng minh:** {{ proved }}
+{% endif %}
+{% if still_wrong %}
+- **Còn chưa đạt:**
+{% for w in still_wrong %}
+  - {{ w }}
+{% endfor %}
+{% endif %}
+{% if assessment %}
+- **Nhận định của bot:** {{ assessment }}
+{% endif %}
+{% if next_step %}
+- **Gợi ý:** {{ next_step }}
+{% endif %}
+
+{% if impact %}
+### Ảnh hưởng tới phần code khác
+{{ impact.icon }} {{ impact.sentence }}
+{% for line in impact.details %}
+- {{ line }}
+{% endfor %}
+{% endif %}
+
+---
+Đây là gợi ý tự động, người review quyết định. Bản vá chỉ được tạo MR khi test tái hiện lỗi FAIL trước và PASS
+sau bản vá; phần "Bot đã kiểm tra", "Nhận định", "Gợi ý" do AI diễn giải và có thể sai.

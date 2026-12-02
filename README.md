@@ -83,6 +83,21 @@ python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url http
   `results/<...>/reports/`, `digest.md` và `FIXASSIST_NOTIFY_WEBHOOK` (POST `{"text": ...}`) nếu đặt.
 - pytest chạy với env đã lọc biến TOKEN/SECRET/KEY (`gate1_bsg.gate.sandbox_env`).
 
+## Vá bug từ GitLab Issue (`fixassist/ci/intake.py`)
+Issue có `fixassist` trong tiêu đề → engine agentic (không có test ẩn, chỉ dựa Cổng 1/2) → có bằng chứng: nhánh
+`fixassist/issue-<iid>` (bản vá + `tests/fixassist/test_issue_<iid>.py`) + **Draft MR** `Closes #<iid>` → mail cho người
+tạo issue (`prompts/mail_fix_v1.md.j2`). Không đủ bằng chứng: không tạo MR, mail nói cần bổ sung gì. Không bao giờ merge.
+```bash
+python -m fixassist.ci.intake --config configs/lds_fix.yaml --gitlab-url https://gitlab.example.com \
+    --project grp/app --target dev --issue 12 --dry-run     # chạy engine, ghi results/.../issues/issue_12/ (patch, mail)
+python -m fixassist.ci.intake ... --issue 12                  # push nhánh + Draft MR + mail
+python -m fixassist.ci.intake ...                            # mọi issue mở có "fixassist" trong tiêu đề
+```
+- Nhận issue có chữ `fixassist` trong tiêu đề (vd `[fixassist] ...`, không phân biệt hoa thường); chữ này được bỏ khỏi tiêu đề MR/mail.
+- Mô tả issue nên có: triệu chứng · input tái hiện · kết quả mong đợi · kết quả thực tế · (log/đường dẫn file).
+- Chạy lại: cùng nội dung → bỏ qua; sửa mô tả → chạy lại và cập nhật MR cũ. Shadow bỏ qua MR từ nhánh `fixassist/*`.
+- Người nhận mail: `<username>@FIXASSIST_EMAIL_DOMAIN` của người tạo issue + `FIXASSIST_NOTIFY_TO`.
+
 ## Cấu trúc & owner
 | Đường dẫn | Nội dung | Owner |
 |---|---|---|

@@ -41,7 +41,11 @@ def failing_tests(r: BugResult) -> list[tuple[GeneratedCheck, list[tuple[str, st
     return out
 
 
-def build_prompt(r: BugResult, verdict: str, message: str, diff: str) -> str:
+SOURCE = {"commit": "Message của commit (dev mô tả lỗi/thay đổi)", "bản vá": "Mô tả lỗi trong issue (người báo lỗi viết)"}
+
+
+def build_prompt(r: BugResult, verdict: str, message: str, diff: str, change: str = "commit") -> str:
+    """`change`: "commit" (verify: commit của dev) hoặc "bản vá" (intake: bản vá do bot sinh)."""
     valid = [c for c in r.checks if c.valid]
     checks = "\n".join(f"- [{c.kind}] {c.rationale[:300]} → sau commit {'%d/%d test đạt' % counts(c)}" for c in valid)
     groups = failing_tests(r)
@@ -50,7 +54,7 @@ def build_prompt(r: BugResult, verdict: str, message: str, diff: str) -> str:
     if test_code:
         failures += f"\n\nCode các test còn FAIL (có thể bị cắt):\n```python\n{test_code[:MAX_TEST]}\n```"
     return PROMPT.format(verdict=verdict, message=message, diff=diff[:MAX_DIFF], checks=checks or "(không có)",
-                         failures=failures or "(không có)")
+                         failures=failures or "(không có)", change=change, source=SOURCE.get(change, SOURCE["commit"]))
 
 
 def parse(text: str) -> dict:
@@ -65,14 +69,15 @@ def parse(text: str) -> dict:
     return {k: (v.strip() if isinstance(v, str) else v) for k, v in out.items()}
 
 
-def describe(cfg: Config, r: BugResult, verdict: str, message: str, diff: str, llm=None) -> tuple[str, int]:
+def describe(cfg: Config, r: BugResult, verdict: str, message: str, diff: str, llm=None,
+             change: str = "commit") -> tuple[str, int]:
     """(JSON các ô chữ, tokens). "" nếu kết luận không cần diễn giải hoặc gọi LLM lỗi (mail vẫn đủ số liệu)."""
     if verdict not in DESCRIBED:
         return "", 0
     try:
         from langchain_core.messages import HumanMessage
         from ..agentic.llm import chat_model
-        m = (llm or chat_model(cfg)).invoke([HumanMessage(build_prompt(r, verdict, message, diff))])
+        m = (llm or chat_model(cfg)).invoke([HumanMessage(build_prompt(r, verdict, message, diff, change))])
         fields = parse(str(m.content))
         return json.dumps(fields, ensure_ascii=False), (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
     except Exception as e:
