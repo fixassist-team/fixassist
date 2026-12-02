@@ -96,6 +96,7 @@ class BugResult:
     seconds: float = 0.0
     checks: list[GeneratedCheck] = field(default_factory=list)   # chỉ engine agentic
     engine: str = "procedural"  # bộ sinh patch: procedural (agent/repair.py) | agentic (agentic/graph.py)
+    explanation: str = ""       # verify: diễn giải bằng lời ca ❓/⚠️ (ci/explain.py), không ảnh hưởng kết luận
 
     def save(self, path: str | Path) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)

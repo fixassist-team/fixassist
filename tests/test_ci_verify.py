@@ -7,6 +7,7 @@ from fixassist.ci import shadow  # noqa: E402
 from fixassist.ci import verify as verify_mod  # noqa: E402
 from fixassist.ci.commits import FixCommit, commit_bug, commit_diff, fix_commits, patch_key, vague_reason  # noqa: E402
 from fixassist.ci.sandbox import ensure_sandbox, is_sandbox, make_sandbox  # noqa: E402
+from fixassist.ci.explain import build_prompt, failing_tests, fields_of, parse, pass_counts  # noqa: E402
 from fixassist.gate1_bsg.gate import sandbox_env  # noqa: E402
 from fixassist.schema import GeneratedCheck  # noqa: E402
 from test_validate import FIX, PRESERVE, REPRO, cfg  # noqa: E402
@@ -21,6 +22,13 @@ def commit(toy, msg, files):
     toy.git("add", "-A")
     toy.git("commit", "-qm", msg)
     return toy.git("rev-parse", "HEAD").strip()
+
+
+EV_FIELDS = '{"checked": "Bot thử đọc số có dấu chấm hàng nghìn.", "proved": "Trước commit ra 1; sau commit ra 1234567."}'
+
+
+def fake_explainer(cfg_, r, verdict, message, diff):
+    return (EV_FIELDS, 5) if verdict == "evidence" else ("", 0)
 
 
 def fake_validator(checks):
@@ -92,17 +100,34 @@ def test_verify_evidence_and_unconfirmed(history):
     c = cfg(toy, 1)
     c.repo = str(sb)
     bug, _ = commit_bug(sb, fix_commits(sb, f"{toy.B}..{shas[0]}")[0], "toy")
-    r = verify_mod.verify(c, bug, commit_diff(sb, shas[0]), validator=fake_validator([("repro", REPRO), ("preserve", PRESERVE)]))
+    r = verify_mod.verify(c, bug, commit_diff(sb, shas[0]), explainer=fake_explainer,
+                          validator=fake_validator([("repro", REPRO), ("preserve", PRESERVE)]))
     assert verify_mod.verdict(r) == "evidence" and r.proposed and r.fixed is None
-    assert r.patch.test_code == REPRO and r.gate2.label == "LOW" and r.patch.tokens == 7
+    assert r.patch.test_code == REPRO and r.gate2.label == "LOW" and r.patch.tokens == 7 + 5
+    assert pass_counts(r) == (2, 2)
     md = verify_mod.verify_markdown(r, MSG)
-    assert "✅" in md and "Test repro do bot viết" in md
+    assert "✅" in md and "Test repro do bot viết" in md and "**Đã chứng minh:** Trước commit ra 1" in md
 
     toy.git("checkout", "-q", toy.B)                                # diff "không sửa được lỗi" tính trên code lỗi
     noop = toy.diff("return int(float(s))", "return int(float(s.strip()))")
-    r2 = verify_mod.verify(c, bug, noop, validator=fake_validator([("repro", REPRO)]))
+    seen = []
+
+    def explainer(cfg_, r, verdict, message, diff):
+        seen.append((failing_tests(r), message, verdict))
+        return ('{"checked": "Đọc số có dấu chấm.", "still_wrong": ["Số 1.234.567 phải ra 1234567: sau commit vẫn ra 1."],'
+                ' "assessment": "Có thể commit chưa xử lý dấu chấm.", "next_step": "Xem lại parse_money."}'), 11
+    r2 = verify_mod.verify(c, bug, noop, explainer=explainer, validator=fake_validator([("repro", REPRO)]))
     assert verify_mod.verdict(r2) == "unconfirmed" and not r2.proposed
-    r3 = verify_mod.verify(c, bug, commit_diff(sb, shas[0]), validator=fake_validator([("preserve", PRESERVE)]))
+    (chk, fails), msg, v = seen[0][0][0], seen[0][1], seen[0][2]
+    assert msg == MSG and v == "unconfirmed" and [n for n, _ in fails] == ["test_r"] and chk.kind == "repro"
+    assert fields_of(r2)["still_wrong"] == ["Số 1.234.567 phải ra 1234567: sau commit vẫn ra 1."]
+    assert r2.patch.tokens == 7 + 11 and pass_counts(r2) == (0, 1)
+    md2 = verify_mod.verify_markdown(r2, MSG)
+    assert "**Còn chưa đạt:**" in md2 and "**Nhận định của bot:** Có thể commit" in md2 and "**Gợi ý:**" in md2
+    prompt = build_prompt(r2, "unconfirmed", MSG, noop)
+    assert "test_r" in prompt and MSG in prompt and "0/1 test đạt" in prompt
+    r3 = verify_mod.verify(c, bug, commit_diff(sb, shas[0]), explainer=fake_explainer,
+                           validator=fake_validator([("preserve", PRESERVE)]))
     assert verify_mod.verdict(r3) == "no_repro"
 
 
@@ -114,15 +139,24 @@ def test_shadow_process_mr_dedups(history, monkeypatch):
     sb = make_sandbox(toy.path, tmp_path / "sb_bot", remote=str(toy.path))
     c = cfg(toy, 1)
     c.repo, c.results_dir = str(sb), str(tmp_path / "out")
-    monkeypatch.setattr(shadow, "verify", functools.partial(verify_mod.verify,
+    monkeypatch.setattr(shadow, "verify", functools.partial(verify_mod.verify, explainer=fake_explainer,
                                                             validator=fake_validator([("repro", REPRO)])))
     notes = []
-    monkeypatch.setattr(shadow, "notify", notes.append)
+    monkeypatch.setattr(shadow, "notify", lambda text, to=(), html="": notes.append((text, to, html)))
     st = shadow.State(tmp_path / "state.json")
     mr = {"iid": 5, "target_branch": "dev", "title": "Sửa parse_money", "web_url": "u", "author": {"username": "dev1"}}
     report = shadow.process_mr(c, mr, st, tmp_path / "out", run_verify=True)
     assert "Cổng 2 !5" in report and "✅" in report and "bỏ qua" in report and "chung chung" in report
-    assert len(notes) == 1 and "evidence" in notes[0]
+    assert len(notes) == 1
+    mail = notes[0][0]
+    assert mail.splitlines()[0] == "MR !5 · 1 commit đã có bằng chứng · Sửa parse_money"
+    assert "**Tóm lại:** Commit sửa lỗi có bằng chứng sửa đúng." in mail and "🟢 Không đổi tham số" in mail
+    assert "### ✅ " + MSG in mail and "**Kết quả:** 1/1 kiểm tra đạt sau commit." in mail
+    assert "**Đã chứng minh:** Trước commit ra 1; sau commit ra 1234567." in mail and "Còn chưa đạt" not in mail
+    assert "### Commit không kiểm tra" in mail and "tiêu đề chung chung" in mail
+    assert "from m.calc import" not in mail and "```" not in mail              # không kèm report/code
+    html = notes[0][2]
+    assert "<blockquote style=" in html and "<details>" not in html and "MR !5 ·" not in html
     assert (tmp_path / "out" / "reports" / f"mr5_{shas[-1][:8]}.md").exists()
     assert sum(v["verdict"] == "evidence" for v in st.done.values()) == 1
     assert shadow.process_mr(c, mr, st, tmp_path / "out", run_verify=True) == ""   # không có gì mới
@@ -138,7 +172,7 @@ def test_shadow_merged_mr_uses_diff_refs(history, monkeypatch):
     c.repo = str(sb)
     monkeypatch.setattr(shadow, "verify", functools.partial(verify_mod.verify,
                                                             validator=fake_validator([("repro", REPRO)])))
-    monkeypatch.setattr(shadow, "notify", lambda s: pytest.fail("history không được gửi thông báo"))
+    monkeypatch.setattr(shadow, "notify", lambda *a, **k: pytest.fail("history không được gửi thông báo"))
     mr = {"iid": 7, "target_branch": "dev", "title": "đã merge"}
     empty = shadow.process_mr(c, mr, shadow.State(sb0.parent / "s1.json"), sb0.parent / "o1", True, send=False)
     assert "fix_" not in empty                                      # không có diff_refs → diff rỗng, không commit nào
@@ -148,6 +182,39 @@ def test_shadow_merged_mr_uses_diff_refs(history, monkeypatch):
     mr["iid"] = 8                                                   # MR cũ mất refs/merge-requests/8/head
     report = shadow.process_mr(c, mr, shadow.State(sb0.parent / "s3.json"), sb0.parent / "o3", True, send=False)
     assert "✅" in report
+
+
+def test_notify_payload_adds_mail_fields_only_when_set(monkeypatch):
+    monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
+    monkeypatch.delenv("FIXASSIST_NOTIFY_SECRET", raising=False)
+    assert shadow.notify_payload("x") == {"text": "x"}              # Google Chat: không có trường lạ
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "a@vng.com.vn,b@gmail.com")
+    monkeypatch.setenv("FIXASSIST_NOTIFY_SECRET", "s3")
+    assert shadow.notify_payload("x") == {"text": "x", "to": "a@vng.com.vn,b@gmail.com", "secret": "s3"}
+
+
+def test_notify_payload_html_only_for_mail(monkeypatch):
+    monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
+    assert "html" not in shadow.notify_payload("x", [], "<b>x</b>")              # webhook chat: không có html
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@vng.com.vn")
+    assert shadow.notify_payload("x", [], "<b>x</b>")["html"] == "<b>x</b>"
+
+
+def test_parse_fields_tolerates_noise():
+    f = parse('Đây là kết quả:\n```json\n{"checked": " x ", "still_wrong": "không phải list", "extra": 1}\n```')
+    assert f["checked"] == "x" and f["still_wrong"] == [] and f["proved"] == "" and "extra" not in f
+    assert parse("không có json")["checked"] == ""
+
+
+def test_mr_people_emails(monkeypatch):
+    mr = {"author": {"username": "ducbm3"}, "reviewers": [{"username": "sonnh8"}, {"username": "ducbm3"}]}
+    monkeypatch.delenv("FIXASSIST_EMAIL_DOMAIN", raising=False)
+    assert shadow.mr_people_emails(mr) == []                        # không đặt domain → không gửi người khác
+    monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "@vng.com.vn")
+    monkeypatch.setenv("FIXASSIST_EMAIL_MAP", "sonnh8=son@other.vn")
+    assert shadow.mr_people_emails(mr) == ["ducbm3@vng.com.vn", "son@other.vn"]
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@vng.com.vn,ducbm3@vng.com.vn")
+    assert shadow.notify_payload("x", shadow.mr_people_emails(mr))["to"] == "me@vng.com.vn,ducbm3@vng.com.vn,son@other.vn"
 
 
 def test_shrink_diff_keeps_py_drops_data():
