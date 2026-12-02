@@ -117,3 +117,35 @@ def test_gate1_without_valid_repro(toy):
     g1 = gate1_for_checks(cfg(toy), toy.B, toy.diff(*FIX),
                           [GeneratedCheck("repro", WEAK, valid=False), GeneratedCheck("preserve", PRESERVE, valid=True)])
     assert not g1.ok and "reproduction" in g1.feedback
+
+
+# --- generalize: chỉ property/differential được chặn, theo đa số; advisory liệt kê mọi fail ---
+from fixassist.validate.generated import generalize_blocks, generalize_advisory
+
+
+def _gen(method, role, valid=True):
+    return GeneratedCheck("generalize", "x", valid=valid, role=role, method=method)
+
+
+def test_generalize_only_property_differential_block():
+    assert generalize_blocks([_gen("literal", "failing")]) is False        # literal = advisory, không chặn
+    assert generalize_blocks([_gen("property", "failing")]) is True
+    assert generalize_blocks([_gen("differential", "failing")]) is True
+    assert generalize_blocks([_gen("", "failing")]) is False               # chưa gán method → không đủ tư cách
+    assert generalize_blocks([_gen("property", "failing", valid=False)]) is False
+    assert generalize_blocks([_gen("property", "failing")], block=False) is False
+
+
+def test_generalize_majority_vote():
+    minority = [_gen("property", "failing"), _gen("property", "bug_discriminating"),
+                _gen("property", "bug_discriminating")]
+    assert generalize_blocks(minority) is False                            # 1/3 fail → thiểu số
+    majority = [_gen("property", "failing"), _gen("property", "failing"),
+                _gen("property", "bug_discriminating")]
+    assert generalize_blocks(majority) is True                             # 2/3 fail → đa số
+
+
+def test_generalize_advisory_lists_all_failing():
+    adv = generalize_advisory([_gen("literal", "failing"), _gen("property", "bug_discriminating")])
+    assert "literal" in adv and "overfit" in adv.lower()
+    assert generalize_advisory([_gen("property", "bug_discriminating")]) == ""

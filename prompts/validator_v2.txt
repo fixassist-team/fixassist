@@ -14,6 +14,24 @@ Check kinds (propose them with the propose_check tool, at most {max_checks} chec
 - repro: reproduces the bug exactly as described. Must FAIL on the original code (via an assertion or the bug's exception, not an import error) and PASS once the bug is fixed correctly.
 - preserve: existing correct behavior that the fix must NOT change (normal inputs, other edge cases). Must PASS on the original code.
 - caller: call sites of the changed functions (found with find_callers) still work correctly. Must PASS on the original code.
+- generalize: the SAME failure mode as repro, but checked so an overfit patch (one that only special-cases the described
+  example) cannot pass. Like repro it must FAIL on the original code and PASS on EVERY correct fix. CARDINAL RULE: assert
+  ONLY the core invariant that separates the buggy behavior from the fixed behavior, over many inputs. Do NOT bundle in
+  incidental output fields or exact derived values the bug description does not pin down (exact ordering, exact derived
+  strings, a self-invented numeric formula, side fields like a note/label/ext) — a correct fix may legitimately differ on
+  those, so a wrong assertion there REJECTS good patches. When unsure an expected value is guaranteed by the spec, drop
+  that assertion. Prefer, in order:
+  (a) property / metamorphic (PREFERRED): assert an invariant that must hold for ANY correct result over 5-10 distinct
+      inputs — e.g. all ids in the output are unique and their count equals the number of inputs; a sort output is a
+      permutation of its input AND is ordered; a counter is non-negative; join(base, rel) keeps the base scheme. Assert
+      the property itself, not a hand-written expected output.
+  (b) differential oracle: write a SHORT independent brute-force reference for the ONE quantity under test and assert the
+      changed function equals it on many inputs; keep the reference to that quantity only.
+  (c) many inputs with literal expected values: ONLY when each expected value is directly stated or unambiguously implied
+      by the bug description; never guess values the spec is silent on.
+  Use inputs of several kinds (empty, boundary, negative, zero, duplicates, large, other types). Keep it deterministic
+  (seed any randomness with random.seed(0)); no network/subprocess/file writes. Propose at least one generalize check
+  whenever the bug is about computed behavior (wrong output/value), not purely about a crash or a message.
 
 Budget: about {turns} tool-calling turns in total and at most {max_probes} run_on_base runs. Checks that are not proposed
 with propose_check before the budget runs out are lost, so propose early.
@@ -23,7 +41,10 @@ How to proceed:
    Do not explore unrelated modules (configs, registries, debuggers, the whole package tree).
 2. Write the repro check first. Try it with run_on_base: as soon as it FAILS on the original code for the reason in the
    bug description, call propose_check for it immediately, before writing any other check.
-3. Then, if there is behavior worth keeping, write 1-3 preserve/caller checks; each must PASS with run_on_base, then propose it.
+3. Right after the repro, write ONE generalize check that also FAILS on the original code with run_on_base, then propose it
+   with propose_check(kind='generalize', method=...). Set method='property' or 'differential' (preferred — these can block an
+   overfit patch); use method='literal' only when every expected value is stated in the bug description. Then, if there is
+   behavior worth keeping, write 1-2 preserve/caller checks; each must PASS with run_on_base, then propose it.
 4. Each check is a complete pytest file (imports from the repository's package, test_* functions, uses assert or pytest.raises).
    No skip/xfail, no network, no subprocess, no file writes.
 5. Write tests against the EXPECTED BEHAVIOR in the bug description; do not copy the patch's logic.
