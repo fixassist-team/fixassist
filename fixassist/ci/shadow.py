@@ -25,6 +25,7 @@ from .sandbox import ensure_sandbox
 from .verify import verdict, verify, verify_markdown
 
 log = logging.getLogger(__name__)
+BOT_BRANCH_PREFIX = "fixassist/"                    # nhánh do ci/intake.py tạo; shadow bỏ qua MR từ các nhánh này
 
 
 def _now() -> str:
@@ -38,15 +39,21 @@ def _git(repo: str, *args: str, env: dict | None = None) -> str:
     return r.stdout.strip()
 
 
-def fetch_mr(repo: str, iid: int, target: str, token_env: str = "GITLAB_TOKEN", head_sha: str = "") -> tuple[str, str]:
-    """Fetch nhánh đích + refs/merge-requests/<iid>/head vào clone sandbox → (base, head).
-    MR cũ có thể đã mất ref đó: nếu biết `head_sha` (MR đã merge → nằm trong nhánh đích) thì chỉ fetch nhánh đích."""
+def git_auth_env(token_env: str = "GITLAB_TOKEN") -> dict:
+    """Env cho git fetch/push tới GitLab: Basic auth oauth2:<token> qua env, không lộ trong `ps` hay URL remote."""
     env = dict(os.environ)
     token = os.environ.get(token_env, "")
-    if token:                                       # Basic auth oauth2:<token>; qua env để không lộ trong `ps`
+    if token:
         auth = base64.b64encode(f"oauth2:{token}".encode()).decode()
         env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
                    GIT_CONFIG_VALUE_0=f"Authorization: Basic {auth}")
+    return env
+
+
+def fetch_mr(repo: str, iid: int, target: str, token_env: str = "GITLAB_TOKEN", head_sha: str = "") -> tuple[str, str]:
+    """Fetch nhánh đích + refs/merge-requests/<iid>/head vào clone sandbox → (base, head).
+    MR cũ có thể đã mất ref đó: nếu biết `head_sha` (MR đã merge → nằm trong nhánh đích) thì chỉ fetch nhánh đích."""
+    env = git_auth_env(token_env)
     branch = f"+refs/heads/{target}:refs/remotes/origin/{target}"
     try:
         _git(repo, "fetch", "-q", "--no-tags", "origin", branch, f"+refs/merge-requests/{iid}/head:refs/fa/mr/{iid}", env=env)
@@ -59,21 +66,26 @@ def fetch_mr(repo: str, iid: int, target: str, token_env: str = "GITLAB_TOKEN", 
     return _git(repo, "merge-base", f"refs/remotes/origin/{target}", head), head
 
 
-def mr_people_emails(mr: dict) -> list[str]:
-    """Email người tạo + reviewer của MR. GitLab không trả email (public_email thường trống) và email commit hay
-    sai (git config chưa đặt) → <username>@FIXASSIST_EMAIL_DOMAIN, ngoại lệ qua FIXASSIST_EMAIL_MAP
+def people_emails(users: list[dict]) -> list[str]:
+    """Email của các user GitLab. GitLab không trả email (public_email thường trống) và email commit hay sai
+    (git config chưa đặt) → <username>@FIXASSIST_EMAIL_DOMAIN, ngoại lệ qua FIXASSIST_EMAIL_MAP
     ("user1=a@x.com,user2=b@y.com"). Không đặt domain → [] (chỉ gửi FIXASSIST_NOTIFY_TO)."""
     domain = os.environ.get("FIXASSIST_EMAIL_DOMAIN", "").strip().lstrip("@")
     if not domain:
         return []
     overrides = dict(p.strip().split("=", 1) for p in os.environ.get("FIXASSIST_EMAIL_MAP", "").split(",") if "=" in p)
     out: list[str] = []
-    for u in [mr.get("author") or {}, *(mr.get("reviewers") or [])]:
-        name = u.get("username")
+    for u in users:
+        name = (u or {}).get("username")
         email = overrides.get(name, f"{name}@{domain}").strip() if name else ""
         if email and email not in out:
             out.append(email)
     return out
+
+
+def mr_people_emails(mr: dict) -> list[str]:
+    """Người tạo + reviewer của MR."""
+    return people_emails([mr.get("author") or {}, *(mr.get("reviewers") or [])])
 
 
 def notify_payload(text: str, to: list[str] = (), html: str = "") -> dict:
@@ -233,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
     for mr in sorted(mrs, key=lambda m: m["iid"]):
         if a.target and mr["target_branch"] != a.target:
+            continue
+        if str(mr.get("source_branch", "")).startswith(BOT_BRANCH_PREFIX):   # MR do intake tạo: đã có bằng chứng
             continue
         try:
             report = process_mr(cfg, mr, st, out, not a.no_verify)
