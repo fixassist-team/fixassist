@@ -1,7 +1,7 @@
 """Clone sandbox cho bot: mọi worktree/fetch của replay và shadow chỉ chạy trên clone có file đánh dấu.
 Repo gốc (vd /data/.../llm-demo-service) chỉ được ĐỌC lúc clone, không bao giờ bị ghi.
 
-  python -m fixassist.ci.sandbox <repo gốc> <thư mục clone mới> [--remote https://code.vng.vn/grp/app.git]
+  python -m fixassist.ci.sandbox <repo gốc> <thư mục clone mới> [--remote https://gitlab.example.com/grp/app.git]
 """
 from __future__ import annotations
 import argparse, subprocess, sys

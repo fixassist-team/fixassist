@@ -25,7 +25,7 @@ def env(toy, tmp_path_factory, monkeypatch):
     client = MockGitLabClient(sb.parent / "notes", issues={3: dict(ISSUE)})
     sent = []
     monkeypatch.setattr(intake, "notify", lambda text, to=(), html="": sent.append((text, list(to), html)))
-    monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "vng.com.vn")
+    monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "example.com")
     monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
     return toy, c, client, sent, sb.parent
 
@@ -75,7 +75,7 @@ def test_evidence_pushes_branch_opens_draft_mr_and_mails_author(env):
     assert mr["target_branch"] == "dev" and "Closes #3" in mr["description"]
     assert "[fixassist]" not in toy.git("log", "-1", "--format=%s", "fixassist/issue-3")
     text, to, html = sent[0]
-    assert to == ["cuongpt2@vng.com.vn"] and text.startswith("Issue #3 · đã tạo MR !1 có bằng chứng")
+    assert to == ["cuongpt2@example.com"] and text.startswith("Issue #3 · đã tạo MR !1 có bằng chứng")
     assert "[!1](mock://mr/1)" in text and "**Đã chứng minh:**" in text and "<blockquote" in html
     assert st.done["3"]["verdict"] == "evidence" and toy.git("status", "--porcelain") == ""
 
