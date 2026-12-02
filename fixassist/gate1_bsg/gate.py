@@ -1,5 +1,5 @@
 from __future__ import annotations
-import re, shlex, subprocess, sys, time
+import os, re, shlex, subprocess, sys, time
 from pathlib import Path
 from ..config import Config
 from ..schema import Gate1Result, TestRun
@@ -14,6 +14,13 @@ PYTEST_INTERNAL = (3, 4, 5)   # pytest: lỗi nội bộ / sai usage / không th
 
 # Mã báo hiệu nên chạy lại (flaky/môi trường), phân biệt với lỗi xác định như patch không apply.
 TRANSIENT = {RC_TIMEOUT, RC_ENV_ERROR, *RC_CMD}
+
+# Test do LLM viết (từ issue/message có thể bị chèn lệnh) không được thấy token/key của harness
+_SECRET = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|_KEY$|CREDENTIAL", re.I)
+
+
+def sandbox_env(cfg: Config) -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not (_SECRET.search(k) or k == cfg.llm.api_key_env)}
 
 
 def resolve_python(python: str) -> str:
@@ -40,7 +47,8 @@ def run_tests(cfg: Config, workdir: Path, test_files: list[str], state: str) -> 
     t0 = time.time()
     try:
         # Timeout mỗi lần chạy = cfg.timeout; quá giờ → RC_TIMEOUT → classify() trả "error".
-        r = subprocess.run(cmd, shell=True, cwd=workdir, capture_output=True, text=True, timeout=cfg.timeout)
+        r = subprocess.run(cmd, shell=True, cwd=workdir, capture_output=True, text=True, timeout=cfg.timeout,
+                           env=sandbox_env(cfg))
         rc, out = r.returncode, (r.stdout + r.stderr)
     except subprocess.TimeoutExpired:
         rc, out = RC_TIMEOUT, "TIMEOUT"

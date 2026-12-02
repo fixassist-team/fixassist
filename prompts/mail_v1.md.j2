@@ -1,0 +1,55 @@
+{#- Template mail FixAssist (fixassist/ci/mail.py: Jinja2 → markdown → HTML). Dòng đầu tiên là tiêu đề mail
+(webhook thêm "[FixAssist] "). Sửa file này để đổi bố cục/giọng văn, không cần sửa code.
+Biến do harness điền (số liệu, kết luận): mr, greeting, headline, headline_sentence, impact{icon, sentence, details},
+commits[*].{icon, verdict, subject, sha, passed, total, test_code}, skipped[*].{subject, reason}, report_md.
+Biến do LLM viết (prompts/explain_v2.txt): commits[*].{checked, proved, still_wrong, assessment, next_step}.
+LLM không quyết định kết luận: icon/verdict/passed/total luôn lấy từ harness. -#}
+MR !{{ mr.iid }} · {{ headline }} · {{ mr.title | truncate(70) }}
+
+Chào {{ greeting or "bạn" }},
+
+FixAssist vừa kiểm tra merge request **[!{{ mr.iid }} {{ mr.title }}]({{ mr.url }})** của **{{ mr.author }}** (→ `{{ mr.target }}`).
+
+> **Tóm lại:** {{ headline_sentence }}
+
+{% if impact %}
+### Ảnh hưởng tới phần code khác
+{{ impact.icon }} {{ impact.sentence }}
+{% for line in impact.details %}
+- {{ line }}
+{% endfor %}
+{% endif %}
+
+{% for c in commits %}
+### {{ c.icon }} {{ c.subject }}
+<sub>commit `{{ c.sha }}` · {{ c.verdict }}</sub>
+
+- **Bot đã kiểm tra:** {{ c.checked }}
+- **Kết quả:** {{ c.passed }}/{{ c.total }} kiểm tra đạt sau commit.
+{% if c.proved %}
+- **Đã chứng minh:** {{ c.proved }}
+{% endif %}
+{% if c.still_wrong %}
+- **Còn chưa đạt:**
+{% for w in c.still_wrong %}
+  - {{ w }}
+{% endfor %}
+{% endif %}
+{% if c.assessment %}
+- **Nhận định của bot:** {{ c.assessment }}
+{% endif %}
+{% if c.next_step %}
+- **Gợi ý:** {{ c.next_step }}
+{% endif %}
+
+{% endfor %}
+{% if skipped %}
+### Commit không kiểm tra
+{% for s in skipped %}
+- {{ s.subject }} – {{ s.reason }}
+{% endfor %}
+{% endif %}
+
+---
+Đây là gợi ý tự động, người review quyết định. Kết luận (✅/❓/⚠️) đến từ việc chạy test thật; phần
+"Bot đã kiểm tra", "Nhận định", "Gợi ý" do AI diễn giải và có thể sai.
