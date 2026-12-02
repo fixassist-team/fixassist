@@ -9,4 +9,4 @@ cd "$(dirname "$0")/.."
 set -a && . ./.env && set +a
 echo "== $(date -Is)"
 exec .venv/bin/python -m fixassist.ci.intake --config configs/app_fix.yaml \
-  --gitlab-url https://gitlab.example.com --project trueid-ocr/ocr/demo-service --target dev ${INTAKE_ARGS:-}
+  --gitlab-url https://gitlab.example.com --project grp/app --target dev ${INTAKE_ARGS:-}
