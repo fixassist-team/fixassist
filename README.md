@@ -94,8 +94,8 @@ python -m fixassist.ci.sandbox /path/llm-demo-service ../fixassist_work/lds_veri
 # bước 0: offline trên commit fix cũ → results/<...>/SUMMARY.md, candidates.csv, <id>/verify.md
 python -m fixassist.ci.replay --config configs/lds_verify.yaml --rev src/dev --since 2026-08-01 --until 2026-09-28 --limit 30
 # bước 1: shadow trên MR thật, chỉ đọc API, không post (cron: tools/shadow_cron.sh)
-python -m fixassist.ci.sandbox /path/llm-demo-service ../fixassist_work/lds_bot --remote https://code.vng.vn/grp/app.git
-python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url https://code.vng.vn --project grp/app --target dev
+python -m fixassist.ci.sandbox /path/llm-demo-service ../fixassist_work/lds_bot --remote https://gitlab.example.com/grp/app.git
+python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url https://gitlab.example.com --project grp/app --target dev
 ```
 - Lọc trước khi tốn token: tiêu đề chung chung / < 4 từ, không phải lỗi hành vi (deps, CVE, merge...), không sửa `.py`, diff quá lớn.
 - Kết luận trung lập: `evidence` · `regressed` · `unconfirmed` (repro vẫn FAIL, có thể do test sai, cần người xem) · `no_repro` · `error`.

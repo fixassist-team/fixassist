@@ -1,7 +1,7 @@
 """Bước 1: chạy ngầm trên MR thật. Mỗi lần gọi (cron) = 1 lượt quét; KHÔNG post gì lên GitLab, chỉ đọc API.
 
-  python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url https://code.vng.vn \
-      --project trueid-ocr/ocr/llm-demo-service --target dev
+  python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url https://gitlab.example.com \
+      --project grp/app --target dev
 
 Mỗi MR mới / có push mới:
   - Cổng 2 trên diff MR (1 lần mỗi head SHA)

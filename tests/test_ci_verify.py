@@ -188,15 +188,15 @@ def test_notify_payload_adds_mail_fields_only_when_set(monkeypatch):
     monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
     monkeypatch.delenv("FIXASSIST_NOTIFY_SECRET", raising=False)
     assert shadow.notify_payload("x") == {"text": "x"}              # Google Chat: không có trường lạ
-    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "a@vng.com.vn,b@gmail.com")
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "a@example.com,b@gmail.com")
     monkeypatch.setenv("FIXASSIST_NOTIFY_SECRET", "s3")
-    assert shadow.notify_payload("x") == {"text": "x", "to": "a@vng.com.vn,b@gmail.com", "secret": "s3"}
+    assert shadow.notify_payload("x") == {"text": "x", "to": "a@example.com,b@gmail.com", "secret": "s3"}
 
 
 def test_notify_payload_html_only_for_mail(monkeypatch):
     monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
     assert "html" not in shadow.notify_payload("x", [], "<b>x</b>")              # webhook chat: không có html
-    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@vng.com.vn")
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@example.com")
     assert shadow.notify_payload("x", [], "<b>x</b>")["html"] == "<b>x</b>"
 
 
@@ -210,11 +210,11 @@ def test_mr_people_emails(monkeypatch):
     mr = {"author": {"username": "ducbm3"}, "reviewers": [{"username": "sonnh8"}, {"username": "ducbm3"}]}
     monkeypatch.delenv("FIXASSIST_EMAIL_DOMAIN", raising=False)
     assert shadow.mr_people_emails(mr) == []                        # không đặt domain → không gửi người khác
-    monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "@vng.com.vn")
+    monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "@example.com")
     monkeypatch.setenv("FIXASSIST_EMAIL_MAP", "sonnh8=son@other.vn")
-    assert shadow.mr_people_emails(mr) == ["ducbm3@vng.com.vn", "son@other.vn"]
-    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@vng.com.vn,ducbm3@vng.com.vn")
-    assert shadow.notify_payload("x", shadow.mr_people_emails(mr))["to"] == "me@vng.com.vn,ducbm3@vng.com.vn,son@other.vn"
+    assert shadow.mr_people_emails(mr) == ["ducbm3@example.com", "son@other.vn"]
+    monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@example.com,ducbm3@example.com")
+    assert shadow.notify_payload("x", shadow.mr_people_emails(mr))["to"] == "me@example.com,ducbm3@example.com,son@other.vn"
 
 
 def test_shrink_diff_keeps_py_drops_data():
