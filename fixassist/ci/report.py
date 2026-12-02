@@ -1,6 +1,7 @@
 from __future__ import annotations
 from ..gate2_impact.impact import HINT_PREFIX, caller_hints
 from ..schema import BugResult, Gate2Result
+from ..validate.generated import generalize_advisory
 
 ICON = {"LOW": "🟢", "REVIEW": "🟡", "HIGH": "🔴", "INCONCLUSIVE": "⚪"}
 FOOTER = "\n> Gợi ý tự động – người review quyết định. Không auto-merge."
@@ -46,6 +47,10 @@ def to_markdown(r: BugResult) -> str:
         lines.append(f"- **Check do validator sinh:** {sum(bool(c.valid) for c in r.checks)}/{len(r.checks)} hợp lệ")
         for c in r.checks:
             res = c.role if c.valid else f"loại – {c.reject_reason.splitlines()[0]}"
-            lines.append(f"  - `{c.kind}` {c.target or c.rationale[:80]}: {res}")
+            kind = f"{c.kind}/{c.method}" if c.method else c.kind
+            lines.append(f"  - `{kind}` {c.target or c.rationale[:80]}: {res}")
+    advisory = generalize_advisory(r.checks)      # cảnh báo overfit (kể cả khi không chặn cứng) để người review thấy
+    if advisory:
+        lines += ["- **Cảnh báo tổng quát (advisory):**"] + [f"  {ln}" for ln in advisory.splitlines()]
     lines.append(FOOTER)
     return "\n".join(lines)

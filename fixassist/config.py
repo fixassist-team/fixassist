@@ -37,6 +37,11 @@ class Config:
     timeout: int = 300
     max_attempts: int = 3
     gate2_feedback: bool = True         # agentic: nhãn Cổng 2 HIGH/INCONCLUSIVE → quay lại fixer sinh lại (gate+feedback)
+    # --- generalize (anti-overfit) ---
+    validator_samples: int = 1          # >1: lấy ensemble k mẫu check, chốt chặn theo đa số (khử nhiễu + lọc check bịa)
+    validator_temperature: float | None = None   # None = theo llm.temperature; đặt 0.0 cho validator ổn định khi k=1
+    generalize_block: bool = True       # True: generalize property/differential được quyền lật proposed; False = chỉ advisory
+    generalize_enabled: bool = True     # False: validator không sinh check generalize (tái lập pipeline trước generalize)
     results_dir: str = "results"
     llm: LLMConfig = field(default_factory=LLMConfig)
 
@@ -44,4 +49,7 @@ class Config:
     def load(cls, path: str | Path) -> "Config":
         d = yaml.safe_load(expand_env(Path(path).read_text()))
         d["llm"] = LLMConfig(**d.get("llm", {}))
-        return cls(**d)
+        cfg = cls(**d)
+        if os.environ.get("FIXASSIST_NO_GENERALIZE"):   # tắt generalize cho thí nghiệm tái lập pipeline cũ
+            cfg.generalize_enabled = False
+        return cfg

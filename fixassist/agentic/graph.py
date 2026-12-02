@@ -20,7 +20,8 @@ from ..config import Config
 from ..gate2_impact.impact import HIGH, INCONCLUSIVE
 from ..schema import BugSpec, Gate1Result, Gate2Result, GeneratedCheck, Patch
 from ..validate.fixed import gate1_for_checks, precheck
-from ..validate.generated import judge_base, judge_patch, regression_feedback, run_at
+from ..validate.generated import (generalize_blocks, generalize_feedback, judge_base, judge_patch,
+                                   regression_feedback, run_at)
 
 log = logging.getLogger(__name__)
 
@@ -126,10 +127,12 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
 
     def n_decide(s: AgentState):
         regress = regression_feedback(s["checks"])
-        proposed = s["gate1"].ok and not regress
-        log.info("%s attempt=%d: gate1=%s regress=%s → proposed=%s", s["bug"].id, s["attempt"],
-                 s["gate1"].role, bool(regress), proposed)
-        return {"proposed": proposed, "feedback": "\n\n".join(x for x in (s["gate1"].feedback, regress) if x)}
+        genfail = generalize_feedback(s["checks"])
+        proposed = s["gate1"].ok and not regress and not generalize_blocks(s["checks"], cfg.generalize_block)
+        log.info("%s attempt=%d: gate1=%s regress=%s generalize_fail=%s → proposed=%s", s["bug"].id, s["attempt"],
+                 s["gate1"].role, bool(regress), bool(genfail), proposed)
+        return {"proposed": proposed,
+                "feedback": "\n\n".join(x for x in (s["gate1"].feedback, regress, genfail) if x)}
 
     use_g2 = gated and cfg.gate2_feedback          # Cổng 2 vào vòng chỉ khi có chấm + bật cờ
     if use_g2 and gate2_fn is None:

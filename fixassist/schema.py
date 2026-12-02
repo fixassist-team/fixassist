@@ -58,6 +58,7 @@ class GeneratedCheck:
     valid: bool | None = None   # None = chưa chạy B; False = lint/hợp đồng B không đạt
     role: str = ""              # tại S: role Cổng 1 (repro) | preserved / regressed / error
     reject_reason: str = ""
+    method: str = ""            # chỉ generalize: 'property' | 'differential' (được chặn) | 'literal' (chỉ advisory)
 
 
 @dataclass

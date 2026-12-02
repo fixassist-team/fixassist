@@ -35,17 +35,26 @@ def make_check_tools(cfg: Config, workdir: Path, changed: list[str], checks: lis
 
     @tool
     @guarded
-    def propose_check(kind: str, code: str, rationale: str, target: str = "") -> str:
+    def propose_check(kind: str, code: str, rationale: str, target: str = "", method: str = "") -> str:
         """Register a pytest check; the system runs it on the original code and on the patched code.
         kind: 'repro' (FAILS on the original code, PASSES once the bug is fixed) | 'preserve' (behavior to keep: PASSES before and after)
-        | 'caller' (callers of the changed functions still work: PASSES before and after).
-        code: a complete pytest file. rationale: what the check verifies. target: the symbol/caller it targets."""
+        | 'caller' (callers of the changed functions still work: PASSES before and after)
+        | 'generalize' (like repro but over MANY inputs of the same failure mode / a property / a reference oracle: FAILS on the
+          original code and PASSES only when the fix is correct for the general case, not just the described example).
+        code: a complete pytest file. rationale: what the check verifies. target: the symbol/caller it targets.
+        method: REQUIRED for kind='generalize' — 'property' (asserts an invariant over many inputs), 'differential'
+          (compares against an independent reference), or 'literal' (hand-written expected values). Prefer property or
+          differential: only those can block a patch; 'literal' is advisory-only because a guessed expected value may be wrong."""
         if kind not in KINDS:
             return f"REJECTED: kind must be one of {KINDS}"
+        if kind == "generalize" and not cfg.generalize_enabled:
+            return "REJECTED: generalize disabled for this run; propose repro/preserve/caller only."
+        if kind == "generalize" and method not in ("property", "differential", "literal"):
+            return "REJECTED: generalize needs method='property'|'differential'|'literal' (prefer property/differential)."
         if sum(c.valid is not False for c in checks) >= MAX_CHECKS:
             return f"REJECTED: already have {MAX_CHECKS} checks, finish now"
         reason = lint_check(code, changed)
-        c = GeneratedCheck(kind=kind, code=code, rationale=rationale, target=target)
+        c = GeneratedCheck(kind=kind, code=code, rationale=rationale, target=target, method=method)
         if reason:
             c.valid, c.reject_reason = False, f"lint: {reason}"
         checks.append(c)
@@ -82,11 +91,17 @@ def _rejected_text(previous: list[GeneratedCheck]) -> str:
         f"- {c.kind}{' ' + c.target if c.target else ''}: {c.reject_reason[:300]}" for c in bad) + "\n"
 
 
-def generate_checks(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed: list[str],
-                    llm=None, history: list | None = None,
-                    previous: list[GeneratedCheck] = ()) -> tuple[list[GeneratedCheck], int, int]:
-    """Trả (check đã đề xuất — gồm cả check bị lint từ chối, tokens, số tool call). Check chưa chạy: valid=None.
-    `history`: hội thoại validator các lượt trước (cập nhật tại chỗ); `previous`: check lượt trước, đã chấm tại B."""
+def _validator_temp(cfg: Config, samples: int, temperature: float | None) -> float | None:
+    """Nhiệt độ cho validator: ưu tiên tham số, rồi cfg.validator_temperature; khi lấy ensemble cần >0 để các mẫu
+    khác nhau (nếu đang là 0 thì nâng lên 0.7)."""
+    t = temperature if temperature is not None else cfg.validator_temperature
+    if samples > 1 and (t is None or t <= 0):
+        return 0.7
+    return t
+
+
+def _generate_once(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed: list[str],
+                   llm, history: list | None, previous: list[GeneratedCheck]) -> tuple[list[GeneratedCheck], int, int]:
     checks: list[GeneratedCheck] = []
     failed_probes: list[str] = []
     tools = make_read_tools(workdir, cfg.scope_dirs) + make_check_tools(cfg, workdir, changed, checks, failed_probes)
@@ -96,7 +111,7 @@ def generate_checks(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed
     else:
         prompt = PROMPT.format(issue=bug.issue_text, diff=diff, changed=", ".join(changed) or "(unknown)",
                                max_checks=MAX_CHECKS, turns=MAX_STEPS // 2, max_probes=MAX_PROBES)
-    _, tokens, calls = run_agent(llm or chat_model(cfg), tools, prompt, MAX_STEPS, name="validator",
+    _, tokens, calls = run_agent(llm, tools, prompt, MAX_STEPS, name="validator",
                                  done=lambda _: _has_repro(checks), nudge=NUDGE, history=history)
     if not _has_repro(checks) and failed_probes and not lint_check(failed_probes[-1], changed):
         # hết bước mà chưa đề xuất: lấy lần chạy thử FAIL gần nhất; harness vẫn chấm lại tại B và S như mọi check
@@ -106,6 +121,31 @@ def generate_checks(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed
     log.info("%s validator: %d check đề xuất, %d bị lint từ chối", bug.id, len(checks),
              sum(c.valid is False for c in checks))
     return checks, tokens, calls
+
+
+def generate_checks(cfg: Config, bug: BugSpec, workdir: Path, diff: str, changed: list[str],
+                    llm=None, history: list | None = None, previous: list[GeneratedCheck] = (),
+                    samples: int | None = None,
+                    temperature: float | None = None) -> tuple[list[GeneratedCheck], int, int]:
+    """Trả (check đã đề xuất — gồm cả check bị lint từ chối, tokens, số tool call). Check chưa chạy: valid=None.
+    `history`: hội thoại validator các lượt trước (cập nhật tại chỗ); `previous`: check lượt trước, đã chấm tại B.
+    `samples`>1: lấy ensemble — chạy validator k lần độc lập (nhiệt độ >0), gộp mọi check; chốt chặn theo đa số
+    (xem generalize_blocks). Ensemble bỏ qua history (dùng cho đo/thí nghiệm, mặc định cfg.validator_samples=1)."""
+    k = samples if samples is not None else cfg.validator_samples
+    temp = _validator_temp(cfg, k, temperature)
+    if k <= 1:
+        model = llm or chat_model(cfg, temperature=temp)
+        return _generate_once(cfg, bug, workdir, diff, changed, model, history, previous)
+    all_checks: list[GeneratedCheck] = []
+    tok_sum = call_sum = 0
+    for i in range(k):
+        model = chat_model(cfg, temperature=temp)       # mẫu độc lập, không chia sẻ history → đa dạng
+        cks, tok, calls = _generate_once(cfg, bug, workdir, diff, changed, model, None, ())
+        all_checks += cks
+        tok_sum += tok
+        call_sum += calls
+        log.info("%s validator ensemble mẫu %d/%d: %d check", bug.id, i + 1, k, len(cks))
+    return all_checks, tok_sum, call_sum
 
 
 def stateful_validator(llm=None):

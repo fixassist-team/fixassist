@@ -9,7 +9,8 @@ from ..gate1_bsg.worktree import Worktree
 from ..schema import GeneratedCheck, TestRun
 from .fixed import apply_diff, check_run
 
-KINDS = ("repro", "preserve", "caller")
+KINDS = ("repro", "preserve", "caller", "generalize")
+DISCRIMINATING = ("repro", "generalize")   # check phải FAIL@B và PASS@S; chấm chung bằng classify (B/S)
 BANNED_IMPORTS = {"subprocess", "socket", "requests", "httpx", "urllib", "shutil", "multiprocessing", "ctypes"}
 BANNED_CALLS = {"os.system", "os.popen", "os.remove", "os.unlink", "os.rmdir", "eval", "exec", "__import__"}
 SKIP_ATTRS = {"skip", "skipif", "xfail", "importorskip"}
@@ -96,7 +97,7 @@ def run_at(cfg: Config, B: str, checks: list[GeneratedCheck], diff: str | None =
 def judge_base(c: GeneratedCheck) -> None:
     """Hợp đồng tại B: repro phải FAIL do test fail (pytest rc=1, không phải lỗi import/collect); còn lại phải PASS."""
     b = check_run(c, "B")
-    if c.kind == "repro":
+    if c.kind in DISCRIMINATING:
         c.valid = b.returncode == 1
         why = "PASSES on the buggy code, so it does not reproduce the bug" if b.passed else f"could not run (rc={b.returncode})"
     else:
@@ -108,7 +109,7 @@ def judge_base(c: GeneratedCheck) -> None:
 
 def judge_patch(c: GeneratedCheck) -> None:
     b, s = check_run(c, "B"), check_run(c, "S")
-    if c.kind == "repro":
+    if c.kind in DISCRIMINATING:
         c.role = classify(b, s)
     else:
         c.role = "preserved" if s.passed else ("regressed" if s.returncode == 1 else "error")
@@ -118,10 +119,56 @@ def regression_feedback(checks: list[GeneratedCheck]) -> str:
     """Feedback cho fixer từ các check preserve/caller hợp lệ bị FAIL sau patch."""
     out = []
     for c in checks:
-        if c.valid and c.kind != "repro" and c.role == "regressed":
+        if c.valid and c.kind not in DISCRIMINATING and c.role == "regressed":
             s = check_run(c, "S")
             out.append(f"The patch breaks existing behavior ({c.kind}{' ' + c.target if c.target else ''}: {c.rationale}):\n"
                        f"{s.log_tail[-600:]}")
+    return "\n\n".join(out)
+
+
+BLOCKING_METHODS = ("property", "differential")   # tự kiểm (bất biến/oracle), không chứa giá trị kỳ vọng bịa → được chặn
+
+
+def _gen_failing(checks: list[GeneratedCheck]) -> list[GeneratedCheck]:
+    """Các check generalize hợp lệ mà patch VẪN FAIL sau khi vá (role='failing')."""
+    return [c for c in checks if c.valid and c.kind == "generalize" and c.role == "failing"]
+
+
+def generalize_blocks(checks: list[GeneratedCheck], block: bool = True) -> bool:
+    """Có chặn `proposed` vì overfit không. CHỈ các check generalize kiểu property/differential (tự kiểm, không
+    chứa giá trị kỳ vọng do model bịa) mới được quyền chặn — kiểu 'literal' chỉ advisory, tránh loại nhầm patch đúng.
+    Khi lấy ensemble (nhiều mẫu): chặn theo ĐA SỐ các check đủ tư cách, để một check bịa lẻ không lật được kết quả."""
+    if not block:
+        return False
+    eligible = [c for c in checks if c.valid and c.kind == "generalize" and c.method in BLOCKING_METHODS]
+    if not eligible:
+        return False
+    failing = [c for c in eligible if c.role == "failing"]
+    return len(failing) * 2 > len(eligible)        # đa số tuyệt đối
+
+
+def generalize_advisory(checks: list[GeneratedCheck]) -> str:
+    """Cảnh báo advisory cho comment MR: mọi check generalize (kể cả 'literal') còn FAIL sau patch.
+    Luôn hiện để người review thấy bằng chứng overfit, kể cả khi không chặn cứng."""
+    fails = _gen_failing(checks)
+    if not fails:
+        return ""
+    lines = [f"⚠️ Bản vá vẫn trượt {len(fails)} test tổng quát (có thể chỉ khớp ví dụ mô tả — overfit):"]
+    for c in fails:
+        tag = c.method or "?"
+        lines.append(f"- `generalize/{tag}` {c.target or c.rationale[:80]}")
+    return "\n".join(lines)
+
+
+def generalize_feedback(checks: list[GeneratedCheck]) -> str:
+    """Feedback cho fixer từ các check `generalize` hợp lệ còn FAIL sau patch (bản vá chưa tổng quát)."""
+    out = []
+    for c in _gen_failing(checks):
+        s = check_run(c, "S")
+        out.append("The patch still FAILS a generalization test "
+                   f"({c.target or c.rationale[:80]}): it handles the described example but not all inputs of the "
+                   "same kind. Make the fix correct for the GENERAL case, not just the example.\n"
+                   f"{s.log_tail[-600:] if s else ''}")
     return "\n\n".join(out)
 
 
