@@ -65,6 +65,24 @@ python -m fixassist.ci.gate_mr --repo ... --base <B> --head <G> --post --project
 python -m fixassist.ci.gate_mr --repo ... --project grp/app --mr 12 --gitlab-url https://gitlab.example.com --post
 ```
 
+## Verify commit `fix` trên repo thật (bước 0 replay, bước 1 shadow)
+Chế độ **verify**: dev đã sửa, bot kiểm chứng. Mỗi commit `fix...` là một bug: B = commit cha, issue = message,
+diff của commit thay cho fixer; validator viết check, Cổng 1 chạy repro tại B/S, Cổng 2 trên cùng diff (`fixassist/ci/verify.py`).
+```bash
+# clone sandbox: repo gốc chỉ bị ĐỌC; replay/shadow từ chối chạy trên repo không có .git/fixassist-sandbox
+python -m fixassist.ci.sandbox /path/llm-demo-service ../fixassist_work/lds_verify
+# bước 0: offline trên commit fix cũ → results/<...>/SUMMARY.md, candidates.csv, <id>/verify.md
+python -m fixassist.ci.replay --config configs/lds_verify.yaml --rev src/dev --since 2026-08-01 --until 2026-09-28 --limit 30
+# bước 1: shadow trên MR thật, chỉ đọc API, không post (cron: tools/shadow_cron.sh)
+python -m fixassist.ci.sandbox /path/llm-demo-service ../fixassist_work/lds_bot --remote https://code.vng.vn/grp/app.git
+python -m fixassist.ci.shadow --config configs/lds_shadow.yaml --gitlab-url https://code.vng.vn --project grp/app --target dev
+```
+- Lọc trước khi tốn token: tiêu đề chung chung / < 4 từ, không phải lỗi hành vi (deps, CVE, merge...), không sửa `.py`, diff quá lớn.
+- Kết luận trung lập: `evidence` · `regressed` · `unconfirmed` (repro vẫn FAIL, có thể do test sai, cần người xem) · `no_repro` · `error`.
+- Shadow chống chạy trùng bằng patch-id + hash message (rebase không chạy lại, amend message thì có); báo qua
+  `results/<...>/reports/`, `digest.md` và `FIXASSIST_NOTIFY_WEBHOOK` (POST `{"text": ...}`) nếu đặt.
+- pytest chạy với env đã lọc biến TOKEN/SECRET/KEY (`gate1_bsg.gate.sandbox_env`).
+
 ## Cấu trúc & owner
 | Đường dẫn | Nội dung | Owner |
 |---|---|---|
