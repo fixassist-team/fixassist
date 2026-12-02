@@ -9,6 +9,7 @@ from .explain import fields_of, pass_counts
 from .report import ICON
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "prompts" / "mail_v1.md.j2"     # owner #2
+FIX_TEMPLATE = TEMPLATE.with_name("mail_fix_v1.md.j2")                                  # chế độ vá bug (ci/intake.py)
 VERDICT_ICON = {"evidence": "✅", "regressed": "⚠️", "unconfirmed": "❓", "no_repro": "⚪", "error": "⚪"}
 VERDICT_WORD = {"evidence": "có bằng chứng sửa đúng", "regressed": "sửa được nhưng làm hỏng hành vi cũ",
                 "unconfirmed": "chưa xác nhận được", "no_repro": "không tự tạo được test tái hiện",
@@ -77,10 +78,10 @@ def context(mr: dict, g2: Gate2Result | None, items: list[Item], report_md: str,
             "report_md": report_md}
 
 
-def render_markdown(ctx: dict) -> str:
+def render_markdown(ctx: dict, template: Path = TEMPLATE) -> str:
     from jinja2 import Environment
     env = Environment(trim_blocks=True, lstrip_blocks=True, autoescape=False)
-    md = env.from_string(TEMPLATE.read_text(encoding="utf-8")).render(**ctx)
+    md = env.from_string(template.read_text(encoding="utf-8")).render(**ctx)
     return re.sub(r"\n{3,}", "\n\n", md).strip() + "\n"
 
 
@@ -99,4 +100,38 @@ def to_html(md: str) -> str:
 def build(mr: dict, g2: Gate2Result | None, items: list[Item], report_md: str) -> tuple[str, str]:
     """(text, html). Dòng đầu của text là tiêu đề mail."""
     md = render_markdown(context(mr, g2, items, report_md))
+    return md, to_html(md)
+
+
+FIX_HEADLINE = {
+    "evidence": ("đã tạo MR có bằng chứng", "Bot đã sửa lỗi và tạo merge request !{mr}: test tái hiện lỗi FAIL trước bản vá, "
+                 "PASS sau bản vá."),
+    "regressed": ("chưa tạo MR", "Bot có bản vá làm hết lỗi nhưng làm hỏng một hành vi cũ, nên chưa tạo merge request."),
+    "unconfirmed": ("chưa tạo MR", "Bot có bản vá nhưng test tái hiện lỗi vẫn FAIL sau bản vá, nên chưa tạo merge request."),
+    "no_repro": ("cần thêm mô tả", "Bot chưa tái hiện được lỗi từ mô tả (chưa viết được test FAIL trên code hiện tại). "
+                 "Hãy bổ sung input mẫu, kết quả mong đợi hoặc log."),
+    "error": ("chưa tạo MR", "Bản vá không áp được hoặc gặp lỗi môi trường khi chạy test."),
+}
+
+
+def build_fix(issue: dict, mr: dict | None, branch: str, r: BugResult, key: str, files: list[str],
+              g2: Gate2Result | None) -> tuple[str, str]:
+    """(text, html) của mail chế độ vá bug. `mr` = MR đã tạo/cập nhật (None khi không tạo: chưa đủ bằng chứng/dry-run)."""
+    passed, total = pass_counts(r)
+    short, sentence = FIX_HEADLINE[key]
+    if mr:
+        short = f"đã tạo MR !{mr['iid']} có bằng chứng"
+    sentence = sentence.format(mr=mr["iid"] if mr else "?")
+    if key == "evidence" and not mr:
+        short, sentence = "bản vá có bằng chứng (chưa tạo MR)", "Bot đã có bản vá kèm bằng chứng; lượt này chạy thử nên chưa tạo MR."
+    imp = impact(g2)
+    if imp and imp["icon"] == ICON["HIGH"]:
+        sentence += " Có chỗ gọi hàm cần kiểm tra."
+    ctx = {"issue": {"iid": issue["iid"], "title": issue.get("title", ""), "url": issue.get("web_url", ""),
+                     "author": (issue.get("author") or {}).get("username", "bạn")},
+           "mr": {"iid": mr["iid"], "url": mr.get("web_url", ""), "branch": branch} if mr else None,
+           "greeting": "", "headline": short, "headline_sentence": sentence, "icon": VERDICT_ICON[key], "key": key,
+           "verdict": VERDICT_WORD[key], "passed": passed, "total": total, "files": files, "impact": imp,
+           **fields_of(r)}
+    md = render_markdown(ctx, FIX_TEMPLATE)
     return md, to_html(md)

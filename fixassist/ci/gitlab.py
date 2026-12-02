@@ -1,4 +1,4 @@
-"""Client GitLab tối thiểu cho gate_mr: đọc diff MR và post note. COMMENT-ONLY: không có hàm merge/approve."""
+"""Client GitLab tối thiểu: đọc MR/issue, post note, tạo MR (Draft, cho ci/intake.py). Không có hàm merge/approve."""
 from __future__ import annotations
 import json, os
 import urllib.parse, urllib.request
@@ -54,6 +54,31 @@ class GitLabClient:
         """GET /projects/:id/merge_requests/:iid (có `diff_refs`, danh sách thì không)."""
         return self._request("GET", f"{self._project_url(project)}/merge_requests/{mr_iid}")
 
+    def list_issues(self, project: str | int, title_search: str, state: str = "opened") -> list[dict]:
+        """GET /projects/:id/issues?search=...&in=title (≤ 100 issue mới cập nhật nhất; search là tìm mờ). Chỉ đọc."""
+        q = {"search": title_search, "in": "title", "state": state, "order_by": "updated_at", "sort": "desc",
+             "per_page": 100}
+        return self._request("GET", f"{self._project_url(project)}/issues?{urllib.parse.urlencode(q)}")
+
+    def get_issue(self, project: str | int, issue_iid: int) -> dict:
+        return self._request("GET", f"{self._project_url(project)}/issues/{issue_iid}")
+
+    def find_mr(self, project: str | int, source_branch: str) -> dict | None:
+        """MR đang mở từ nhánh `source_branch` (chạy lại issue → cập nhật MR cũ thay vì tạo trùng)."""
+        q = urllib.parse.urlencode({"source_branch": source_branch, "state": "opened"})
+        mrs = self._request("GET", f"{self._project_url(project)}/merge_requests?{q}")
+        return mrs[0] if mrs else None
+
+    def create_mr(self, project: str | int, source_branch: str, target_branch: str, title: str,
+                  description: str) -> dict:
+        """POST /projects/:id/merge_requests. Chỉ tạo MR (Draft qua tiêu đề), không có hàm merge/approve."""
+        return self._request("POST", f"{self._project_url(project)}/merge_requests",
+                             {"source_branch": source_branch, "target_branch": target_branch, "title": title,
+                              "description": description, "remove_source_branch": True})
+
+    def update_mr(self, project: str | int, mr_iid: int, description: str) -> dict:
+        return self._request("PUT", f"{self._project_url(project)}/merge_requests/{mr_iid}", {"description": description})
+
     def _request(self, method: str, url: str, payload: dict | None = None) -> dict:
         data = json.dumps(payload).encode() if payload is not None else None
         req = urllib.request.Request(url, data=data, method=method,
@@ -73,9 +98,11 @@ class GitLabClient:
 class MockGitLabClient:
     """Bản mock tuần 1: không gọi mạng. Diff MR lấy từ dict truyền vào; note được ghi ra file."""
 
-    def __init__(self, out_dir: str | Path = "results/mr_notes", mrs: dict[int, dict] | None = None):
+    def __init__(self, out_dir: str | Path = "results/mr_notes", mrs: dict[int, dict] | None = None,
+                 issues: dict[int, dict] | None = None):
         self.out_dir = Path(out_dir)
         self.mrs = mrs or {}
+        self.issues = issues or {}
         self.notes: list[dict] = []
 
     def list_mrs(self, project: str | int, state: str = "opened", updated_after: str = "",
@@ -88,6 +115,28 @@ class MockGitLabClient:
         return self.list_mrs(project, "opened", updated_after)
 
     def get_mr(self, project: str | int, mr_iid: int) -> dict:
+        return self.mrs[mr_iid]
+
+    def list_issues(self, project: str | int, title_search: str, state: str = "opened") -> list[dict]:
+        return [i for i in self.issues.values() if i.get("state", "opened") == state
+                and title_search.lower() in i.get("title", "").lower()]
+
+    def get_issue(self, project: str | int, issue_iid: int) -> dict:
+        return self.issues[issue_iid]
+
+    def find_mr(self, project: str | int, source_branch: str) -> dict | None:
+        return next((m for m in self.mrs.values() if m.get("source_branch") == source_branch
+                     and m.get("state", "opened") == "opened"), None)
+
+    def create_mr(self, project: str | int, source_branch: str, target_branch: str, title: str,
+                  description: str) -> dict:
+        iid = max(self.mrs, default=0) + 1
+        self.mrs[iid] = {"iid": iid, "source_branch": source_branch, "target_branch": target_branch, "title": title,
+                         "description": description, "state": "opened", "web_url": f"mock://mr/{iid}"}
+        return self.mrs[iid]
+
+    def update_mr(self, project: str | int, mr_iid: int, description: str) -> dict:
+        self.mrs[mr_iid]["description"] = description
         return self.mrs[mr_iid]
 
     def get_mr_diff(self, project: str | int, mr_iid: int) -> dict:
