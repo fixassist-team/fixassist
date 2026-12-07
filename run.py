@@ -28,7 +28,7 @@ def git_show(repo: str, commit: str, f: str) -> str:
 
 def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
     """agent/repair.py: 1 lần gọi LLM mỗi vòng → diff + test; vòng phản hồi qua Cổng 1."""
-    patch = g1 = None
+    patch = g1 = floor_patch = floor_g1 = None
     feedback = ""
     tokens = 0
     attempts = cfg.max_attempts if mode in ("gate+feedback", "gate+resample") else 1
@@ -41,9 +41,14 @@ def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
         if mode == "no-gate":
             break
         g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
+        if k == 1:
+            floor_patch, floor_g1 = patch, g1       # sàn = lượt đầu (= kết quả chế độ gate)
         if g1.ok or mode == "gate":
             break
         feedback = g1.feedback if mode == "gate+feedback" else ""   # resample: sinh lại, không bơm lý do
+    else:
+        if floor_patch is not None:                 # hết vòng, không lượt nào qua cổng → revert về sàn
+            patch, g1 = floor_patch, floor_g1        # (gate+feedback/resample không bao giờ tệ hơn gate)
     return replace(patch, tokens=tokens), g1, [], None
 
 
