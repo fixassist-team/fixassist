@@ -52,6 +52,15 @@ def bench_of(bug_id):
 
 def load(root, engine):
     rows = [json.loads(p.read_text()) for p in Path(root).rglob("*.json")]
+    n_failed = 0
+    for r in rows:                      # lượt LỖI (thiếu 'fixed') = không-fix, không-đề-xuất (không bỏ)
+        if "fixed" not in r:
+            n_failed += 1
+            r.setdefault("fixed", False)
+            r.setdefault("proposed", False)
+    if n_failed:
+        import sys
+        print(f"# {n_failed} lượt LỖI toàn bộ (timeout/parse) tính là không-fix", file=sys.stderr)
     return [r for r in rows if r.get("engine", "procedural") == engine]
 
 
