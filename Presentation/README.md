@@ -6,3 +6,4 @@
 | `Nhóm_M8_week2.pdf` | Tuần 2 – Review tiến độ, thiết kế hai cổng |
 | `Nhóm_M8_week3.pdf` | Tuần 3 – Hiện thực agent + Cổng 1/Cổng 2 |
 | `Nhóm_M8_week4.pdf` | Tuần 4 – Tổng quan hệ thống, RQs, thực nghiệm |
+| `Nhóm_M8_week5.pdf` | Tuần 5 – Đóng gói Docker agent, chạy thật, kết quả benchmark cập nhật |
