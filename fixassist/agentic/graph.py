@@ -67,6 +67,7 @@ class AgentState(TypedDict, total=False):
     patch: Patch
     precheck_error: str
     changed: list[str]              # hàm bị patch sửa
+    floor_patch: Patch              # bản vá lượt ĐẦU (sàn): feedback không đạt → revert về sàn (gate+feedback ≥ gate)
     checks: list[GeneratedCheck]
     gate1: Gate1Result | None
     gate2: Gate2Result | None       # chỉ khi bật vòng feedback Cổng 2 (cfg.gate2_feedback)
@@ -93,7 +94,8 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
         p = fixer(cfg, s["bug"], Path(s["workdir"]), s.get("feedback", ""), attempt=k)
         if "patch" in s:                                         # token / tool call cộng dồn qua mọi vòng
             p = replace(p, tokens=p.tokens + s["patch"].tokens, tool_calls=p.tool_calls + s["patch"].tool_calls)
-        return {"attempt": k, "patch": p}
+            return {"attempt": k, "patch": p}
+        return {"attempt": k, "patch": p, "floor_patch": p}     # lượt đầu: lưu làm sàn
 
     def n_precheck(s: AgentState):
         pc = precheck(cfg, s["bug"].B, s["patch"].diff)
@@ -181,4 +183,11 @@ def run_agentic(cfg: Config, bug: BugSpec, workdir: Path, **kw) -> AgentState:
             log.info("[%s] ✔ %s", bug.id, ", ".join(chunk))   # node vừa chạy xong
         else:
             state = chunk
+    # Fallback về sàn: nếu không lượt nào qua cổng (proposed=False) thì giữ bản vá lượt đầu thay vì lượt cuối
+    # (feedback có thể đã làm hỏng bản vá vốn đúng). Giữ token/tool cộng dồn để chi phí vẫn phản ánh mọi vòng.
+    if state and not state.get("proposed") and "floor_patch" in state and state.get("patch"):
+        cur = state["patch"]
+        if cur.diff != state["floor_patch"].diff:
+            log.info("[%s] feedback không đạt → revert về bản vá lượt đầu (gate+feedback ≥ gate)", bug.id)
+            state["patch"] = replace(state["floor_patch"], tokens=cur.tokens, tool_calls=cur.tool_calls)
     return state

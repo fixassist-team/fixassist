@@ -17,7 +17,9 @@ from fixassist.validate.fixed import precheck
 from fixassist.validate.generated import generalize_blocks, regression_feedback
 
 ENGINES = ("procedural", "agentic")
-MODES = ("no-gate", "gate", "gate+feedback")
+# gate+resample: nhánh ĐỐI CHỨNG cho gate+feedback — thử lại tối đa max_attempts lần nhưng
+# KHÔNG bơm feedback (sinh lại từ đầu). Tách tác động của "số lần thử" khỏi "nội dung feedback".
+MODES = ("no-gate", "gate", "gate+feedback", "gate+resample")
 
 
 def git_show(repo: str, commit: str, f: str) -> str:
@@ -26,10 +28,10 @@ def git_show(repo: str, commit: str, f: str) -> str:
 
 def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
     """agent/repair.py: 1 lần gọi LLM mỗi vòng → diff + test; vòng phản hồi qua Cổng 1."""
-    patch = g1 = None
+    patch = g1 = floor_patch = floor_g1 = None
     feedback = ""
     tokens = 0
-    attempts = cfg.max_attempts if mode == "gate+feedback" else 1
+    attempts = cfg.max_attempts if mode in ("gate+feedback", "gate+resample") else 1
     for k in range(1, attempts + 1):
         patch = propose_patch(cfg, bug, wt, feedback, attempt=k)
         tokens += patch.tokens
@@ -39,9 +41,14 @@ def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
         if mode == "no-gate":
             break
         g1 = gate1(cfg, cfg.repo, bug.B, patch.diff, patch.test_code)
+        if k == 1:
+            floor_patch, floor_g1 = patch, g1       # sàn = lượt đầu (= kết quả chế độ gate)
         if g1.ok or mode == "gate":
             break
-        feedback = g1.feedback
+        feedback = g1.feedback if mode == "gate+feedback" else ""   # resample: sinh lại, không bơm lý do
+    else:
+        if floor_patch is not None:                 # hết vòng, không lượt nào qua cổng → revert về sàn
+            patch, g1 = floor_patch, floor_g1        # (gate+feedback/resample không bao giờ tệ hơn gate)
     return replace(patch, tokens=tokens), g1, [], None
 
 
@@ -49,8 +56,17 @@ def generate_agentic(cfg: Config, bug: BugSpec, wt: Path, mode: str):
     """agentic/graph.py: fixer + validator agent; vòng phản hồi qua Cổng 1, và Cổng 2 nếu bật cfg.gate2_feedback."""
     from fixassist.agentic.graph import run_agentic                 # cần `pip install -e ".[agentic]"`
     from fixassist.validate.fixed import best_repro
-    attempts = cfg.max_attempts if mode == "gate+feedback" else 1
-    s = run_agentic(replace(cfg, max_attempts=attempts), bug, wt, gated=mode != "no-gate")
+    if mode == "gate+resample":
+        # đối chứng: sinh lại tối đa max_attempts lần, mỗi lần độc lập (max_attempts=1, không feedback),
+        # dừng khi Cổng 1 đạt; wt vẫn ở B giữa các lần (run_bug mới áp patch sau), nên các lần độc lập.
+        s = None
+        for _ in range(cfg.max_attempts):
+            s = run_agentic(replace(cfg, max_attempts=1), bug, wt, gated=True)
+            if s.get("gate1") and s["gate1"].ok:
+                break
+    else:
+        attempts = cfg.max_attempts if mode == "gate+feedback" else 1
+        s = run_agentic(replace(cfg, max_attempts=attempts), bug, wt, gated=mode != "no-gate")
     checks = s.get("checks", [])
     repro = best_repro(checks)                                      # test sinh ra = test repro làm bằng chứng Cổng 1
     # s["gate2"] có khi vòng Cổng 2 đã chạy (lai rule+LLM); None thì run_bug tự tính rule
