@@ -32,8 +32,27 @@ def fmt(k: int, n: int) -> tuple[str, str]:
     return (f"{(k / n if n else 0):.3f}", f"[{lo:.2f};{hi:.2f}]")
 
 
-def main(root: str) -> None:
+def load_norm(root: str):
+    """Đọc mọi JSON; lượt LỖI (timeout/parse, thiếu 'fixed') tính là fixed=False, proposed=False
+    (bản vá không dùng được = KHÔNG fix), không bỏ đi để khỏi thổi phồng fix%. Trả (rows, n_failed)."""
     rows = [json.loads(p.read_text()) for p in Path(root).rglob("*.json")]
+    n_failed = 0
+    for r in rows:
+        if "fixed" not in r:
+            n_failed += 1
+            r.setdefault("fixed", False)
+            r.setdefault("proposed", False)
+            r.setdefault("gate1", None)
+            r.setdefault("gate2", None)
+            r.setdefault("patch", None)
+            r.setdefault("seconds", r.get("seconds", 0))
+    return rows, n_failed
+
+
+def main(root: str) -> None:
+    rows, n_failed = load_norm(root)
+    if n_failed:
+        print(f"# {n_failed} lượt LỖI (timeout/parse) tính là không-fix, không-đề-xuất", file=sys.stderr)
     g = defaultdict(list)
     for r in rows:
         g[f'{r.get("engine", "procedural")}/{r["mode"]}'].append(r)
