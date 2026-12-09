@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = ("procedural", "agentic")
-MODES = ("no-gate", "gate", "gate+feedback")
+MODES = ("no-gate", "gate", "gate+feedback", "gate+resample")
 REPO_CONFIGS = {"mini-claim": "configs/mini_claim.yaml",
                 "youtube-dl": "configs/bugsinpy_youtube-dl.yaml",
                 "toy-claim": "configs/proxy.yaml"}
