@@ -66,15 +66,133 @@ BugsInPy (16)  & no-gate       & 81  & 100 & 0 & 45904 & 13 & 46 \\
 \subsection{Phân tích}
 Kết quả trọng tâm trên \textbf{GreenNode} (10 bug thực tế): fix rate tăng từ
 \textbf{70\%} (no-gate) lên \textbf{90\%} (gate) và \textbf{100\%} (gate+feedback).
-Ở no-gate, proposed là 100\% trong khi fix chỉ 70\% --- khoảng cách 30\% chính là
-các patch overfitting bị đề xuất nhầm, đúng cái Cổng~1 sinh ra để chặn. BugsInPy
-cũng tăng từ 81\% lên 94\%. Với hai benchmark đơn giản hơn (toy, mini-claim),
-no-gate đã gần tuyệt đối nên cổng không cải thiện thêm. Nói cách khác, \emph{cổng và
-vòng feedback phát huy giá trị rõ nhất trên các bug khó và thực tế}.
+Ở no-gate, proposed là 100\% trong khi fix chỉ 70\% --- khoảng cách 30\% (3/10 bug)
+chính là các patch overfitting bị đề xuất nhầm, đúng loại lỗi Cổng~1 được thiết kế để
+chặn. Khi bật cổng, khoảng cách proposed$-$fix trên GreenNode giảm về 0 ở cả hai chế
+độ có cổng. BugsInPy cho xu hướng tương tự: fix tăng từ 81\% lên 94\% và proposed$-$fix
+giảm từ 19 điểm (3/16 bug) xuống 0 ở chế độ gate. Với hai benchmark đơn giản hơn (toy,
+mini-claim), no-gate đã đạt 100\% fix nên cổng không còn dư địa cải thiện. Nói cách
+khác, \emph{cổng và vòng feedback phát huy giá trị rõ nhất trên các bug khó và thực tế}.
 
-\TODO{\#6 bổ sung:
-(1) phân tích lỗi: vì sao mini-claim gate+feedback tụt còn 93\% (feedback làm hỏng
-1 patch đang đúng?); liệt kê 2--3 ca lỗi điển hình.
-(2) chi phí: cổng/feedback tăng token \& thời gian bao nhiêu, có đáng không.
-(3) NẾU đã chạy procedural: thêm bảng/đoạn so sánh agentic vs procedural (fix\% vs
-token) để trả lời ``agentic có bù được chi phí không''.}
+Cần đọc chênh lệch fix\% giữa các chế độ một cách thận trọng. Ở chế độ \emph{gate},
+cổng chỉ quyết định patch có được \emph{đề xuất} hay không chứ không sửa nội dung patch;
+mỗi chế độ lại là một lượt chạy agent độc lập với đúng một hạt giống. Vì vậy phần fix\%
+tăng giữa no-gate và gate phản ánh cả biến thiên lấy mẫu của LLM, không thuần là tác động
+của cổng. Thước đo trực tiếp của cổng là \emph{độ chính xác của đề xuất}: tỉ lệ patch
+đúng trong số patch được đề xuất. Trên GreenNode, chỉ số này là 70\% ở no-gate (mọi patch
+đều được đề xuất), ít nhất 89\% (8/9) ở gate và 100\% ở gate+feedback. Trên BugsInPy,
+chỉ số này tăng từ 81\% lên ít nhất 93\% (14/15). Vòng feedback cho kết quả tốt nhất trên
+GreenNode (10/10 bug đúng và được đề xuất), phù hợp với vai trò của nó: khi Cổng~1 từ chối,
+agent nhận lý do cụ thể để sinh lại thay vì dừng ở một patch không được đề xuất.
+
+\subsection{Phân tích lỗi}
+Vì mỗi benchmark nhỏ (3--16 bug), một bug tương ứng 6--33 điểm phần trăm; các ca dưới
+đây được suy trực tiếp từ hiệu giữa fix\% và prop.\% trong Bảng~\ref{tab:results}.
+
+\paragraph{Ca 1 --- mini-claim gate+feedback tụt còn 93\%.} Đây là \emph{một} bug
+(1/15) có patch sai nhưng vẫn vượt cổng (fix 93\%, proposed 100\%). Nguyên nhân
+\emph{không phải} feedback làm hỏng một patch đang đúng: vòng feedback chỉ kích hoạt khi
+Cổng~1 từ chối, mà ở chế độ gate cổng không từ chối patch nào của mini-claim (proposed
+$=$ fix $=$ 100\%). Do gate+feedback là một lượt chạy độc lập, lần lấy mẫu này agent
+sinh ra một patch quá khớp kèm một test tái hiện \emph{bug-discriminating} hợp lệ
+(FAIL@B, PASS@S) nhưng chưa bao phủ hết hành vi mà test ẩn \code{test\_g} kiểm tra. Cổng~1
+chỉ xác nhận test của agent phân biệt được lỗi, không chứng minh patch đúng hoàn toàn,
+nên ca này nằm ngoài khả năng phát hiện của cổng. Đây là giới hạn đã biết của kiểm định
+dựa trên test~\cite{bsgva2026}; chênh lệch 100$\to$93 nằm trong biên nhiễu của một hạt
+giống trên 15 bug.
+
+\paragraph{Ca 2 --- overfitting lọt qua cổng trên BugsInPy (gate+feedback).} Tương tự ca
+1, một bug BugsInPy (1/16) có proposed nhưng không fix. Các bug \code{youtube-dl}
+thường là lỗi trích xuất có nhiều nhánh định dạng đầu vào; test do agent viết chỉ tái
+hiện đúng nhánh mô tả trong issue, nên patch sửa cục bộ nhánh đó vẫn vượt Cổng~1 dù thất
+bại ở các trường hợp khác trong \code{test\_g}.
+
+\paragraph{Ca 3 --- cổng từ chối nhầm patch đúng (toy, gate).} Ở chế độ gate trên toy,
+fix là 100\% nhưng proposed chỉ 67\%: một patch đúng (1/3) bị chặn. Patch không sai; lỗi
+nằm ở test tái hiện của agent không đạt FAIL@B (vai trò \emph{regression-only} hoặc
+\emph{failing}), nên Cổng~1 không có bằng chứng để đề xuất. Đây là chi phí của việc đòi
+hỏi bằng chứng: cổng đánh đổi một phần độ phủ lấy độ chính xác. Vòng feedback khắc phục
+đúng loại lỗi này (toy gate+feedback quay lại proposed 100\%), vì lý do từ chối chỉ rõ
+test cần fail trên mã lỗi.
+
+Cả ba ca cho thấy hai dạng thất bại còn lại của hệ thống: (i) test tái hiện quá hẹp nên
+patch quá khớp vẫn được đề xuất, và (ii) test tái hiện hỏng nên patch đúng bị từ chối.
+Không ca nào bị Cổng~2 gắn nhãn HIGH (HIGH\% $=0$ ở mọi cấu hình), phù hợp với việc các
+bug trong bộ dữ liệu chủ yếu sửa nội bộ hàm, ít thay đổi chữ ký.
+
+\subsection{Chi phí}
+Bảng~\ref{tab:cost} tóm tắt mức tăng chi phí so với no-gate. Hai cổng không gọi LLM
+(Cổng~1 chạy test, Cổng~2 phân tích AST), nên chi phí trực tiếp của cổng là
+\emph{thời gian}: chạy test của agent trên B và S làm thời gian mỗi bug tăng 7--15 giây
+(+15\% đến +30\%). Chênh lệch token giữa no-gate và gate (từ $-$13\% đến $+$33\%) không
+có hướng nhất quán, phản ánh độ dao động của quá trình khám phá mã của agent hơn là chi
+phí của cổng.
+
+Vòng feedback là phần tốn thêm token thực sự, nhưng chỉ khi cổng từ chối. Trên GreenNode,
+nơi cổng từ chối nhiều nhất, gate+feedback tốn thêm 49\% token (58,6k$\to$87,3k trung
+vị/bug), 31\% thời gian (+18 giây) và số lần gọi tool tăng từ 14 lên 16. Trên toy,
+mini-claim và BugsInPy, token trung vị của gate+feedback không cao hơn no-gate, vì phần
+lớn bug vượt cổng ngay lượt đầu và vòng feedback không chạy.
+
+\begin{table}[t]\centering
+\caption{Mức thay đổi chi phí (token trung vị, giây/bug) so với no-gate, engine agentic.}
+\label{tab:cost}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{gate}} & \multicolumn{2}{c}{\textbf{gate+feedback}} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+\textbf{Benchmark} & \textbf{token} & \textbf{giây} & \textbf{token} & \textbf{giây} \\
+\midrule
+toy        & $-$9\%  & +7 (+30\%)  & $-$1\%  & +8 (+35\%)  \\
+mini-claim & $-$13\% & +10 (+27\%) & $-$35\% & +13 (+35\%) \\
+BugsInPy   & +33\%   & +7 (+15\%)  & $-$5\%  & +14 (+30\%) \\
+GreenNode  & +22\%   & +15 (+25\%) & +49\%   & +18 (+31\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Có đáng không?} Trên GreenNode, đổi lấy khoảng 29k token và 18 giây mỗi bug,
+hệ thống loại bỏ hoàn toàn 3/10 patch sai bị đề xuất nhầm ở no-gate. Với quy trình mà mỗi
+patch sai lọt tới reviewer tốn nhiều phút đọc và kiểm tra lại, 18 giây máy và vài chục
+nghìn token là mức chi phí nhỏ. Trên các benchmark dễ, cổng gần như chỉ tốn thêm vài
+giây chạy test, nên bật cổng mặc định là hợp lý.
+
+\subsection{So sánh agentic và procedural}
+Engine procedural chưa được chạy trong cùng cấu hình một hạt giống của
+Bảng~\ref{tab:results}. Chúng tôi dùng một lượt so sánh riêng trên GreenNode mở rộng
+(14 bug, trung bình 3 hạt giống), nên số tuyệt đối không so trực tiếp được với
+Bảng~\ref{tab:results} (Bảng~\ref{tab:engine}).
+
+\begin{table}[t]\centering
+\caption{Agentic và procedural trên GreenNode (14 bug, trung bình 3 hạt giống). token là
+trung vị/bug.}
+\label{tab:engine}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Agentic}} & \multicolumn{3}{c}{\textbf{Procedural}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+\textbf{Chế độ} & \textbf{fix\%} & \textbf{token} & \textbf{giây} &
+\textbf{fix\%} & \textbf{token} & \textbf{giây} \\
+\midrule
+no-gate       & 86 & 104k & 73  & 74 & 10k & 26 \\
+gate          & 93 & 99k  & 83  & 71 & 10k & 35 \\
+gate+feedback & 86 & 104k & 106 & 83 & 12k & 46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Agentic cao hơn procedural 12 điểm fix ở no-gate và 22 điểm ở gate, nhưng tốn khoảng
+10 lần token và 2--3 lần thời gian. Ở gate+feedback, khoảng cách thu hẹp còn 3 điểm:
+procedural đơn lượt hưởng lợi nhiều từ vòng feedback (74$\to$83), vì lý do từ chối của
+Cổng~1 bù lại phần ngữ cảnh mà nó không tự khám phá được. Câu trả lời cho câu hỏi
+``agentic có bù được chi phí không'' vì vậy phụ thuộc chế độ. Khi không có vòng feedback,
+agentic xứng đáng với chi phí trên lỗi thật. Khi đã có cổng và feedback, procedural đạt
+mức fix gần tương đương với khoảng một phần mười token, nên là lựa chọn kinh tế hơn khi
+ngân sách token bị giới hạn.
+
+\paragraph{Giới hạn.} Mọi kết quả trong Bảng~\ref{tab:results} là một hạt giống trên
+3--16 bug mỗi benchmark; chênh lệch một bug tương đương 6--33 điểm phần trăm. Các kết
+luận trên nên được xem là xu hướng, cần xác nhận bằng nhiều hạt giống và kiểm định thống
+kê theo cặp.
