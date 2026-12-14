@@ -28,7 +28,7 @@ Hệ thống có \textbf{hai engine} sinh patch dùng chung một harness và c�
 Cả hai đi qua cùng Cổng~1, Cổng~2 và được chấm bằng test ẩn để đo overfitting.
 
 \begin{figure}[t]\centering
-  \includegraphics[width=\textwidth]{figures/flow_all.png}
+  \input{figures/flow_all}
   \caption{Luồng xử lý một bug: fixer sinh patch $\to$ precheck $\to$ validator sinh
   test $\to$ harness chạy test trên B/S $\to$ Cổng 1 (bằng chứng) $\to$ decide $\to$
   Cổng 2 (ảnh hưởng) $\to$ comment. Khi bằng chứng chưa đạt, feedback quay lại fixer.}
@@ -45,7 +45,24 @@ và agent sinh lại, \textbf{tối đa ba vòng}. Cuối cùng, Cổng~2 và b�
 trong harness.
 
 \subsection{Chọn paradigm}
-\TODO{\#1/\#2 lập luận chọn agentic làm chính (khả năng tự định vị lỗi, đa bước) và
-giữ procedural làm baseline; dẫn chiếu taxonomy ở Chương~\ref{sec:background}.
-Nêu interface JSON chung (\code{patch}, \code{gate1\_result}, \code{gate2\_result})
-để hai engine thay thế nhau mà không đổi phần còn lại.}
+Theo taxonomy ở \S\ref{sec:bg-taxonomy}, FixAssist chọn engine \textbf{agentic} làm
+chính. Hai engine nhận cùng đầu vào: mô tả lỗi và danh sách file gợi ý trong
+\code{bug.json}; fixer agentic không tự định vị lỗi từ đầu. Khác biệt nằm ở ba điểm.
+(1)~Ngữ cảnh: procedural dán nguyên các file gợi ý vào prompt và chỉ thấy đúng các
+file đó; fixer agentic chỉ nhận đường dẫn, tự chọn phần cần đọc bằng bốn công cụ
+chỉ-đọc và có thể đọc ra ngoài danh sách khi bản sửa phụ thuộc code ở nơi khác.
+(2)~Nhiều bước: vòng ReAct cho LLM chọn bước tiếp theo dựa trên những gì vừa đọc, và
+hội thoại được giữ qua các vòng feedback thay vì bắt đầu lại. (3)~Prompt yêu cầu fixer
+gọi \code{find\_callers} trước khi đổi một hàm, nên phân tích chương trình tham gia
+ngay từ lúc \emph{sinh} patch chứ không chỉ lúc báo cáo. Engine
+\textbf{procedural} được giữ làm baseline: một lần gọi LLM mỗi vòng, với ngữ cảnh là
+các file gợi ý. Baseline này rẻ, tái lập được, và cho phép đo cái giá của agentic
+trên cùng bug, model, cổng và ngân sách vòng --- loại so sánh mà khảo
+sát~\cite{survey2026} ghi nhận là còn thiếu.
+
+Để hai engine thay thế được cho nhau, chúng trả về cùng một kết quả \code{BugResult}:
+\code{patch} (unified diff), \code{gate1} (vai bằng chứng của từng check), \code{gate2}
+(nhãn rủi ro và các caller bị ảnh hưởng), cùng cờ \code{proposed} (có đề xuất lên MR
+hay không) và \code{fixed} (chấm bằng test ẩn). Harness, hai cổng, bước chấm và bot MR
+chỉ đọc cấu trúc này, nên việc đổi engine bằng cờ \code{-{}-engine} không làm thay đổi
+phần còn lại của hệ thống.
