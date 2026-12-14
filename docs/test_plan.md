@@ -15,7 +15,7 @@ Kiểm tra hai cổng, giới hạn số lần thử và báo cáo trên Merge R
 
 ## 2. Cổng 1: test phải FAIL trên B, PASS trên S
 
-Chạy **cùng một test** trên B và S. Tối đa **8 lần thử tổng cộng**; đạt thì dừng sớm, hết 8 lần chưa đạt thì trả lỗi. Lượt đã bắt đầu nhưng timeout vẫn tính vào ngân sách, kể cả chỉ sinh lại test.
+Chạy **cùng một test** trên B và S. Tối đa **3 lần thử** (`max_attempts: 3` trong config); đạt thì dừng sớm. Ở chế độ `gate+feedback`, nếu hết 3 lần vẫn chưa lượt nào qua cổng thì **lùi về bản vá của lượt đầu** (cơ chế giữ sàn) thay vì trả lỗi. Lượt đã bắt đầu nhưng timeout vẫn tính vào ngân sách, kể cả chỉ sinh lại test.
 
 | ID | Tình huống kiểm tra | Kết quả mong đợi |
 |---|---|---|
@@ -32,7 +32,7 @@ Chạy **cùng một test** trên B và S. Tối đa **8 lần thử tổng cộ
 
 ## 3. Cổng 2: kiểm tra ảnh hưởng của patch
 
-Rule-based là các quy tắc được lập trình sẵn. Rule và LLM chạy **song song trên cùng B/S**, sau đó tổng hợp kết quả. Nếu **rule trả HIGH thì kết quả cuối luôn HIGH**, dù LLM đánh giá thấp hơn hoặc bị lỗi.
+Rule-based là các quy tắc được lập trình sẵn. Rule và LLM chạy **song song trên cùng B/S**, sau đó tổng hợp theo chính sách bất đối xứng. **Rule HIGH là nhãn cuối mặc định**; LLM chỉ được **HẠ** xuống REVIEW khi confidence ≥ 0,9 *và* chỉ rõ mọi caller mà rule đánh HIGH đều an toàn, ngược lại giữ HIGH. Với nhãn rule LOW/REVIEW, LLM chỉ được **NÂNG** (không hạ) khi đủ tin. LLM lỗi/timeout → giữ nhãn rule.
 
 | ID | Tình huống kiểm tra | Kết quả mong đợi |
 |---|---|---|
@@ -43,7 +43,7 @@ Rule-based là các quy tắc được lập trình sẵn. Rule và LLM chạy *
 | G2-05 | Caller dùng import trực tiếp, module hoặc tên thay thế (alias) | Tìm đúng caller, không nhầm hàm cùng tên ở module khác |
 | G2-06 | Caller gọi động, không rõ kiểu hoặc file so sánh sai cú pháp | Báo INCONCLUSIVE (chưa đủ cơ sở kết luận) |
 | G2-07 | Khởi chạy hai nhánh rule và LLM | Hai nhánh bắt đầu độc lập; chờ cả hai có kết quả hoặc trạng thái lỗi trước khi tổng hợp |
-| G2-08 | Rule HIGH; LLM LOW/REVIEW/HIGH/INCONCLUSIVE | Nhãn cuối luôn HIGH; giữ riêng lý do của từng nhánh |
+| G2-08 | Rule HIGH; LLM LOW/REVIEW/HIGH/INCONCLUSIVE | Giữ HIGH, trừ khi LLM đủ tin (conf ≥ 0,9) và mọi caller an toàn thì hạ về REVIEW; giữ riêng lý do từng nhánh |
 | G2-09 | Rule HIGH; LLM lỗi hoặc timeout | Không chờ vô hạn; giữ HIGH và ghi lỗi LLM |
 | G2-10 | Rule không HIGH, kết quả LLM khác rule hoặc bị thiếu | Giữ kết quả từng nguồn; không coi thiếu kết quả là LOW. Nhãn cuối chờ nhóm chốt cách tổng hợp |
 
@@ -67,7 +67,7 @@ python -m pytest tests/test_gate1.py tests/test_gate2.py tests/test_gate_mr.py -
 python -m pytest -q
 ```
 
-Các lệnh này chưa đủ chứng minh luồng v2 đã hoàn thành. Ca về Validator trong luồng mới, 8 lần thử và LLM Cổng 2 cần được bổ sung khi triển khai.
+Các lệnh này chưa đủ chứng minh luồng v2 đã hoàn thành. Ca về Validator trong luồng mới, 3 lần thử (giữ sàn) và LLM Cổng 2 cần được bổ sung khi triển khai.
 
 | Mã ca | Kết quả thực tế / link log | Trạng thái | Người chạy / ngày |
 |---|---|---|---|
@@ -77,7 +77,7 @@ Mỗi lần chạy cần ghi commit, môi trường, câu lệnh và log; không
 
 ## 6. Điều kiện hoàn thành và phần còn mở
 
-- Thực thi các ca chính của hai cổng, giới hạn 8 lần và luồng comment MR; có log chứng minh.
+- Thực thi các ca chính của hai cổng, giới hạn 3 lần thử và luồng comment MR; có log chứng minh.
 - Chốt số giây timeout cho sinh patch/test, chạy test và nhánh LLM Cổng 2; chốt cách tổng hợp khi rule không HIGH.
 - Mã nền vẫn dùng cấu hình mẫu 3 lần và Cổng 2 rule-based; chưa đủ luồng v2. Cổng 1 hiện còn nguy cơ coi lỗi thu thập test trên B là bằng chứng bắt bug; rule Cổng 2 chưa bắt hết lỗi đổi ngữ nghĩa/kiểu trả về.
 - Chưa chạy pytest/E2E trong phiên soạn vì môi trường thiếu dependency. Chi tiết kiểm tra tài liệu xem [validation_issue27.md](validation_issue27.md).
