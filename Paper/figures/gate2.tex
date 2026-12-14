@@ -1,0 +1,47 @@
+% Cổng 2 — Chương 7 (fig:gate2 trong 07_impl_gate2.tex): cây quyết định của TẦNG RULE.
+% Vẽ lại bằng TikZ theo fixassist/gate2_impact/impact.py (gate2, _bind, find_callers).
+% Dùng: thay  \includegraphics[width=0.92\textwidth]{figures/gate2.png}  bằng  \input{figures/gate2}
+% Chỉ cần những gì main.tex đã có: \usepackage{tikz} \usetikzlibrary{positioning,arrows.meta}
+\begin{tikzpicture}[
+  font=\footnotesize, >={Stealth[length=1.6mm]}, node distance=4mm and 10mm,
+  faq/.style={draw, rounded corners=5pt, align=center, inner sep=2pt, text width=44mm, minimum height=8mm},
+  fastep/.style={draw, fill=gray!10, align=center, inner sep=2pt, text width=44mm, minimum height=8mm},
+  faio/.style={draw, dashed, rounded corners=2pt, align=center, inner sep=2pt, text width=#1, minimum height=8mm},
+  faio/.default=44mm,
+  faout/.style={draw, align=left, inner sep=2pt, text width=54mm, minimum height=8mm, fill=orange!12},
+  falab/.style={font=\scriptsize, inner sep=1pt}]
+  \node[faio] (in) {Mỗi file $f$ của bug: bản trước ($B$)\\và bản sau khi áp patch ($S$)};
+  \node[faq, below=of in] (q1) {$f$ bị xoá?};
+  \node[faq, below=of q1] (q2) {Lỗi cú pháp?};
+  \node[faq, below=of q2] (q3) {AST: có hàm/lớp bị xoá\\hoặc đổi chữ ký?};
+  \node[faq, below=of q3] (q4) {Đổi khai báo lớp (lớp cha)?};
+  \node[fastep, below=of q4] (fc) {\code{find\_callers}: tìm nơi gọi trong repo};
+  \node[faq, below=of fc] (q5) {Có nơi gọi?};
+  \node[fastep, below=of q5] (bd) {Thử gắn (bind) từng lời gọi\\vào chữ ký mới};
+  \node[faout, right=of q1] (o1) {REVIEW; xét file tiếp};
+  \node[faout, right=of q2] (o2) {INCONCLUSIVE; dừng ngay};
+  \node[faout, right=of q3] (o3) {LOW nếu không file nào đổi chữ ký};
+  \node[faout, right=of q4] (o4) {REVIEW};
+  \node[faout, right=of q5] (o5) {REVIEW};
+  \node[faout, anchor=north west] (o6) at ([xshift=10mm]bd.north east)
+       {vẫn khớp $\to$ REVIEW\\
+        gãy $\to$ \textbf{HIGH} (thiếu/thừa tham số, đổi tên, hàm bị xoá vẫn được gọi)\\
+        không phân tích được (\code{*args}, \code{getattr}, kiểu không rõ) $\to$~\mbox{INCONCLUSIVE}};
+  % nhãn cuối: đặt dưới đáy ô kết quả dài nhất để không chồng lên nhau
+  \node[faio=72mm, anchor=north west] (lb) at ([yshift=-5mm]bd.south west |- o6.south)
+       {Nhãn = mức cao nhất đã gặp:\\LOW $<$ REVIEW $<$ INCONCLUSIVE $<$ HIGH\\nếu khác LOW, tầng LLM xét lại (mặc định)};
+  \draw[->] (in) -- (q1);
+  \draw[->] (q1) -- node[falab, right] {không} (q2);
+  \draw[->] (q2) -- node[falab, right] {không} (q3);
+  \draw[->] (q3) -- node[falab, right] {có} (q4);
+  \draw[->] (q4) -- node[falab, right] {không} (fc);
+  \draw[->] (fc) -- (q5);
+  \draw[->] (q5) -- node[falab, right] {có} (bd);
+  \draw[->] (bd.south) -- (bd.south |- lb.north);
+  \draw[->] (q1) -- node[falab, above] {có} (o1);
+  \draw[->] (q2) -- node[falab, above] {có} (o2);
+  \draw[->] (q3) -- node[falab, above] {không} (o3);
+  \draw[->] (q4) -- node[falab, above] {có} (o4);
+  \draw[->] (q5) -- node[falab, above] {không} (o5);
+  \draw[->] (bd.east) -- (bd.east -| o6.west);
+\end{tikzpicture}
