@@ -13,6 +13,14 @@ Bug ticket ─► Engine sinh patch ─► precheck ─► Cổng 1: BSG evidenc
 - **Cổng 2** (arXiv 2610.24790): thay đổi signature/contract + caller bị ảnh hưởng → LOW / REVIEW / HIGH.
 - **Thiết kế** (arXiv 2506.23749): không fine-tune; nhóm thống nhất dùng engine **agentic**, giữ **procedural** làm baseline.
 
+## Câu hỏi nghiên cứu (RQ)
+- **RQ1 (độ tin cậy Cổng 1):** cổng dựa trên bằng chứng kiểm thử (FAIL@B/PASS@S) có cải thiện *độ chính xác của đề xuất* so với agent không cổng không, và từ chối nhầm bao nhiêu bản vá đúng?
+- **RQ2 (vòng phản hồi & chi phí):** phản hồi có nâng tỉ lệ sửa đúng so với thử lại không kèm phản hồi (`gate+resample`) không, đổi lại token/thời gian ra sao, và agentic có hơn procedural đủ bù chi phí?
+- **RQ3 (Cổng 2):** phân tích ảnh hưởng (luật và luật + LLM) phát hiện bản vá làm vỡ nơi gọi chính xác đến đâu?
+- **RQ4 (triển khai tại GreenNode):** replay / shadow / pilot cho thấy hiệu quả gì trên commit/MR thật?
+
+Trả lời RQ ở báo cáo (`Report/`, `Paper/`); số liệu sinh từ `eval/make_tables.py` và `eval/gate2_eval.py`.
+
 ## Hai engine sinh patch, một harness
 `run.py --engine {agentic|procedural}` (mặc định `agentic`): cả hai chạy qua cùng precheck, Cổng 1 (`gate1_bsg.gate1`), Cổng 2 và chấm ẩn `test_g`.
 
@@ -30,7 +38,7 @@ fixer ─► precheck ─► validator ─► run_checks ─► gate1 ─► dec
 **procedural** (`fixassist/agent/repair.py`) – baseline
 - Mỗi vòng 1 lần gọi LLM, prompt chứa sẵn mã nguồn các file gợi ý (`prompts/repair_v1.txt`), trả về 1 diff + 1 test repro.
 
-**Mode** (áp dụng cho cả hai engine): `no-gate` (1 vòng, không cổng) · `gate` (1 vòng + Cổng 1) · `gate+feedback` (tối đa 3 vòng).
+**Mode** (áp dụng cho cả hai engine): `no-gate` (1 vòng, không cổng) · `gate` (1 vòng + Cổng 1) · `gate+feedback` (tối đa 3 vòng) · `gate+resample` (thử lại 3 vòng không kèm phản hồi — đối chứng).
 
 ## Bắt đầu nhanh
 ```bash
