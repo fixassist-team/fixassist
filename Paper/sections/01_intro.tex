@@ -7,13 +7,16 @@
 \label{sec:intro}
 
 \subsection{Bối cảnh và động cơ}
-Tại GreenNode, quy trình xử lý một bug trong dịch vụ \code{demo-service} đi từ
+Tại GreenNode, quy trình xử lý một bug trong dự án \textbf{Agent Bảo hiểm} đi từ
 lúc tiếp nhận, tái hiện, sửa, đến mở merge request (MR) và được review thủ công
 trước khi merge. Repo ít unit test, nên người review khó biết một patch có thực sự
 sửa đúng lỗi hay chỉ vô tình làm test hiện có pass, và càng khó biết thay đổi đó có
 làm vỡ các nơi gọi (caller) khác hay không. Khi LLM được dùng để sinh patch, hai
 rủi ro này còn lớn hơn: LLM có xu hướng tạo patch \emph{trông hợp lý} nhưng
-\emph{quá khớp} (overfitting) với mô tả lỗi.
+\emph{quá khớp} (overfitting) với mô tả lỗi. Đây không còn là tình huống ngoại lệ:
+khảo sát hiện trạng cho thấy khoảng \textbf{90\% bản vá} tại nhóm hiện do công cụ AI
+sinh (\S\ref{sec:asis-metrics}), nên mỗi reviewer thường xuyên phải quyết định có tin
+một bản vá mà mình không viết.
 
 \subsection{Bài toán}
 Làm sao để patch do LLM sinh ra đi kèm \emph{bằng chứng kiểm chứng được}, đủ để
@@ -31,15 +34,46 @@ xử lý bug và code review của một team GreenNode, không thay thế con n
         Không fine-tune mô hình; dùng LLM qua API nội bộ.
 \end{itemize}
 
-\subsection{Đóng góp}
-\begin{enumerate}
-  \item Đưa hai phát hiện nghiên cứu mới (2026) --- bằng chứng kiểm thử BSG và
-        phân tích ảnh hưởng refactoring --- vào một quy trình doanh nghiệp thật
-        dưới dạng hai cổng kiểm chứng tự động.
-  \item Kiến trúc agentic (LangGraph) với fixer và validator \emph{độc lập}, kèm
-        vòng phản hồi (feedback) khi bằng chứng chưa đạt.
-  \item Bộ số liệu định lượng trên bốn benchmark (44 bug), gồm 10 bug thật trên
-        dịch vụ nội bộ GreenNode.
-\end{enumerate}
+\subsection{Câu hỏi nghiên cứu}
+Báo cáo trả lời bốn câu hỏi, lần lượt gắn với Cổng~1, vòng feedback, Cổng~2 và việc
+đưa hệ thống vào quy trình thật:
+\begin{description}
+  \item[RQ1 (độ tin cậy của Cổng 1).] Khi chỉ đề xuất bản vá có test FAIL@B/PASS@S do
+        validator \emph{độc lập} sinh, độ chính xác của đề xuất tăng bao nhiêu so với
+        agent không cổng, và cổng từ chối nhầm bao nhiêu bản vá đúng?
+  \item[RQ2 (vòng feedback và chi phí).] Vòng feedback từ hai cổng sửa thêm được bao
+        nhiêu bug so với \emph{thử lại cùng số lần nhưng không có feedback}, đổi lại
+        bao nhiêu token/thời gian, và agentic có hơn procedural đủ để bù chi phí không?
+  \item[RQ3 (Cổng 2).] Cổng~2 (luật và luật + LLM) phát hiện bản vá làm vỡ caller đúng
+        đến đâu trên Python, và tầng LLM thêm/bớt cảnh báo sai bao nhiêu?
+  \item[RQ4 (triển khai tại GreenNode).] Khi đưa FixAssist vào quy trình review
+        (replay, shadow, pilot), hệ thống cung cấp được bằng chứng ở tỉ lệ nào trên
+        commit/MR thật, và reviewer hưởng lợi ra sao?
+\end{description}
 
-\TODO{\#1 viết đoạn dẫn kết thúc + nêu cấu trúc các chương còn lại của báo cáo}
+\subsection{Đóng góp}
+Năm đóng góp của đề tài, mỗi đóng góp gắn với câu hỏi nghiên cứu và bằng chứng kèm theo:
+\begin{description}
+  \item[C1.] \textbf{FixAssist} --- kiến trúc sửa lỗi bằng LLM trong đó LLM chỉ sinh bản
+        vá và test, harness quyết định, validator độc lập với fixer, và hệ thống chỉ
+        bình luận trên MR (mọi RQ; bằng chứng: mã, 147 hàm test, CI).
+  \item[C2.] Chuyển bằng chứng kiểm thử BSG từ công cụ \emph{hậu kiểm} cần bản sửa chuẩn
+        G thành \textbf{cổng thời-gian-chạy không cần G}, và chuyển nhóm rủi ro của bài
+        Ripple (Java, refactoring) thành \textbf{Cổng~2 cho Python} với tầng LLM có
+        ngưỡng bất đối xứng (RQ1, RQ3).
+  \item[C3.] \textbf{Đánh giá có cặp} về giá trị \emph{lọc} của Cổng~1 (precision đề
+        xuất, từ chối sai) và giá trị của feedback so với thử lại, trên 74 bug gồm lỗi
+        thật GreenNode, nhiều hạt giống, có khoảng tin cậy và McNemar (RQ1, RQ2).
+  \item[C4.] Benchmark \textbf{mini-claim}: 15 bug nghiệp vụ, trong đó 4 bug ``refactor
+        sót caller'' có \emph{ground truth} cho Cổng~2 (RQ3).
+  \item[C5.] \textbf{Bài học triển khai} tại một công ty điện toán đám mây ở Việt Nam:
+        replay trên commit thật, shadow trên MR thật và thiết kế pilot review (RQ4).
+\end{description}
+
+Phần còn lại của báo cáo tổ chức như sau. \S\ref{sec:background} trình bày cơ sở lý
+thuyết, công trình liên quan và định vị FixAssist; \S\ref{sec:philosophy} nêu triết lý
+và phương pháp luận. \S\ref{sec:asis} mô tả hiện trạng quy trình tại GreenNode và đề
+xuất chèn FixAssist. \S\ref{sec:design} trình bày kiến trúc;
+\S\ref{sec:impl-agent}--\S\ref{sec:impl-gate2} trình bày cài đặt engine agentic, Cổng~1
+và Cổng~2. \S\ref{sec:exp} trả lời RQ1--RQ3, \S\ref{sec:usereval} trả lời RQ4 (replay,
+shadow, pilot), \S\ref{sec:discuss} thảo luận hạn chế và \S\ref{sec:conclusion} kết luận.
