@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..8bf558c 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx ** 2 - x) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import math\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_accuracy():\n    x, epsilon = 2, 0.01\n    result = sqrt(x, epsilon)\n    expected = math.sqrt(x)\n    assert abs(result - expected) <= epsilon, f\"got {result}, expected within [{expected - epsilon}, {expected + epsilon}]\"\n",
+    "rationale": "Phân tích: Điều kiện dừng sai — dùng `abs(x - approx)` (so sánh approx với x) thay vì `abs(approx**2 - x)` (so sánh bình phương với x). Với x=2, epsilon=0.01, vòng lặp dừng khi approx ≈ 2, trả về ~2 thay vì ~1.414.\n\n```python\nimport math\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_accuracy():\n    x, epsilon = 2, 0.01\n    result = sqrt(x, epsilon)\n    expected = math.sqrt(x)\n    assert abs(result - expected) <= epsilon, f\"got {result}, expected within [{expected - epsilon}, {expected + epsilon}]\"\n```\n\n```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx ** 2 - x) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n```\n\nLưu ý: điều kiện sửa `abs(approx**2 - x) > epsilon` đảm bảo kết quả nằm trong [sqrt(x) - epsilon, sqrt(x) + epsilon] vì approx ≥ sqrt(x) sau lần lặp đầu (Newton hội từ trên), nên |approx - sqrt(x)| = (approx² - x)/(approx + sqrt(x)) ≤ approx² - x ≤ epsilon.",
+    "attempt": 1,
+    "tokens": 1603,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.69,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_sqrt_accuracy ______________________________\n\n    def test_sqrt_accuracy():\n        x, epsilon = 2, 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fixassist_agent.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_accuracy - Failed: Timeout (>60.0s)...\n1 failed in 60.05s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.56,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 64.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

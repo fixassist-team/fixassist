@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_20",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_20",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 39860e9d1..1896b676b 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -365,9 +365,9 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import get_element_by_attribute\n\n\ndef test_get_element_by_attribute_valueless_attribute():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_element_by_attribute('itemprop', 'author', html) == 'foo'\n\n\ndef test_get_elements_by_attribute_valueless_attribute():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n",
+    "rationale": "**Phân tích:** Regex trong `get_elements_by_attribute` yêu cầu mọi thuộc tính \"kèm theo\" phải có dạng `tên=giá_trị` (`(?:\\s+attr(?:=...))*?`), nên thuộc tính không mang giá trị như `itemscope` làm regex không khớp, hàm trả về `[]`/`None` thay vì `'foo'`. Sửa: cho phép phần `=giá_trị` vắng mặt bằng cách thêm `?` vào nhóm giá trị.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import get_element_by_attribute\n\n\ndef test_get_element_by_attribute_valueless_attribute():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_element_by_attribute('itemprop', 'author', html) == 'foo'\n\n\ndef test_get_elements_by_attribute_valueless_attribute():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -445,11 +445,11 @@ def get_elements_by_class(class_name, html):\n     \"\"\"Return the content of the tag with the specified attribute in the passed HTML document\"\"\"\n \n     value = re.escape(value) if escape_value else value\n \n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n     ''' % (re.escape(attribute), value), html):\n```\n",
+    "attempt": 1,
+    "tokens": 35083,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.8,
+        "log_tail": "==============================\n______________ test_get_element_by_attribute_valueless_attribute _______________\n\n    def test_get_element_by_attribute_valueless_attribute():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_element_by_attribute('itemprop', 'author', html) == 'foo'\nE       assert None == 'foo'\nE        +  where None = get_element_by_attribute('itemprop', 'author', '<div itemprop=\"author\" itemscope>foo</div>')\n\ntest_fixassist_agent.py:7: AssertionError\n______________ test_get_elements_by_attribute_valueless_attribute ______________\n\n    def test_get_elements_by_attribute_valueless_attribute():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       NameError: name 'get_elements_by_attribute' is not defined\n\ntest_fixassist_agent.py:12: NameError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_37w795xd/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_get_element_by_attribute_valueless_attribute\nFAILED test_fixassist_agent.py::test_get_elements_by_attribute_valueless_attribute\n2 failed, 1 warning in 0.63s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.81,
+        "log_tail": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n______________ test_get_elements_by_attribute_valueless_attribute ______________\n\n    def test_get_elements_by_attribute_valueless_attribute():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       NameError: name 'get_elements_by_attribute' is not defined\n\ntest_fixassist_agent.py:12: NameError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bb1m7w_y/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_get_elements_by_attribute_valueless_attribute\n1 failed, 1 passed, 1 warning in 0.63s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\ness_attribute():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       NameError: name 'get_elements_by_attribute' is not defined\n\ntest_fixassist_agent.py:12: NameError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bb1m7w_y/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_get_elements_by_attribute_valueless_attribute\n1 failed, 1 passed, 1 warning in 0.63s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 10.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

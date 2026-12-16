@@ -1,0 +1,105 @@
+{
+  "bug_id": "bip_youtube-dl_20",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_20",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -363,9 +363,9 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     value = re.escape(value) if escape_value else value\n \n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n",
+    "test_code": "from youtube_dl.utils import get_elements_by_attribute\n\ndef test_repro():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -363,9 +363,9 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     value = re.escape(value) if escape_value else value\n \n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n```",
+    "attempt": 1,
+    "tokens": 69867,
+    "tool_calls": 16
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 28.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import get_elements_by_attribute\n\ndef test_repro():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n",
+      "rationale": "Bug: attribute without a value (itemscope) prevents matching the tag; original returns [].",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.87,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       AssertionError: assert [] == ['foo']\nE         Right contains one more item: 'foo'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:5: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_qaddhjoz/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert [] == ['foo']\n1 failed, 1 warning in 0.68s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import re\nfrom youtube_dl.utils import get_elements_by_attribute\nfrom youtube_dl.compat import compat_HTMLParser\n\nclass Ref(compat_HTMLParser):\n    def __init__(self, attr, value):\n        compat_HTMLParser.__init__(self)\n        self.attr, self.value = attr, value\n        self.results = []\n        self._capture = False\n        self._tag = None\n        self._buf = []\n    def handle_starttag(self, tag, attrs):\n        d = dict(attrs)\n        if d.get(self.attr) == self.value:\n            self._capture = True\n            self._tag = tag\n            self._buf = []\n    def handle_data(self, data):\n        if self._capture:\n            self._buf.append(data)\n    def handle_endtag(self, tag):\n        if self._capture and tag == self._tag:\n            self.results.append(''.join(self._buf))\n            self._capture = False\n\ndef reference(attr, value, html):\n    p = Ref(attr, value)\n    p.feed(html)\n    return p.results\n\ndef test_generalize_differential():\n    cases = [\n        ('<div itemprop=\"author\" itemscope>foo</div>', 'itemprop', 'author'),\n        ('<div itemscope itemprop=\"author\">bar</div>', 'itemprop', 'author'),\n        ('<div itemscope itemprop=author data-x>baz</div>', 'itemprop', 'author'),\n        ('<span itemprop=\"author\" itemscope itemtype=\"Person\">A</span>', 'itemprop', 'author'),\n        ('<meta itemprop=uploadDate content=\"2013\">x</meta>', 'itemprop', 'uploadDate'),\n        ('<div class=\"a\" itemscope>no</div>', 'itemprop', 'author'),\n        ('<div itemprop=\"author\">plain</div>', 'itemprop', 'author'),\n        ('<div itemprop=\"author\" itemscope>a</div><div itemprop=\"author\">b</div>', 'itemprop', 'author'),\n        ('<p hidden itemprop=\"description\">hello world</p>', 'itemprop', 'description'),\n        ('<div itemprop=\"name\" itemscope></div>', 'itemprop', 'name'),\n    ]\n    for html, attr, val in cases:\n        got = get_elements_by_attribute(attr, val, html)\n        exp = reference(attr, val, html)\n        assert got == exp, (html, got, exp)\n",
+      "rationale": "Compares get_elements_by_attribute against an independent HTMLParser-based oracle over many inputs with valueless attributes in various positions; original fails on the first valueless-attribute case.",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.37,
+          "log_tail": "\n            ('<div itemprop=\"author\" itemscope>foo</div>', 'itemprop', 'author'),\n            ('<div itemscope itemprop=\"author\">bar</div>', 'itemprop', 'author'),\n            ('<div itemscope itemprop=author data-x>baz</div>', 'itemprop', 'author'),\n            ('<span itemprop=\"author\" itemscope itemtype=\"Person\">A</span>', 'itemprop', 'author'),\n            ('<meta itemprop=uploadDate content=\"2013\">x</meta>', 'itemprop', 'uploadDate'),\n            ('<div class=\"a\" itemscope>no</div>', 'itemprop', 'author'),\n            ('<div itemprop=\"author\">plain</div>', 'itemprop', 'author'),\n            ('<div itemprop=\"author\" itemscope>a</div><div itemprop=\"author\">b</div>', 'itemprop', 'author'),\n            ('<p hidden itemprop=\"description\">hello world</p>', 'itemprop', 'description'),\n            ('<div itemprop=\"name\" itemscope></div>', 'itemprop', 'name'),\n        ]\n        for html, attr, val in cases:\n            got = get_elements_by_attribute(attr, val, html)\n            exp = reference(attr, val, html)\n>           assert got == exp, (html, got, exp)\nE           AssertionError: ('<div itemprop=\"author\" itemscope>foo</div>', [], ['foo'])\nE           assert [] == ['foo']\nE             Right contains one more item: 'foo'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:48: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: ('<...\n1 failed in 0.19s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import get_elements_by_attribute, get_element_by_class\n\ndef test_preserve():\n    # normal behavior without valueless attributes\n    assert get_elements_by_attribute('itemprop', 'author', '<div itemprop=\"author\">foo</div>') == ['foo']\n    assert get_elements_by_attribute('class', 'a', '<p class=\"a\">x</p><p class=\"b\">y</p>') == ['x']\n    assert get_elements_by_attribute('itemprop', 'author', '<div>nothing</div>') == []\n    assert get_elements_by_attribute('itemprop', 'author', '') == []\n    # regex value with escape_value\n    assert get_elements_by_attribute('class', 'a.b', '<span class=\"a.b\">z</span>') == ['z']\n    # get_element_by_class still works (uses this function)\n    assert get_element_by_class('a', '<p class=\"a\">x</p>') == 'x'\n",
+      "rationale": "Existing correct behavior (normal tags, no match, empty input, escaped values, and the get_element_by_class wrapper) must be unchanged by the fix.",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl.utils import get_element_by_attribute, get_element_by_class, get_element_by_id\n\ndef test_callers():\n    # get_element_by_attribute (used by many extractors)\n    html = '<div class=\"foo bar\">nice</div>'\n    assert get_element_by_attribute('class', 'foo bar', html) == 'nice'\n    assert get_element_by_attribute('class', 'foo', html) is None\n    # get_element_by_class\n    assert get_element_by_class('foo bar', html) == 'nice'\n    # get_element_by_id\n    assert get_element_by_id('x', '<p id=\"x\">hi</p>') == 'hi'\n    # caller-style usage with valueless attr present elsewhere in doc\n    page = '<div itemscope></div><span class=\"headline\">Title</span>'\n    assert get_element_by_attribute('class', 'headline', page) == 'Title'\n",
+      "rationale": "Callers/wrappers of get_elements_by_attribute (get_element_by_attribute, get_element_by_class, get_element_by_id) keep working as in the existing test suite.",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

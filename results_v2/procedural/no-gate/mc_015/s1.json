@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_015",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..a0d2a5c 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_compute_payout_returns_decimal_not_tuple_error():\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        is_service_excluded=lambda code: False,\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"F1\",\n        items=[\n            LineItem(\"DVT\", \"Xet nghiem\", Decimal(\"50000\"), date(2024, 3, 1), 2),\n        ],\n    )\n    # 50000 x 2 = 100000; copay 10% -> 90000\n    assert compute_payout(claim, policy) == Decimal(\"90000\")\n",
+    "rationale": "**Phân tích:** `total_cost` trả về tuple `(total, n_items)`, nhưng `compute_payout` gán nguyên tuple vào `covered` rồi truyền cho `apply_copay`, nhân tuple với Decimal → TypeError đúng như mô tả. Fix: lấy phần tử tổng tiền `total_cost(items)[0]`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_compute_payout_returns_decimal_not_tuple_error():\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        is_service_excluded=lambda code: False,\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"F1\",\n        items=[\n            LineItem(\"DVT\", \"Xet nghiem\", Decimal(\"50000\"), date(2024, 3, 1), 2),\n        ],\n    )\n    # 50000 x 2 = 100000; copay 10% -> 90000\n    assert compute_payout(claim, policy) == Decimal(\"90000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -40,7 +40,7 @@\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```\n\nLưu ý: hunk diff trên cần ngữ cảnh 3 dòng để `git apply` chạy được; bản đầy đủ:\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -37,10 +37,10 @@\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_",
+    "attempt": 1,
+    "tokens": 3216,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 8.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

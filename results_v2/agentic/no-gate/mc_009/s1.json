@@ -1,0 +1,80 @@
+{
+  "bug_id": "mc_009",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -26,9 +26,8 @@ class Claim:\n     facility_id: str\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n \n-_NO_DX: list = []\n-\n \n def _load_item(d: dict) -> LineItem:\n     return LineItem(\n@@ -45,7 +44,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n",
+    "test_code": "from mini_claim.claims import load_claim\n\ndef _d(cid, **kw):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    d.update(kw)\n    return d\n\ndef test_repro():\n    c1 = load_claim(_d(\"C1\"))\n    c1.diagnoses.append(\"E11\")\n    c2 = load_claim(_d(\"C2\"))\n    assert c2.diagnoses == []\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -26,7 +26,6 @@ class Claim:\n     diagnoses: list[str] = field(default_factory=list)\n \n-_NO_DX: list = []\n-\n \n def _load_item(d: dict) -> LineItem:\n@@ -45,7 +44,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```\n\nThat diff is malformed (missing context). Here is the correct one:\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -26,9 +26,8 @@ class Claim:\n     facility_id: str\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n \n-_NO_DX: list = []\n-\n \n def _load_item(d: dict) -> LineItem:\n     return LineItem(\n@@ -45,7 +44,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```",
+    "attempt": 1,
+    "tokens": 30255,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 14.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from mini_claim.claims import load_claim\n\ndef _d(cid, **kw):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    d.update(kw)\n    return d\n\ndef test_repro():\n    c1 = load_claim(_d(\"C1\"))\n    c1.diagnoses.append(\"E11\")\n    c2 = load_claim(_d(\"C2\"))\n    assert c2.diagnoses == []\n",
+      "rationale": "A new claim without diagnoses must not inherit the previous claim's diagnosis codes (shared mutable default list).",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        c1 = load_claim(_d(\"C1\"))\n        c1.diagnoses.append(\"E11\")\n        c2 = load_claim(_d(\"C2\"))\n>       assert c2.diagnoses == []\nE       AssertionError: assert ['E11'] == []\nE         \nE         Left contains one more item: 'E11'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert ['E11'] == []\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom mini_claim.claims import load_claim\n\ndef _d(cid, **kw):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    d.update(kw)\n    return d\n\ndef test_generalize_independent_diagnoses():\n    random.seed(0)\n    # Property: each claim loaded without 'diagnoses' starts with an empty list,\n    # regardless of mutations made to any previously loaded claim.\n    for i in range(10):\n        prev = load_claim(_d(f\"prev{i}\"))\n        prev.diagnoses.extend([f\"X{j}\" for j in range(random.randint(1, 5))])\n        cur = load_claim(_d(f\"cur{i}\"))\n        assert cur.diagnoses == []\n        # also mutating cur must not leak backwards/forwards\n        cur.diagnoses.append(\"Z\")\n        nxt = load_claim(_d(f\"nxt{i}\"))\n        assert nxt.diagnoses == []\n\ndef test_generalize_explicit_diagnoses_unaffected():\n    # Property: when diagnoses are provided, they are exactly those given,\n    # and mutating one claim's list never affects another.\n    for i in range(5):\n        a = load_claim(_d(\"a\", diagnoses=[\"A1\", \"A2\"]))\n        b = load_claim(_d(\"b\", diagnoses=[\"B1\"]))\n        assert a.diagnoses == [\"A1\", \"A2\"]\n        a.diagnoses.append(\"A3\")\n        assert b.diagnoses == [\"B1\"]\n        c = load_claim(_d(\"c\"))\n        assert c.diagnoses == []\n",
+      "rationale": "Invariant over many inputs: every claim without a 'diagnoses' key gets its own empty list, and no mutation of one claim's diagnoses ever leaks into another claim.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "v{i}\"))\n            prev.diagnoses.extend([f\"X{j}\" for j in range(random.randint(1, 5))])\n            cur = load_claim(_d(f\"cur{i}\"))\n>           assert cur.diagnoses == []\nE           AssertionError: assert ['X0', 'X1', 'X2', 'X3'] == []\nE             \nE             Left contains 4 more items, first extra item: 'X0'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:17: AssertionError\n________________ test_generalize_explicit_diagnoses_unaffected _________________\n\n    def test_generalize_explicit_diagnoses_unaffected():\n        # Property: when diagnoses are provided, they are exactly those given,\n        # and mutating one claim's list never affects another.\n        for i in range(5):\n            a = load_claim(_d(\"a\", diagnoses=[\"A1\", \"A2\"]))\n            b = load_claim(_d(\"b\", diagnoses=[\"B1\"]))\n            assert a.diagnoses == [\"A1\", \"A2\"]\n            a.diagnoses.append(\"A3\")\n            assert b.diagnoses == [\"B1\"]\n            c = load_claim(_d(\"c\"))\n>           assert c.diagnoses == []\nE           AssertionError: assert ['X0', 'X1', 'X2', 'X3'] == []\nE             \nE             Left contains 4 more items, first extra item: 'X0'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_independent_diagnoses - AssertionE...\nFAILED test_fa_check_1.py::test_generalize_explicit_diagnoses_unaffected - As...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.claims import load_claim, add_diagnosis, total_cost\n\nRAW = {\n    \"claim_id\": \"C1\",\n    \"policy_id\": \"P1\",\n    \"facility_id\": \"F1\",\n    \"items\": [\n        {\"code\": \"X\", \"description\": \"d\", \"amount\": \"500000\", \"service_date\": \"2024-01-05\", \"quantity\": 2},\n        {\"code\": \"Y\", \"description\": \"e\", \"amount\": \"550000\", \"service_date\": \"2024-01-06\"},\n    ],\n    \"diagnoses\": [\"E11\", \"I10\"],\n}\n\ndef test_preserve_normal():\n    c = load_claim(RAW)\n    assert c.claim_id == \"C1\" and c.policy_id == \"P1\" and c.facility_id == \"F1\"\n    assert c.diagnoses == [\"E11\", \"I10\"]\n    assert total_cost(c.items) == Decimal(\"1550000\")\n    add_diagnosis(c, \"E11\")\n    add_diagnosis(c, \"J45\")\n    assert c.diagnoses == [\"E11\", \"I10\", \"J45\"]\n\ndef test_preserve_empty_items():\n    c = load_claim({\"claim_id\": \"C2\", \"policy_id\": \"P\", \"facility_id\": \"F\"})\n    assert c.items == []\n    assert c.diagnoses == []\n",
+      "rationale": "Existing correct behavior: explicit diagnoses, item parsing/totals, add_diagnosis dedup/order, and empty-items claims must be unchanged by the fix.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.71,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

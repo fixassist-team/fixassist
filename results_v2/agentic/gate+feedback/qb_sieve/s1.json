@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_sieve",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sieve",
+    "diff": "diff --git a/qbugs/sieve.py b/qbugs/sieve.py\nindex f267cc9..a51998b 100644\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "test_code": "from qbugs.sieve import sieve\n\ndef test_repro():\n    assert sieve(10) == [2, 3, 5, 7]\n",
+    "rationale": "```diff\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,6 +1,6 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n```",
+    "attempt": 1,
+    "tokens": 24226,
+    "tool_calls": 8
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.6,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert sieve(10) == [2, 3, 5, 7]\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert [] == [2, 3, 5, 7]\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 14.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.sieve import sieve\n\ndef test_repro():\n    assert sieve(10) == [2, 3, 5, 7]\n",
+      "rationale": "sieve(10) must return all primes up to 10; original returns [] because `any` is used instead of `all`.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert sieve(10) == [2, 3, 5, 7]\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [] == [2, 3, 5, 7]\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.sieve import sieve\n\ndef is_prime(n):\n    if n < 2:\n        return False\n    i = 2\n    while i * i <= n:\n        if n % i == 0:\n            return False\n        i += 1\n    return True\n\ndef test_generalize():\n    for m in [1, 2, 3, 4, 5, 10, 20, 30, 50, 97, 100]:\n        expected = [n for n in range(2, m + 1) if is_prime(n)]\n        assert sieve(m) == expected, (m, sieve(m), expected)\n",
+      "rationale": "Compares sieve against an independent trial-division primality oracle over many bounds, including boundary cases (1, 2, primes, composites).",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for m in [1, 2, 3, 4, 5, 10, 20, 30, 50, 97, 100]:\n            expected = [n for n in range(2, m + 1) if is_prime(n)]\n>           assert sieve(m) == expected, (m, sieve(m), expected)\nE           AssertionError: (2, [], [2])\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (2, [], [2])\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.sieve import sieve\n\ndef test_preserve_empty():\n    assert sieve(1) == []\n    assert sieve(0) == []\n\ndef test_preserve_sorted_unique():\n    out = sieve(30)\n    assert out == sorted(set(out))\n    assert all(isinstance(p, int) for p in out)\n",
+      "rationale": "Edge cases below 2 return empty list, and output remains sorted unique ints — behavior the fix must keep.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

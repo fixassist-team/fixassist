@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,11 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,11 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 33073,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\nE       AssertionError: assert ['hello'] == ['hello', ' world']\nE         \nE         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert ['hello']...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.58,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 82.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\n",
+      "rationale": "Original code drops the final remaining chunk of text after the wrapping loop; fixed code appends it.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\nE       AssertionError: assert ['hello'] == ['hello', ' world']\nE         \nE         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert ['hello'] == [...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\n\ndef test_generalize():\n    cases = [\n        (\"hello world\", 10),\n        (\"a b c d e f\", 3),\n        (\"one two three four\", 7),\n        (\"singlewordtoolong\", 5),\n        (\"trailing space \", 6),\n        (\" leading space\", 4),\n        (\"\", 5),\n        (\"abc\", 10),\n        (\"x\", 1),\n        (\"aa bb cc dd ee\", 2),\n    ]\n    for text, cols in cases:\n        lines = wrap(text, cols)\n        assert \"\".join(lines) == text, (text, cols, lines)\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n",
+      "rationale": "For any correct wrap, the concatenation of lines must reconstruct the original text and every line must be at most cols wide. The buggy code loses the final chunk, violating reconstruction on many inputs.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            (\"hello world\", 10),\n            (\"a b c d e f\", 3),\n            (\"one two three four\", 7),\n            (\"singlewordtoolong\", 5),\n            (\"trailing space \", 6),\n            (\" leading space\", 4),\n            (\"\", 5),\n            (\"abc\", 10),\n            (\"x\", 1),\n            (\"aa bb cc dd ee\", 2),\n        ]\n        for text, cols in cases:\n            lines = wrap(text, cols)\n>           assert \"\".join(lines) == text, (text, cols, lines)\nE           AssertionError: ('hello world', 10, ['hello'])\nE           assert 'hello' == 'hello world'\nE             \nE             - hello world\nE             + hello\n\ntest_fa_check_1.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('hello world', ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 63.16,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            (\"hello world\", 10),\n            (\"a b c d e f\", 3),\n            (\"one two three four\", 7),\n            (\"singlewordtoolong\", 5),\n            (\"trailing space \", 6),\n            (\" leading space\", 4),\n            (\"\", 5),\n            (\"abc\", 10),\n            (\"x\", 1),\n            (\"aa bb cc dd ee\", 2),\n        ]\n        for text, cols in cases:\n>           lines = wrap(text, cols)\n\ntest_fa_check_1.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' leading space', cols = 4\n\n    def wrap(text, cols):\n        lines = []\n        while len(text) > cols:\n>           end = text.rfind(' ', 0, cols + 1)\nE           Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - Failed: Timeout (>60.0s) from py...\n1 failed in 60.95s (0:01:00)\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve():\n    assert wrap(\"\", 5) == []\n    assert wrap(\"\", 1) == []\n",
+      "rationale": "Empty input must still yield an empty list of lines (the patch appends text only, which is empty here).",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_preserve _________________________________\n\n    def test_preserve():\n>       assert wrap(\"\", 5) == []\nE       AssertionError: assert [''] == []\nE         \nE         Left contains one more item: ''\nE         Use -v to get more diff\n\ntest_fa_check_2.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve - AssertionError: assert [''] == []\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

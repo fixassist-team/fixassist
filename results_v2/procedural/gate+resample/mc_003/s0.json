@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_003",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_003",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c214e40..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -36,6 +36,6 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.money import format_vnd\n\n\ndef test_format_vnd_no_leading_dot():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n\n\ndef test_format_vnd_500():\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n",
+    "rationale": "Phân tích: `format_vnd(123456)` trả về `'.123.456 đ'` vì vòng `range(len(digits), -1, -3)` chạy tới i=0, tạo nhóm rỗng `\"\"` đứng đầu, sinh dấu `.` thừa. Mong đợi `'123.456 đ'` và `'500 đ'`. Sửa: dừng vòng lặp tại i>0.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.money import format_vnd\n\n\ndef test_format_vnd_no_leading_dot():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n\n\ndef test_format_vnd_500():\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n```\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -32,7 +32,7 @@\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n```\n\nLưu ý: với \"500\", vòng cũ cho groups [\"500\", \"\"] → reversed → [\"\", \"500\"] → \".500 đ\", khớp mô tả lỗi. Patch chỉ đổi cận dưới của range để bỏ nhóm rỗng.",
+    "attempt": 1,
+    "tokens": 2031,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n________________________ test_format_vnd_no_leading_dot ________________________\n\n    def test_format_vnd_no_leading_dot():\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fixassist_agent.py:8: AssertionError\n_____________________________ test_format_vnd_500 ______________________________\n\n    def test_format_vnd_500():\n>       assert format_vnd(Decimal(\"500\")) == \"500 đ\"\nE       AssertionError: assert '.500 đ' == '500 đ'\nE         \nE         - 500 đ\nE         + .500 đ\nE         ? +\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_format_vnd_no_leading_dot - AssertionErr...\nFAILED test_fixassist_agent.py::test_format_vnd_500 - AssertionError: assert ...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

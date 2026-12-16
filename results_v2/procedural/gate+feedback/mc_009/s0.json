@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex b89599e..06adff0 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -45,7 +45,7 @@ def load_claim(d: dict) -> Claim:\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n \n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_inherit_previous_diagnoses():\n    base = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(base)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(base)  # hồ sơ mới, không có chẩn đoán\n    assert second.diagnoses == []\n",
+    "rationale": "Lỗi: `d.get(\"diagnoses\", _NO_DX)` dùng chung một list module-level, nên claim thiếu diagnoses nhận cùng một list object; khi `add_diagnosis` append vào claim trước, claim sau cũng thấy mã đó. Fix: dùng `field(default_factory=list)` hoặc `d.get(\"diagnoses\", [])`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_inherit_previous_diagnoses():\n    base = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(base)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(base)  # hồ sơ mới, không có chẩn đoán\n    assert second.diagnoses == []\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -48,7 +48,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```",
+    "attempt": 1,
+    "tokens": 1864,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.71,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_new_claim_does_not_inherit_previous_diagnoses ______________\n\n    def test_new_claim_does_not_inherit_previous_diagnoses():\n        base = {\n            \"claim_id\": \"C1\",\n            \"policy_id\": \"P1\",\n            \"facility_id\": \"F1\",\n            \"items\": [],\n        }\n        first = load_claim(base)\n        add_diagnosis(first, \"E11\")\n    \n        second = load_claim(base)  # hồ sơ mới, không có chẩn đoán\n>       assert second.diagnoses == []\nE       AssertionError: assert ['E11'] == []\nE         \nE         Left contains one more item: 'E11'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_new_claim_does_not_inherit_previous_diagnoses\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 13.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_015",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..a0d2a5c 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_no_type_error():\n    policy = Policy(\n        policy_id=\"P1\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        excluded_services=[],\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-001\",\n        items=[LineItem(code=\"D1\", description=\"Khám\", amount=Decimal(\"50000\"),\n                        service_date=date(2024, 5, 1), quantity=2)],\n    )\n    # 50000 * 2 = 100000; copay 10% -> chi tra 90000\n    assert compute_payout(claim, policy) == Decimal(\"90000\")\n",
+    "rationale": "**Phân tích:** `total_cost` trả về tuple `(total, n_items)`, nhưng `compute_payout` truyền cả tuple vào `apply_copay`, khiến bên trong nhân tuple với Decimal → TypeError như mô tả. Cần lấy phần tử tổng tiền: `covered = total_cost(items)[0]`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_no_type_error():\n    policy = Policy(\n        policy_id=\"P1\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        excluded_services=[],\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-001\",\n        items=[LineItem(code=\"D1\", description=\"Khám\", amount=Decimal(\"50000\"),\n                        service_date=date(2024, 5, 1), quantity=2)],\n    )\n    # 50000 * 2 = 100000; copay 10% -> chi tra 90000\n    assert compute_payout(claim, policy) == Decimal(\"90000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -40,7 +40,7 @@\n     items = [\n         it for it in dedupe_items(claim.items)\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 2518,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 9.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

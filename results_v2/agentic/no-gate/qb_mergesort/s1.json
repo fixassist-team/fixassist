@@ -1,0 +1,80 @@
+{
+  "bug_id": "qb_mergesort",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_mergesort",
+    "diff": "--- a/qbugs/mergesort.py\n+++ b/qbugs/mergesort.py\n@@ -14,13 +14,14 @@\n         return result\n \n     if len(arr) == 0:\n         return arr\n     else:\n-        middle = len(arr) // 2\n+        if len(arr) == 1:\n+            return arr\n+        middle = len(arr) // 2\n         left = mergesort(arr[:middle])\n         right = mergesort(arr[middle:])\n         return merge(left, right)\n \n \n \n \"\"\"\n",
+    "test_code": "from qbugs.mergesort import mergesort\n\ndef test_repro_single_element():\n    assert mergesort([5]) == [5]\n",
+    "rationale": "```diff\n--- a/qbugs/mergesort.py\n+++ b/qbugs/mergesort.py\n@@ -14,11 +14,11 @@\n         return result\n \n     if len(arr) == 0:\n         return arr\n     else:\n-        middle = len(arr) // 2\n+        if len(arr) == 1:\n+            return arr\n+        middle = len(arr) // 2\n         left = mergesort(arr[:middle])\n         right = mergesort(arr[middle:])\n         return merge(left, right)\n```\n\nWait, I must keep the diff format correct with proper context and counts. Let me rewrite:\n\n```diff\n--- a/qbugs/mergesort.py\n+++ b/qbugs/mergesort.py\n@@ -14,13 +14,14 @@\n         return result\n \n     if len(arr) == 0:\n         return arr\n     else:\n-        middle = len(arr) // 2\n+        if len(arr) == 1:\n+            return arr\n+        middle = len(arr) // 2\n         left = mergesort(arr[:middle])\n         right = mergesort(arr[middle:])\n         return merge(left, right)\n \n \n \n \"\"\"\n```\n\nThe bug: no base case for a single-element list, causing infinite recursion (middle = 0, so `left = mergesort([])` and `right = mergesort(arr)` recurses forever). Adding the `len(arr) == 1` base case fixes it.",
+    "attempt": 1,
+    "tokens": 35580,
+    "tool_calls": 10
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 15.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.mergesort import mergesort\n\ndef test_repro_single_element():\n    assert mergesort([5]) == [5]\n",
+      "rationale": "Single-element input causes infinite recursion in the original code; the patch adds a len==1 base case.",
+      "target": "mergesort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "rr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:21: in mergesort\n    left = mergesort(arr[:middle])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = []\n\n    def mergesort(arr):\n        def merge(left, right):\n            result = []\n            i = 0\n            j = 0\n            while i < len(left) and j < len(right):\n                if left[i] <= right[j]:\n                    result.append(left[i])\n                    i += 1\n                else:\n                    result.append(right[j])\n                    j += 1\n            result.extend(left[i:] or right[j:])\n            return result\n    \n>       if len(arr) == 0:\nE       RecursionError: maximum recursion depth exceeded while calling a Python object\n\nqbugs/mergesort.py:17: RecursionError\n!!! Recursion error detected, but the origin of the recursion could not be located.\n  Displaying first and last 10 stack frames out of 962.\n  Pass `--full-trace` to see all frames.\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_single_element - RecursionError: maximu...\n1 failed in 0.07s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.mergesort import mergesort\n\ndef test_generalize_sorted_permutation():\n    random.seed(0)\n    for _ in range(50):\n        n = random.randint(0, 12)\n        arr = [random.randint(-10, 10) for _ in range(n)]\n        out = mergesort(list(arr))\n        assert sorted(out) == out\n        assert sorted(out) == sorted(arr)\n        assert len(out) == n\n",
+      "rationale": "Over many random inputs (including empty, single, duplicates, negatives), mergesort must return a sorted permutation of the input with the same length.",
+      "target": "mergesort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "rr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:22: in mergesort\n    right = mergesort(arr[middle:])\nqbugs/mergesort.py:21: in mergesort\n    left = mergesort(arr[:middle])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = []\n\n    def mergesort(arr):\n        def merge(left, right):\n            result = []\n            i = 0\n            j = 0\n            while i < len(left) and j < len(right):\n                if left[i] <= right[j]:\n                    result.append(left[i])\n                    i += 1\n                else:\n                    result.append(right[j])\n                    j += 1\n            result.extend(left[i:] or right[j:])\n            return result\n    \n>       if len(arr) == 0:\nE       RecursionError: maximum recursion depth exceeded while calling a Python object\n\nqbugs/mergesort.py:17: RecursionError\n!!! Recursion error detected, but the origin of the recursion could not be located.\n  Displaying first and last 10 stack frames out of 962.\n  Pass `--full-trace` to see all frames.\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_sorted_permutation - RecursionErro...\n1 failed in 0.07s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.mergesort import mergesort\n\ndef test_preserve_empty():\n    assert mergesort([]) == []\n",
+      "rationale": "Empty input already returns correctly; the fix must not change that.",
+      "target": "mergesort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

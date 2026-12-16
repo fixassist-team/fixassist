@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_012",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_012",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..8ce86d1 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,7 +28,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_nonzero_for_in_coverage_service():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"50000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[],\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"KHAM\", service_date=date(2024, 6, 15), cost=Decimal(\"1000000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    assert payout == Decimal(\"800000\")\n",
+    "rationale": "Lỗi: trong `compute_payout`, `is_within_coverage` bị gọi sai thứ tự tham số — truyền `(policy.start, policy.end, it.service_date)` thay vì `(it.service_date, policy.start, policy.end)`, nên so sánh thành `start <= end <= service_date`, hầu như luôn False → mọi hồ sơ chi trả 0.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_nonzero_for_in_coverage_service():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"50000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[],\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"KHAM\", service_date=date(2024, 6, 15), cost=Decimal(\"1000000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    assert payout == Decimal(\"800000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@\n     if is_excluded_facility(claim.facility_id):\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n```\n\nLưu ý: test giả định `Claim`/`ClaimItem` có chữ ký như trên (claim_id, facility_id, items; item có code, service_date, cost) theo mô tả trong docstring của `compute_payout`.",
+    "attempt": 1,
+    "tokens": 2427,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 23.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

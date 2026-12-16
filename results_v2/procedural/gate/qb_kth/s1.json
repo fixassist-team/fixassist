@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_kth",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_kth",
+    "diff": "diff --git a/qbugs/kth.py b/qbugs/kth.py\nindex 6105365..f70b142 100644\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -9,7 +9,7 @@ def kth(arr, k):\n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n \n",
+    "test_code": "from qbugs.kth import kth\n\n\ndef test_kth_corrects_index_in_above_branch():\n    # kth-lowest of [1, 3, 2] with k=2 is 2 (sorted: [1, 2, 3])\n    # Current code recurses into `above` without adjusting k, causing IndexError.\n    assert kth([1, 3, 2], 2) == 2\n\n\ndef test_kth_matches_sorted_index():\n    arr = [5, 2, 9, 1, 7, 3]\n    for k in range(len(arr)):\n        assert kth(arr, k) == sorted(arr)[k]\n",
+    "rationale": "Phân tích: Trong nhánh `k >= num_lessoreq`, code gọi `kth(above, k)` thay vì `kth(above, k - num_lessoreq)`, nên chỉ số k không được hiệu chỉnh. Ví dụ `kth([1,3,2], 2)` (kết quả đúng là 2) hiện gây đệ quy vô hạn/không hợp lệ dẫn đến IndexError (hoặc giá trị sai); mong đợi trả về phần tử lớn thứ k.\n\n```python\nfrom qbugs.kth import kth\n\n\ndef test_kth_corrects_index_in_above_branch():\n    # kth-lowest of [1, 3, 2] with k=2 is 2 (sorted: [1, 2, 3])\n    # Current code recurses into `above` without adjusting k, causing IndexError.\n    assert kth([1, 3, 2], 2) == 2\n\n\ndef test_kth_matches_sorted_index():\n    arr = [5, 2, 9, 1, 7, 3]\n    for k in range(len(arr)):\n        assert kth(arr, k) == sorted(arr)[k]\n```\n\n```diff\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -9,7 +9,7 @@ def kth(arr, k):\n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n```\n\nLưu ý: hunk trên cần đủ 3 dòng ngữ cảnh. Bản diff đầy đủ:\n\n```diff\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -6,9 +6,9 @@ def kth(arr, k):\n     num_less = len(below)\n     num_lessoreq = len(arr) - len(above)\n \n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n```",
+    "attempt": 1,
+    "tokens": 2488,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "de recurses into `above` without adjusting k, causing IndexError.\n>       assert kth([1, 3, 2], 2) == 2\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [], k = 2\n\n    def kth(arr, k):\n>       pivot = arr[0]\nE       IndexError: list index out of range\n\nqbugs/kth.py:2: IndexError\n________________________ test_kth_matches_sorted_index _________________________\n\n    def test_kth_matches_sorted_index():\n        arr = [5, 2, 9, 1, 7, 3]\n        for k in range(len(arr)):\n>           assert kth(arr, k) == sorted(arr)[k]\n\ntest_fixassist_agent.py:13: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/kth.py:10: in kth\n    return kth(below, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [], k = 2\n\n    def kth(arr, k):\n>       pivot = arr[0]\nE       IndexError: list index out of range\n\nqbugs/kth.py:2: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_kth_corrects_index_in_above_branch - Ind...\nFAILED test_fixassist_agent.py::test_kth_matches_sorted_index - IndexError: l...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n___________________ test_kth_corrects_index_in_above_branch ____________________\n\n    def test_kth_corrects_index_in_above_branch():\n        # kth-lowest of [1, 3, 2] with k=2 is 2 (sorted: [1, 2, 3])\n        # Current code recurses into `above` without adjusting k, causing IndexError.\n>       assert kth([1, 3, 2], 2) == 2\nE       assert 3 == 2\nE        +  where 3 = kth([1, 3, 2], 2)\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_kth_corrects_index_in_above_branch - ass...\n1 failed, 1 passed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nF.                                                                       [100%]\n=================================== FAILURES ===================================\n___________________ test_kth_corrects_index_in_above_branch ____________________\n\n    def test_kth_corrects_index_in_above_branch():\n        # kth-lowest of [1, 3, 2] with k=2 is 2 (sorted: [1, 2, 3])\n        # Current code recurses into `above` without adjusting k, causing IndexError.\n>       assert kth([1, 3, 2], 2) == 2\nE       assert 3 == 2\nE        +  where 3 = kth([1, 3, 2], 2)\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_kth_corrects_index_in_above_branch - ass...\n1 failed, 1 passed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 9.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

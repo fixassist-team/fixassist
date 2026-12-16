@@ -1,0 +1,99 @@
+{
+  "bug_id": "bip_youtube-dl_17",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_17",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2734,7 +2734,8 @@\n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n-    assert isinstance(param, bool)\n+    if param is None:\n+        return []\n+    assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n",
+    "test_code": "from youtube_dl.utils import cli_bool_option\n\ndef test_repro():\n    assert cli_bool_option({}, '--flag', 'someparam') == []\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2734,7 +2734,8 @@\n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n-    assert isinstance(param, bool)\n+    if param is None:\n+        return []\n+    assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n```\n",
+    "attempt": 1,
+    "tokens": 62518,
+    "tool_calls": 17
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 21.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_repro():\n    assert cli_bool_option({}, '--flag', 'someparam') == []\n",
+      "rationale": "Missing param should return empty list instead of raising AssertionError.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.91,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert cli_bool_option({}, '--flag', 'someparam') == []\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '--flag', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_s3wx5shc/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_s3wx5shc/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError\n1 failed, 2 warnings in 0.73s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_generalize():\n    # Property: when the param is missing (None), result is an empty list,\n    # regardless of option, values, or separator.\n    cases = [\n        ({}, '--x', 'p'),\n        ({'other': True}, '--y', 'p'),\n        ({'p': None}, '--z', 'p'),\n        ({}, '-x', 'p', 'yes', 'no'),\n        ({}, '--x', 'p', 'true', 'false', '='),\n        ({'q': 1}, '--x', 'p', '1', '0', '='),\n        ({}, '', 'p'),\n        ({'p': None}, '--x', 'p', 'yes', 'no', '='),\n    ]\n    for params, opt, param, *rest in cases:\n        assert cli_bool_option(params, opt, param, *rest) == []\n",
+      "rationale": "Missing param must yield [] for any option/values/separator, not just the described example.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.43,
+          "log_tail": "                                                         [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        # Property: when the param is missing (None), result is an empty list,\n        # regardless of option, values, or separator.\n        cases = [\n            ({}, '--x', 'p'),\n            ({'other': True}, '--y', 'p'),\n            ({'p': None}, '--z', 'p'),\n            ({}, '-x', 'p', 'yes', 'no'),\n            ({}, '--x', 'p', 'true', 'false', '='),\n            ({'q': 1}, '--x', 'p', '1', '0', '='),\n            ({}, '', 'p'),\n            ({'p': None}, '--x', 'p', 'yes', 'no', '='),\n        ]\n        for params, opt, param, *rest in cases:\n>           assert cli_bool_option(params, opt, param, *rest) == []\n\ntest_fa_check_1.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '--x', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError\n1 failed in 0.24s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_preserve():\n    assert cli_bool_option({'p': True}, '--x', 'p') == ['--x', 'true']\n    assert cli_bool_option({'p': False}, '--x', 'p') == ['--x', 'false']\n    assert cli_bool_option({'p': True}, '--x', 'p', 'yes', 'no') == ['--x', 'yes']\n    assert cli_bool_option({'p': False}, '--x', 'p', 'yes', 'no') == ['--x', 'no']\n    assert cli_bool_option({'p': True}, '--x', 'p', separator='=') == ['--x=true']\n    assert cli_bool_option({'p': False}, '--x', 'p', '1', '0', '=') == ['--x=0']\n",
+      "rationale": "Existing bool-present behavior (with/without separator, custom values) must be unchanged.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl.downloader.external import ExternalFD\n\ndef test_caller():\n    fd = ExternalFD.__new__(ExternalFD)\n    fd.params = {'p': True}\n    assert fd._bool_option('--x', 'p') == ['--x', 'true']\n    fd.params = {'p': False}\n    assert fd._bool_option('--x', 'p', 'yes', 'no', '=') == ['--x=no']\n    fd.params = {'p': True}\n    assert fd._bool_option('--x', 'p', 'on', 'off') == ['--x', 'on']\n",
+      "rationale": "ExternalFD._bool_option call site keeps working for present bool params.",
+      "target": "ExternalFD._bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

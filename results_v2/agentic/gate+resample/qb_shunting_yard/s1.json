@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,9 +13,10 @@ def shunting_yard(tokens):\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n",
+    "test_code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n",
+    "rationale": "The bug: operators are popped but never pushed onto the stack.\n\n```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,9 +13,10 @@ def shunting_yard(tokens):\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n```",
+    "attempt": 1,
+    "tokens": 38725,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\nE       AssertionError: assert [34, 12, 5] == [34, 12, 5, '/', '-']\nE         \nE         Right contains 2 more items, first extra item: '/'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert [34, 12, ...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 18.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n",
+      "rationale": "Docstring example: operators were never pushed onto the stack, so output loses them.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\nE       AssertionError: assert [34, 12, 5] == [34, 12, 5, '/', '-']\nE         \nE         Right contains 2 more items, first extra item: '/'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert [34, 12, 5] ==...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.shunting_yard import shunting_yard\n\ndef eval_infix(tokens):\n    vals = [tokens[0]]\n    i = 1\n    while i < len(tokens):\n        op = tokens[i]; v = tokens[i+1]\n        if op in '*/':\n            vals[-1] = vals[-1]*v if op=='*' else vals[-1]//v\n        else:\n            vals.append(v)\n        i += 2\n    return sum(vals)\n\ndef eval_rpn(rpn):\n    st = []\n    for t in rpn:\n        if isinstance(t, int):\n            st.append(t)\n        else:\n            b = st.pop(); a = st.pop()\n            st.append(a+b if t=='+' else a-b if t=='-' else a*b if t=='*' else a//b)\n    return st[0]\n\ndef rand_expr(rng):\n    n = rng.randint(1, 6)\n    toks = [rng.randint(1, 20)]\n    for _ in range(n):\n        toks.append(rng.choice(list('+-*/')))\n        toks.append(rng.randint(1, 20))\n    return toks\n\ndef test_generalize():\n    rng = random.Random(0)\n    for _ in range(50):\n        toks = rand_expr(rng)\n        rpn = shunting_yard(toks)\n        assert sorted(map(str, rpn)) == sorted(map(str, toks)), \"not a permutation\"\n        assert eval_rpn(rpn) == eval_infix(toks), (toks, rpn)\n",
+      "rationale": "Over 50 random infix expressions, the RPN output must be a permutation of the input tokens and must evaluate (left-associative, standard precedence) to the same value as the infix expression.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        rng = random.Random(0)\n        for _ in range(50):\n            toks = rand_expr(rng)\n            rpn = shunting_yard(toks)\n>           assert sorted(map(str, rpn)) == sorted(map(str, toks)), \"not a permutation\"\nE           AssertionError: not a permutation\nE           assert ['13', '14', '16', '19', '9'] == ['*', '*', '+...3', '14', ...]\nE             \nE             At index 0 diff: '13' != '*'\nE             Right contains 4 more items, first extra item: '14'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: not a permutation\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        rng = random.Random(0)\n        for _ in range(50):\n            toks = rand_expr(rng)\n            rpn = shunting_yard(toks)\n            assert sorted(map(str, rpn)) == sorted(map(str, toks)), \"not a permutation\"\n>           assert eval_rpn(rpn) == eval_infix(toks), (toks, rpn)\nE           AssertionError: ([17, '-', 10, '-', 4], [17, 10, '-', 4, '-'])\nE           assert 3 == 31\nE            +  where 3 = eval_rpn([17, 10, '-', 4, '-'])\nE            +  and   31 = eval_infix([17, '-', 10, '-', 4])\n\ntest_fa_check_1.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ([17, '-', 10, '...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_preserve():\n    assert shunting_yard([]) == []\n    assert shunting_yard([7]) == [7]\n    assert shunting_yard([3, 4, 5]) == [3, 4, 5]\n",
+      "rationale": "Number-only and empty inputs already produce correct RPN (just the numbers); the fix must not change that.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

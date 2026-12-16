@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_find_in_sorted",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_find_in_sorted",
+    "diff": "diff --git a/qbugs/find_in_sorted.py b/qbugs/find_in_sorted.py\nindex 223e209..9a5eb81 100644\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -6,7 +6,7 @@ def find_in_sorted(arr, x):\n         if x < arr[mid]:\n             return binsearch(start, mid)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n",
+    "test_code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro():\n    # x not in arr, falls into the non-advancing branch binsearch(mid, end)\n    assert find_in_sorted([1, 3], 2) == -1\n",
+    "rationale": "```diff\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -6,7 +6,7 @@ def find_in_sorted(arr, x):\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n             return binsearch(start, mid)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n     return binsearch(0, len(arr))\n```",
+    "attempt": 1,
+    "tokens": 53454,
+    "tool_calls": 12
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # x not in arr, falls into the non-advancing branch binsearch(mid, end)\n>       assert find_in_sorted([1, 3], 2) == -1\n\ntest_fixassist_agent.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - RecursionError: maximum recursio...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 26.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro():\n    # x not in arr, falls into the non-advancing branch binsearch(mid, end)\n    assert find_in_sorted([1, 3], 2) == -1\n",
+      "rationale": "On the original code, searching for a missing value that lands in the x > arr[mid] branch with end-start==1 causes infinite recursion (RecursionError) instead of returning -1.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # x not in arr, falls into the non-advancing branch binsearch(mid, end)\n>       assert find_in_sorted([1, 3], 2) == -1\n\ntest_fa_check_0.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - RecursionError: maximum recursion dep...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef ref(arr, x):\n    for i, v in enumerate(arr):\n        if v == x:\n            return i\n    return -1\n\ndef test_generalize_differential():\n    random.seed(0)\n    cases = [\n        ([], 5),\n        ([7], 7),\n        ([7], 3),\n        ([7], 9),\n        ([1, 3], 2),\n        ([1, 2, 3, 4, 5], 4),\n        ([-5, -2, 0, 3, 9], -2),\n        ([1, 1, 2, 2, 2, 3], 2),\n        (list(range(0, 100, 2)), 57),\n        (list(range(-50, 50)), -33),\n    ]\n    for _ in range(50):\n        n = random.randint(0, 30)\n        arr = sorted(random.randint(-20, 20) for _ in range(n))\n        x = random.randint(-25, 25)\n        cases.append((arr, x))\n    for arr, x in cases:\n        r = find_in_sorted(arr, x)\n        assert r == -1 or (0 <= r < len(arr) and arr[r] == x), (arr, x, r)\n        assert (r == -1) == (x not in arr), (arr, x, r)\n        if r != -1:\n            assert r == ref(arr, x) or arr[r] == x\n",
+      "rationale": "For many sorted arrays (empty, single, negatives, duplicates, missing values), find_in_sorted must return a valid index i with arr[i]==x, or -1 exactly when x is absent. The original code infinite-loops on missing values hitting the non-advancing branch.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "                                    [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        random.seed(0)\n        cases = [\n            ([], 5),\n            ([7], 7),\n            ([7], 3),\n            ([7], 9),\n            ([1, 3], 2),\n            ([1, 2, 3, 4, 5], 4),\n            ([-5, -2, 0, 3, 9], -2),\n            ([1, 1, 2, 2, 2, 3], 2),\n            (list(range(0, 100, 2)), 57),\n            (list(range(-50, 50)), -33),\n        ]\n        for _ in range(50):\n            n = random.randint(0, 30)\n            arr = sorted(random.randint(-20, 20) for _ in range(n))\n            x = random.randint(-25, 25)\n            cases.append((arr, x))\n        for arr, x in cases:\n>           r = find_in_sorted(arr, x)\n\ntest_fa_check_1.py:30: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - RecursionError: max...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_preserve():\n    # Existing correct behavior on found values and empty input must not change.\n    assert find_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 3\n    assert find_in_sorted([], 1) == -1\n    assert find_in_sorted([1], 1) == 0\n    assert find_in_sorted([1, 2, 3, 4, 5], 1) == 0\n    assert find_in_sorted([1, 2, 3, 4, 5], 5) == 4\n    assert find_in_sorted([1, 2, 3], 2) == 1\n    assert find_in_sorted([-3, -1, 0, 2], -3) == 0\n    assert find_in_sorted([1, 2, 3, 4], 4) == 3\n    assert find_in_sorted([1, 2, 3, 4, 5, 6], 6) == 5\n",
+      "rationale": "The fix must not change correct behavior: found values return a valid index (including the docstring example returning 3), and empty arrays return -1.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

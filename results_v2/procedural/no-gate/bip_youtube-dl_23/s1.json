@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_23",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_23",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex cf46711b9..17f9b4533 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2107,7 +2107,7 @@ def js_to_json(code):\n         v = m.group(0)\n         if v in ('true', 'false', 'null'):\n             return v\n-        elif v.startswith('/*') or v == ',':\n+        elif v.startswith(('/*', '//')) or v == ',':\n             return \"\"\n \n         if v[0] in (\"'\", '\"'):\n@@ -2134,7 +2134,7 @@ def js_to_json(code):\n     return re.sub(r'''(?sx)\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n-        /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        /\\*.*?\\*/|//[^\\n]*|,(?=\\s*[\\]}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_line_comment():\n    assert json.loads(js_to_json('{ 0: // comment\\n1 }')) == {'0': 1}\n",
+    "rationale": "**Phân tích:** Với input `'{ 0: // comment\\n1 }'`, regex trong `js_to_json` chỉ nhận biết comment block `/* */`, không nhận `//`. Do đó `comment` bị khớp bởi nhánh identifier và bị đổi thành `\"comment\"`, cho ra `{ \"0\": \"comment\"\\n1 }` — không parse được bằng `json.loads`. Mong đợi: comment bị bỏ, kết quả `{\"0\": 1}`. Sửa: thêm mẫu `//[^\\n]*` vào regex và cho `fix_kv` trả về `\"\"` với `//`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_line_comment():\n    assert json.loads(js_to_json('{ 0: // comment\\n1 }')) == {'0': 1}\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2693,7 +2693,7 @@\n def js_to_json(code):\n     def fix_kv(m):\n         v = m.group(0)\n         if v in ('true', 'false', 'null'):\n             return v\n-        elif v.startswith('/*') or v == ',':\n+        elif v.startswith(('/*', '//')) or v == ',':\n             return \"\"\n \n         if v[0] in (\"'\", '\"'):\n@@ -2712,7 +2712,7 @@\n     return re.sub(r'''(?sx)\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n-        /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        /\\*.*?\\*/|//[^\\n]*|,(?=\\s*[\\]}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n```",
+    "attempt": 1,
+    "tokens": 29498,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 14.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

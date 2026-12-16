@@ -1,0 +1,128 @@
+{
+  "bug_id": "bip_youtube-dl_12",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_12",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex a827414dc..80ed8d7e5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@ class YoutubeDL(object):\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n",
+    "test_code": "from youtube_dl.YoutubeDL import YoutubeDL\n\ndef test_negated_format_filter():\n    ydl = YoutubeDL({'quiet': True})\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'xyz-zyx'}) is True\n",
+    "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@\n             m = str_operator_rex.search(filter_spec)\n             if m:\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n         if not m:\n```\n\nThe hunk must start at line 1078 with count 7 (old: 6 context + 1 removed) — but I need 3 context lines before the change too. Lines 1078-1080 are context before, 1082-1084 after. So hunk starts at 1078, old count 7, new count 7. That's exactly what I wrote. Verify: lines starting with space or `-`: 1078,1079,1080 (space), 1081 (-), 1082,1083,1084 (space) = 7 ✓. New: same with + = 7 ✓.\n\n```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@\n             m = str_operator_rex.search(filter_spec)\n             if m:\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n         if not m:\n```",
+    "attempt": 1,
+    "tokens": 142081,
+    "tool_calls": 20
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.95,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_negated_format_filter __________________________\n\n    def test_negated_format_filter():\n        ydl = YoutubeDL({'quiet': True})\n        f = ydl._build_format_filter('format_id!=abc-cba')\n        assert f({'format_id': 'abc-cba'}) is False\n>       assert f({'format_id': 'xyz-zyx'}) is True\nE       AssertionError: assert False is True\nE        +  where False = <function YoutubeDL._build_format_filter.<locals>._filter at 0x7f637561ed30>({'format_id': 'xyz-zyx'})\n\ntest_fixassist_agent.py:7: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_2szk75ar/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_2szk75ar/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_negated_format_filter - AssertionError: ...\n1 failed, 2 warnings in 0.76s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.92,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_k3u26yfo/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_k3u26yfo/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.73s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 48.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.YoutubeDL import YoutubeDL\n\ndef test_negated_format_filter():\n    ydl = YoutubeDL({'quiet': True})\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'xyz-zyx'}) is True\n",
+      "rationale": "Negated string format filter [format_id!=abc-cba] must exclude abc-cba and keep other format ids; on original code the negation lambda ignores the operands so every format is excluded.",
+      "target": "YoutubeDL._build_format_filter",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.0,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_negated_format_filter __________________________\n\n    def test_negated_format_filter():\n        ydl = YoutubeDL({'quiet': True})\n        f = ydl._build_format_filter('format_id!=abc-cba')\n        assert f({'format_id': 'abc-cba'}) is False\n>       assert f({'format_id': 'xyz-zyx'}) is True\nE       AssertionError: assert False is True\nE        +  where False = <function YoutubeDL._build_format_filter.<locals>._filter at 0x7fdf1c765d30>({'format_id': 'xyz-zyx'})\n\ntest_fa_check_0.py:7: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_9r7ks9dk/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_9r7ks9dk/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_negated_format_filter - AssertionError: asser...\n1 failed, 2 warnings in 0.79s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.9,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_5o6i2b1b/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_5o6i2b1b/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.73s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import operator\nfrom youtube_dl.YoutubeDL import YoutubeDL\n\nSTR_OPS = {\n    '=': operator.eq,\n    '^=': lambda a, v: a.startswith(v),\n    '$=': lambda a, v: a.endswith(v),\n    '*=': lambda a, v: v in a,\n}\n\ndef reference(spec, fmt):\n    import re\n    m = re.match(r'\\s*(ext|acodec|vcodec|container|protocol|format_id)\\s*(!\\s*)?([=^$*]?=)(\\s*\\?)?\\s*([a-zA-Z0-9._-]+)\\s*$', spec)\n    assert m, spec\n    key, neg, op, none_inc, value = m.groups()\n    actual = fmt.get(key)\n    if actual is None:\n        return bool(none_inc)\n    res = STR_OPS[op](actual, value)\n    return (not res) if neg else res\n\ndef test_negated_string_filters_match_reference():\n    ydl = YoutubeDL({'quiet': True})\n    specs = []\n    for op in STR_OPS:\n        for key in ('format_id', 'ext', 'protocol'):\n            specs.append('%s%sabc-cba' % (key, op))\n            specs.append('%s!%sabc-cba' % (key, op))\n    fmts = [\n        {'format_id': 'abc-cba', 'ext': 'mp4', 'protocol': 'https'},\n        {'format_id': 'xyz', 'ext': 'webm', 'protocol': 'http'},\n        {'format_id': 'abc', 'ext': 'mp4'},\n        {'format_id': 'cba-cba', 'ext': '3gp', 'protocol': 'm3u8'},\n        {},\n    ]\n    for spec in specs:\n        f = ydl._build_format_filter(spec)\n        for fmt in fmts:\n            expected = bool(reference(spec, fmt))\n            got = bool(f(fmt))\n            assert got == expected, (spec, fmt, got, expected)\n",
+      "rationale": "Compares _build_format_filter's string filters (all four ops, with and without negation, across keys, including missing-attribute formats) against an independent reference implementation; the buggy negation lambda fails on every negated spec.",
+      "target": "YoutubeDL._build_format_filter",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.36,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_negated_string_filters_match_reference __________________\n\n    def test_negated_string_filters_match_reference():\n        ydl = YoutubeDL({'quiet': True})\n        specs = []\n        for op in STR_OPS:\n            for key in ('format_id', 'ext', 'protocol'):\n                specs.append('%s%sabc-cba' % (key, op))\n                specs.append('%s!%sabc-cba' % (key, op))\n        fmts = [\n            {'format_id': 'abc-cba', 'ext': 'mp4', 'protocol': 'https'},\n            {'format_id': 'xyz', 'ext': 'webm', 'protocol': 'http'},\n            {'format_id': 'abc', 'ext': 'mp4'},\n            {'format_id': 'cba-cba', 'ext': '3gp', 'protocol': 'm3u8'},\n            {},\n        ]\n        for spec in specs:\n            f = ydl._build_format_filter(spec)\n            for fmt in fmts:\n                expected = bool(reference(spec, fmt))\n                got = bool(f(fmt))\n>               assert got == expected, (spec, fmt, got, expected)\nE               AssertionError: ('format_id!=abc-cba', {'ext': 'webm', 'format_id': 'xyz', 'protocol': 'http'}, False, True)\nE               assert False == True\n\ntest_fa_check_1.py:41: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_negated_string_filters_match_reference - Asse...\n1 failed in 0.19s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.YoutubeDL import YoutubeDL\n\ndef test_positive_and_numeric_filters_unchanged():\n    ydl = YoutubeDL({'quiet': True})\n    assert ydl._build_format_filter('format_id=abc')({'format_id': 'abc'}) is True\n    assert ydl._build_format_filter('format_id=abc')({'format_id': 'xyz'}) is False\n    assert ydl._build_format_filter('ext^=mp')({'ext': 'mp4'}) is True\n    assert ydl._build_format_filter('ext$=p4')({'ext': 'mp4'}) is True\n    assert ydl._build_format_filter('protocol*=tt')({'protocol': 'https'}) is True\n    assert ydl._build_format_filter('ext=mp4')({}) is None\n    assert ydl._build_format_filter('ext=?mp4')({})\n    assert ydl._build_format_filter('height>720')({'height': 1080}) is True\n    assert ydl._build_format_filter('height>720')({'height': 720}) is False\n    assert ydl._build_format_filter('filesize>=1M')({'filesize': 1048576}) is True\n    import pytest\n    with pytest.raises(ValueError):\n        ydl._build_format_filter('bogus!spec')\n\ndef test_caller_build_format_selector():\n    ydl = YoutubeDL({'quiet': True})\n    sel = ydl.build_format_selector('best[ext=mp4]')\n    formats = [\n        {'format_id': 'a', 'ext': 'mp4', 'vcodec': 'x', 'acodec': 'y'},\n        {'format_id': 'b', 'ext': 'webm', 'vcodec': 'x', 'acodec': 'y'},\n    ]\n    picked = list(sel({'formats': formats, 'incomplete_formats': False}))\n    assert [f['format_id'] for f in picked] == ['a']\n",
+      "rationale": "Non-negated string filters, none-inclusive '?', numeric filters, and invalid-spec ValueError must keep working; also the caller build_format_selector still uses _build_format_filter correctly for a positive filter.",
+      "target": "YoutubeDL._build_format_filter",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.18s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

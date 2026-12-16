@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "diff --git a/qbugs/shunting_yard.py b/qbugs/shunting_yard.py\nindex 174ac91..5af7773 100644\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -15,6 +15,7 @@ def shunting_yard(tokens):\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n",
+    "test_code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_operators():\n    assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n    assert shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13]) == [4, 9, 9, '*', '+', 10, '-', 13, '+']\n",
+    "rationale": "Thiếu `opstack.append(token)` sau vòng while, nên toán tử không được đẩy vào stack; kết quả chỉ chứa số và các pop từ stack rỗng → sai RPN.\n\n```python\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_operators():\n    assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n    assert shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13]) == [4, 9, 9, '*', '+', 10, '-', 13, '+']\n```\n\n```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -14,6 +14,7 @@ def shunting_yard(tokens):\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n```\n\nLưu ý: dòng trống sau `rpntokens.append(opstack.pop())` trong file gốc có thể là dòng trống thực; nếu `git apply` báo lỗi, đổi hunk thành `@@ -14,7 +14,7 @@` và thêm dòng trống vào ngữ cảnh.",
+    "attempt": 1,
+    "tokens": 1684,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.63,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_shunting_yard_operators _________________________\n\n    def test_shunting_yard_operators():\n>       assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\nE       AssertionError: assert [10, 5, 2] == [10, 5, '-', 2, '-']\nE         \nE         At index 2 diff: 2 != '-'\nE         Right contains 2 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_shunting_yard_operators - AssertionError...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

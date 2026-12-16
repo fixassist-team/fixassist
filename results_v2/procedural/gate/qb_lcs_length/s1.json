@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..374f616 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,7 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n\n\ndef test_lcs_length_no_common():\n    assert lcs_length('abc', 'xyz') == 0\n",
+    "rationale": "Phân tích: `dp[i, j] = dp[i - 1, j] + 1` — khi i=0, `dp[-1, j]` không tồn tại nên Counter trả về 0, đúng. Nhưng vấn đề: dp dùng Counter, key (i-1, j) khi i=0 là (-1, j) — vẫn ổn. Lỗi thật: chuỗi liên tục phải dựa trên (i-1, j-1), không phải (i-1, j). Ví dụ `lcs_length('witch', 'sandwich')`: với code hiện tại, 'i','t','c','h' khớp liên tiếp tăng j... thực tế dp[i-1, j] đếm chuỗi chéo sai, cho kết quả lớn hơn. Ví dụ 'meow'/'homeowner' có thể trả >4. Test dùng cả hai ví dụ docstring.\n\nKiểm tra nhanh 'witch'/'sandwich': s='witch', t='sandwich'. Code: dp[i,j]=dp[i-1,j]+1 khi khớp. i=1 ('i'): j=1('a')no, j=5('i')yes → dp[1,5]=dp[0,5]+1=1. i=2('t'): j=2('n')no... t='sandwich': indices: s0 a? t='s','a','n','d','w','i','c','h'. i=2 't' không có. i=3 'c': j=6 → dp[3,6]=dp[2,6]+1=1. i=4 'h': j=7 → dp[4,7]=dp[3,7]+1=1. Max=1? Nhưng đáp án đúng là 2 (\"ch\"? 'witch' có 'ch'? w-i-t-c-h: 'ch' ở 3,4; 'sandwich' có 'ch' ở 6,7 → 2). Code hiện trả 1 → sai. Tốt.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n\n\ndef test_lcs_length_no_common():\n    assert lcs_length('abc', 'xyz') == 0\n```\n\n```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -1,13 +1,13 @@\n def lcs_length(s, t):\n     from collections import Counter\n \n     dp = Counter()\n \n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n```\n\nLưu ý: khi i=0 hoặc j=0, key (i-1, j-1) không tồn tại trong Counter nên trả 0 — hành vi đúng cho ranh giới. Patch một dòng là đủ.",
+    "attempt": 1,
+    "tokens": 1896,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n___________________________ test_lcs_length_examples ___________________________\n\n    def test_lcs_length_examples():\n>       assert lcs_length('witch', 'sandwich') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('witch', 'sandwich')\n\ntest_fixassist_agent.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_lcs_length_examples - AssertionError: as...\n1 failed, 1 passed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.6,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 6.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

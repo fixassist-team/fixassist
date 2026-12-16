@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "diff --git a/youtube_dl/extractor/common.py b/youtube_dl/extractor/common.py\nindex 3b79b8cb4..6d9225681 100644\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -2007,16 +2007,9 @@ class InfoExtractor(object):\n                                     f['url'] = initialization_url\n                                 f['fragments'].append({location_key(initialization_url): initialization_url})\n                             f['fragments'].extend(representation_ms_info['fragments'])\n-                        try:\n-                            existing_format = next(\n-                                fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n-                        except StopIteration:\n-                            full_info = formats_dict.get(representation_id, {}).copy()\n-                            full_info.update(f)\n-                            formats.append(full_info)\n-                        else:\n-                            existing_format.update(f)\n+                        full_info = formats_dict.get(representation_id, {}).copy()\n+                        full_info.update(f)\n+                        formats.append(full_info)\n                     else:\n                         self.report_warning('Unknown MIME type %s in DASH manifest' % mime_type)\n         return formats\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom __future__ import unicode_literals\n\nfrom youtube_dl.compat import compat_etree_fromstring\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nMPD_XML = '''<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100000\" width=\"640\" height=\"360\">\n        <BaseURL>http://example.com/low.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"200000\" width=\"1280\" height=\"720\">\n        <BaseURL>http://example.com/high.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>'''\n\n\ndef test_mpd_duplicate_representation_ids_produce_separate_formats():\n    ie = InfoExtractor()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_XML.encode('utf-8')))\n    # Both representations share @id \"vid\" but must remain two formats\n    assert len(formats) == 2\n    assert sorted(f['height'] for f in formats) == [360, 720]\n    assert sorted(f['url'] for f in formats) == [\n        'http://example.com/high.mp4', 'http://example.com/low.mp4']\n",
+    "rationale": "**Phân tích:** Trong `_parse_mpd_formats`, khi một Representation có `@id` trùng với format đã có (`fo['format_id'] == representation_id`), code gọi `existing_format.update(f)` — gộp vào format cũ thay vì thêm format mới, làm mất format. Mong đợi: mỗi Representation là một format riêng. Sửa: bỏ logic gộp, luôn append format mới.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom __future__ import unicode_literals\n\nfrom youtube_dl.compat import compat_etree_fromstring\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nMPD_XML = '''<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100000\" width=\"640\" height=\"360\">\n        <BaseURL>http://example.com/low.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"200000\" width=\"1280\" height=\"720\">\n        <BaseURL>http://example.com/high.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>'''\n\n\ndef test_mpd_duplicate_representation_ids_produce_separate_formats():\n    ie = InfoExtractor()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_XML.encode('utf-8')))\n    # Both representations share @id \"vid\" but must remain two formats\n    assert len(formats) == 2\n    assert sorted(f['height'] for f in formats) == [360, 720]\n    assert sorted(f['url'] for f in formats) == [\n        'http://example.com/high.mp4', 'http://example.com/low.mp4']\n```\n\n```diff\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1182,10 +1182,7 @@\n-                        try:\n-                            existing_format = next(\n-                                fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n-                        except StopIteration:\n-                  ",
+    "attempt": 1,
+    "tokens": 88475,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.88,
+        "log_tail": "= None, fatal = True, flags = 0, group = None\n\n    def _search_regex(self, pattern, string, name, default=NO_DEFAULT, fatal=True, flags=0, group=None):\n        \"\"\"\n        Perform a regex search on the given string, using a single or a list of\n        patterns returning the first matching group.\n        In case of failure return a default value or raise a WARNING or a\n        RegexNotFoundError, depending on fatal, specifying the field name.\n        \"\"\"\n        if isinstance(pattern, (str, compat_str, compiled_regex_type)):\n            mobj = re.search(pattern, string, flags)\n        else:\n            for p in pattern:\n                mobj = re.search(p, string, flags)\n                if mobj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:780: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_tplxfieq/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_mpd_duplicate_representation_ids_produce_separate_formats\n1 failed, 1 warning in 0.70s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.93,
+        "log_tail": "= None, fatal = True, flags = 0, group = None\n\n    def _search_regex(self, pattern, string, name, default=NO_DEFAULT, fatal=True, flags=0, group=None):\n        \"\"\"\n        Perform a regex search on the given string, using a single or a list of\n        patterns returning the first matching group.\n        In case of failure return a default value or raise a WARNING or a\n        RegexNotFoundError, depending on fatal, specifying the field name.\n        \"\"\"\n        if isinstance(pattern, (str, compat_str, compiled_regex_type)):\n            mobj = re.search(pattern, string, flags)\n        else:\n            for p in pattern:\n                mobj = re.search(p, string, flags)\n                if mobj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:780: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_rirhd_hc/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_mpd_duplicate_representation_ids_produce_separate_formats\n1 failed, 1 warning in 0.75s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:780: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_rirhd_hc/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_mpd_duplicate_representation_ids_produce_separate_formats\n1 failed, 1 warning in 0.75s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 50.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

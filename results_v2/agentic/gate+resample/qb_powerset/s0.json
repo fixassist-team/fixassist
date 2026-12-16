@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_powerset",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_powerset",
+    "diff": "--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n",
+    "test_code": "from qbugs.powerset import powerset\n\ndef test_repro():\n    assert powerset(['a', 'b', 'c']) == [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n",
+    "rationale": "```diff\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n```",
+    "attempt": 1,
+    "tokens": 27044,
+    "tool_calls": 8
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert powerset(['a', 'b', 'c']) == [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\nE       AssertionError: assert [['a', 'b', 'c']] == [[], ['c'], [...a', 'c'], ...]\nE         \nE         At index 0 diff: ['a', 'b', 'c'] != []\nE         Right contains 7 more items, first extra item: ['c']\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert [['a', 'b...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.56,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 14.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.powerset import powerset\n\ndef test_repro():\n    assert powerset(['a', 'b', 'c']) == [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n",
+      "rationale": "Docstring example: powerset must return all 8 subsets including [] and arr itself; original code returns only one subset.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert powerset(['a', 'b', 'c']) == [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\nE       AssertionError: assert [['a', 'b', 'c']] == [[], ['c'], [...a', 'c'], ...]\nE         \nE         At index 0 diff: ['a', 'b', 'c'] != []\nE         Right contains 7 more items, first extra item: ['c']\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert [['a', 'b', 'c...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.powerset import powerset\nimport itertools, random\n\ndef test_generalize():\n    random.seed(0)\n    inputs = [[], [1], [1, 2], ['a', 'b', 'c'], [0, -1, 2.5, 'x'], list(range(6)),\n              [random.randint(0, 100) for _ in range(5)]]\n    for arr in inputs:\n        res = powerset(arr)\n        assert isinstance(res, list)\n        assert len(res) == 2 ** len(arr)\n        seen = set()\n        for s in res:\n            assert isinstance(s, list)\n            assert all(x in arr for x in s)\n            key = tuple(s)\n            assert key not in seen\n            seen.add(key)\n        assert [] in res\n        assert arr in res\n        for r in range(len(arr) + 1):\n            for combo in itertools.combinations(arr, r):\n                assert list(combo) in res\n",
+      "rationale": "For many distinct inputs, powerset must return exactly 2^n distinct subsets, each a subset of arr, containing [] and arr, and covering every combination.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        inputs = [[], [1], [1, 2], ['a', 'b', 'c'], [0, -1, 2.5, 'x'], list(range(6)),\n                  [random.randint(0, 100) for _ in range(5)]]\n        for arr in inputs:\n            res = powerset(arr)\n            assert isinstance(res, list)\n>           assert len(res) == 2 ** len(arr)\nE           assert 1 == (2 ** 1)\nE            +  where 1 = len([[1]])\nE            +  and   1 = len([1])\n\ntest_fa_check_1.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - assert 1 == (2 ** 1)\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.powerset import powerset\n\ndef test_preserve_empty():\n    assert powerset([]) == [[]]\n\ndef test_preserve_single():\n    assert powerset([5]) == [[5]]\n",
+      "rationale": "Base cases already correct: empty list yields [[]], single element yields [[elem]]; fix must not change these.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_____________________________ test_preserve_single _____________________________\n\n    def test_preserve_single():\n>       assert powerset([5]) == [[5]]\nE       assert [[], [5]] == [[5]]\nE         \nE         At index 0 diff: [] != [5]\nE         Left contains one more item: [5]\nE         Use -v to get more diff\n\ntest_fa_check_2.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_single - assert [[], [5]] == [[5]]\n1 failed, 1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

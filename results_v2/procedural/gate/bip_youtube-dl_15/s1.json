@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_15",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_15",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 386897a85..6c0141fba 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2261,6 +2261,9 @@ def js_to_json(code):\n                 i = int(im.group(1), base)\n                 return '\"%d\":' % i if v.endswith(':') else '%d' % i\n \n+        if m.group(0)[0] in '-.0123456789':\n+            return m.group(0)\n+\n         return '\"%s\"' % v\n \n     return re.sub(r'''(?sx)\n@@ -2269,7 +2272,8 @@ def js_to_json(code):\n         {comment}|,(?={skip}[\\]}}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n-        [0-9]+(?={skip}:)\n+        [0-9]+(?={skip}:)|\n+        [0-9.]+(?:[eE][+-]?[0-9]+)?\n         '''.format(comment=COMMENT_RE, skip=SKIP_RE), fix_kv, code)\n \n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_preserves_scientific_notation_floats():\n    for code in ('{\"x\": -3.885780586188048e-16}', '{\"x\": 4.2e1}'):\n        result = js_to_json(code)\n        try:\n            parsed = json.loads(result)\n        except ValueError:\n            assert False, 'js_to_json produced invalid JSON: %r' % result\n        assert parsed == json.loads(code)\n",
+    "rationale": "## Phân tích\n\nRegex trong `js_to_json` không có nhánh nào khớp số thực có phần mũ. Với `4.2e1`, ký tự `e` bị nhánh identifier `[a-zA-Z_][.a-zA-Z_0-9]*` khớp riêng lẻ rồi `fix_kv` bọc thành `\"e\"`, cho ra `4.2\"e\"1` — JSON vô hiệu. Tương tự `-3.885780586188048e-16` thành `-3.885780586188048\"e\"-16`. Cần thêm nhánh regex khớp cả số có phần mũ và cho `fix_kv` trả nguyên văn các token số.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_preserves_scientific_notation_floats():\n    for code in ('{\"x\": -3.885780586188048e-16}', '{\"x\": 4.2e1}'):\n        result = js_to_json(code)\n        try:\n            parsed = json.loads(result)\n        except ValueError:\n            assert False, 'js_to_json produced invalid JSON: %r' % result\n        assert parsed == json.loads(code)\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1831,7 +1831,10 @@ def js_to_json(code):\n         for regex, base in INTEGER_TABLE:\n             im = re.match(regex, v)\n             if im:\n                 i = int(im.group(1), base)\n                 return '\"%d\":' % i if v.endswith(':') else '%d' % i\n \n+        if m.group(0)[0] in '-.0123456789':\n+            return m.group(0)\n+\n         return '\"%s\"' % v\n \n     return re.sub(r'''(?sx)\n@@ -1845,7 +1848,8 @@ def js_to_json(code):\n         {comment}|,(?={skip}[\\]}}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n-        [0-9]+(?={skip}:)\n+        [0-9]+(?={skip}:)|\n+        [0-9.]+(?:[eE][+-]?[0-9]+)?\n         '''.format(comment=COMMENT_RE, skip=SKIP_RE), fix_kv, code)\n```\n\nGiải thích patch:\n- Nhánh regex mới `[0-9.]+(?:[eE][+-]?[0-9]+)?` đặt sau nhánh key `[0-9]+(?={skip}:)` để không ảnh hưởng việc xử lý key số, và khớp trọn `4.2e1`, `3.885780586188048e-16` (dấu `-` đứng trước được giữ nguyên văn, vẫn hợp lệ JSON).\n- Trong `fix_kv`, check `m.group(0)` (token gốc, chưa bị tách quote) bắt đầu ",
+    "attempt": 1,
+    "tokens": 41014,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.93,
+        "log_tail": "ting ',' delimiter: line 1 column 25 (char 24)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:353: JSONDecodeError\n\nDuring handling of the above exception, another exception occurred:\n\n    def test_js_to_json_preserves_scientific_notation_floats():\n        for code in ('{\"x\": -3.885780586188048e-16}', '{\"x\": 4.2e1}'):\n            result = js_to_json(code)\n            try:\n                parsed = json.loads(result)\n            except ValueError:\n>               assert False, 'js_to_json produced invalid JSON: %r' % result\nE               AssertionError: js_to_json produced invalid JSON: '{\"x\": -3.885780586188048\"e\"-16}'\nE               assert False\n\ntest_fixassist_agent.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_8786c4hc/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_8786c4hc/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_js_to_json_preserves_scientific_notation_floats\n1 failed, 2 warnings in 0.74s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.82,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_vh8fafzq/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_vh8fafzq/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.64s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 56.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

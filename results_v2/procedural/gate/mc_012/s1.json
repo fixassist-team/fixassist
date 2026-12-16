@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_012",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_012",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..8ce86d1 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,7 +28,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_nonzero_for_in_coverage_service():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"50000000\"),\n        copay_percent=Decimal(\"20\"),\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"KHAM\", service_date=date(2024, 6, 15), cost=Decimal(\"1000000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    # 1,000,000 * (100-20)% = 800,000\n    assert payout == Decimal(\"800000\")\n",
+    "rationale": "**Phân tích:** Trong `compute_payout`, `is_within_coverage` được gọi với tham số bị đảo: `is_within_coverage(policy.start, policy.end, it.service_date)` trong khi chữ ký là `(service_date, start, end)`. Kết quả so sánh `start <= end <= service_date`, gần như luôn False, nên mọi dòng dịch vụ bị lọc bỏ → chi trả 0 dù dịch vụ nằm trong hạn hợp đồng.\n\n```python\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_nonzero_for_in_coverage_service():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"50000000\"),\n        copay_percent=Decimal(\"20\"),\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"KHAM\", service_date=date(2024, 6, 15), cost=Decimal(\"1000000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    # 1,000,000 * (100-20)% = 800,000\n    assert payout == Decimal(\"800000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -37,7 +37,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     if is_excluded_facility(claim.facility_id):\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n```\n\nLưu ý: test giả định `Claim` và `ClaimItem` là dataclass với các trường như trên (không có trong các file được cung cấp). Nếu chữ ký khác, điều chỉnh phần khởi tạo cho khớp module `mini_claim.claims`.",
+    "attempt": 1,
+    "tokens": 2604,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.76,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_adbq2l0c/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_adbq2l0c/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.12s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.71,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_ebgcz0zp/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_ebgcz0zp/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.10s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n=========\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_ebgcz0zp/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_ebgcz0zp/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.10s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 7.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

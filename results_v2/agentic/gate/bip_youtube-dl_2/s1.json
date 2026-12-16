@@ -1,0 +1,154 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "diff --git a/youtube_dl/extractor/common.py b/youtube_dl/extractor/common.py\nindex 3b79b8cb4..3cf143df9 100644\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -2007,16 +2007,14 @@ class InfoExtractor(object):\n                                     f['url'] = initialization_url\n                                 f['fragments'].append({location_key(initialization_url): initialization_url})\n                             f['fragments'].extend(representation_ms_info['fragments'])\n-                        try:\n-                            existing_format = next(\n-                                fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n-                        except StopIteration:\n-                            full_info = formats_dict.get(representation_id, {}).copy()\n-                            full_info.update(f)\n-                            formats.append(full_info)\n-                        else:\n-                            existing_format.update(f)\n+                        format_id = f['format_id']\n+                        counter = 2\n+                        while any(fo['format_id'] == f['format_id'] for fo in formats):\n+                            f['format_id'] = '%s-%d' % (format_id, counter)\n+                            counter += 1\n+                        full_info = formats_dict.get(representation_id, {}).copy()\n+                        full_info.update(f)\n+                        formats.append(full_info)\n                     else:\n                         self.report_warning('Unknown MIME type %s in DASH manifest' % mime_type)\n         return formats\n",
+    "test_code": "from __future__ import unicode_literals\n\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.compat import compat_etree_fromstring\n\n\nclass FakeDL(object):\n    params = {}\n\n    def report_warning(self, msg, *args, **kwargs):\n        pass\n\n    def to_screen(self, msg, *args, **kwargs):\n        pass\n\n\nclass DummyIE(InfoExtractor):\n    def __init__(self):\n        super(DummyIE, self).__init__(FakeDL())\n\n    def report_warning(self, msg, video_id=None):\n        pass\n\n\nMPD_TMPL = '''\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100\">\n        <BaseURL>http://example.com/a.mp4</BaseURL>\n      </Representation>\n      <Representation id=\"vid\" bandwidth=\"200\">\n        <BaseURL>http://example.com/b.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>\n'''\n\n\ndef test_duplicate_representation_ids_kept_separate():\n    ie = DummyIE()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_TMPL.encode('utf-8')),\n        mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 2, formats\n    ids = [f['format_id'] for f in formats]\n    assert len(set(ids)) == 2, ids\n    urls = sorted(f['url'] for f in formats)\n    assert urls == ['http://example.com/a.mp4', 'http://example.com/b.mp4'], urls\n",
+    "rationale": "```diff\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -2007,15 +2007,19 @@\n                                 if not f.get('url'):\n                                     f['url'] = initialization_url\n                                 f['fragments'].append({location_key(initialization_url): initialization_url})\n                             f['fragments'].extend(representation_ms_info['fragments'])\n-                        try:\n-                            existing_format = next(\n-                                fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n-                        except StopIteration:\n-                            full_info = formats_dict.get(representation_id, {}).copy()\n-                            full_info.update(f)\n-                            formats.append(full_info)\n-                        else:\n-                            existing_format.update(f)\n+                        format_id = f['format_id']\n+                        counter = 2\n+                        while any(fo['format_id'] == f['format_id'] for fo in formats):\n+                            f['format_id'] = '%s-%d' % (format_id, counter)\n+                            counter += 1\n+                        full_info = formats_dict.get(representation_id, {}).copy()\n+                        full_info.update(f)\n+                        formats.append(full_info)\n                     else:\n                         self.report_warning('Unknown MIME type %s in DASH manifest' % mime_type)\n         return formats\n \n     def _extract_ism_formats(self, ism_url, video_id, ism_id=None, note=None, errnote=None, fatal=True):\n```\n\nCheck counts: old hunk lines: context 2007-2009 (3), removed 2010-2019 (10), context 2020-2022 (3) + blank 2023 + 2024 → old count = 3+10+3+2 = 18, start 2007. New: 3 + 10 + 3 + 2 = 18. Good.",
+    "attempt": 1,
+    "tokens": 232685,
+    "tool_calls": 25
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.9,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_duplicate_representation_ids_kept_separate ________________\n\n    def test_duplicate_representation_ids_kept_separate():\n        ie = DummyIE()\n        formats = ie._parse_mpd_formats(\n            compat_etree_fromstring(MPD_TMPL.encode('utf-8')),\n            mpd_url='http://example.com/manifest.mpd')\n>       assert len(formats) == 2, formats\nE       AssertionError: [{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'vid', ...}]\nE       assert 1 == 2\nE        +  where 1 = len([{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'vid', ...}])\n\ntest_fixassist_agent.py:46: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_m6o4b1lw/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_duplicate_representation_ids_kept_separate\n1 failed, 1 warning in 0.71s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.79,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_u0tytgp3/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.62s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 69.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from __future__ import unicode_literals\n\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.compat import compat_etree_fromstring\n\n\nclass FakeDL(object):\n    params = {}\n\n    def report_warning(self, msg, *args, **kwargs):\n        pass\n\n    def to_screen(self, msg, *args, **kwargs):\n        pass\n\n\nclass DummyIE(InfoExtractor):\n    def __init__(self):\n        super(DummyIE, self).__init__(FakeDL())\n\n    def report_warning(self, msg, video_id=None):\n        pass\n\n\nMPD_TMPL = '''\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100\">\n        <BaseURL>http://example.com/a.mp4</BaseURL>\n      </Representation>\n      <Representation id=\"vid\" bandwidth=\"200\">\n        <BaseURL>http://example.com/b.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>\n'''\n\n\ndef test_duplicate_representation_ids_kept_separate():\n    ie = DummyIE()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_TMPL.encode('utf-8')),\n        mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 2, formats\n    ids = [f['format_id'] for f in formats]\n    assert len(set(ids)) == 2, ids\n    urls = sorted(f['url'] for f in formats)\n    assert urls == ['http://example.com/a.mp4', 'http://example.com/b.mp4'], urls\n",
+      "rationale": "Two Representations sharing the same @id must yield two distinct formats (unique format_ids and both URLs preserved), not be merged into one.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.9,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_duplicate_representation_ids_kept_separate ________________\n\n    def test_duplicate_representation_ids_kept_separate():\n        ie = DummyIE()\n        formats = ie._parse_mpd_formats(\n            compat_etree_fromstring(MPD_TMPL.encode('utf-8')),\n            mpd_url='http://example.com/manifest.mpd')\n>       assert len(formats) == 2, formats\nE       AssertionError: [{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'vid', ...}]\nE       assert 1 == 2\nE        +  where 1 = len([{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'vid', ...}])\n\ntest_fa_check_0.py:46: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_nrl2zjft/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_duplicate_representation_ids_kept_separate - ...\n1 failed, 1 warning in 0.72s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.86,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_0uuz4cra/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.67s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from __future__ import unicode_literals\n\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.compat import compat_etree_fromstring\n\n\nclass FakeDL(object):\n    params = {}\n\n    def report_warning(self, msg, *args, **kwargs):\n        pass\n\n    def to_screen(self, msg, *args, **kwargs):\n        pass\n\n\nclass DummyIE(InfoExtractor):\n    def __init__(self):\n        super(DummyIE, self).__init__(FakeDL())\n\n    def report_warning(self, msg, video_id=None):\n        pass\n\n\ndef build_mpd(ids, urls):\n    reps = '\\n'.join(\n        '      <Representation id=\"%s\" bandwidth=\"%d\"><BaseURL>%s</BaseURL></Representation>'\n        % (rid, (i + 1) * 100, url)\n        for i, (rid, url) in enumerate(zip(ids, urls)))\n    return (\n        '<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">'\n        '<Period><AdaptationSet mimeType=\"video/mp4\">%s</AdaptationSet></Period></MPD>'\n        % reps).encode('utf-8')\n\n\ndef check(ie, ids, urls):\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(build_mpd(ids, urls)),\n        mpd_url='http://example.com/manifest.mpd')\n    # Core invariant: one format per Representation, all format_ids unique,\n    # and every representation's URL survives in the output.\n    assert len(formats) == len(ids), (len(formats), len(ids))\n    fids = [f['format_id'] for f in formats]\n    assert len(set(fids)) == len(fids), fids\n    assert sorted(f['url'] for f in formats) == sorted(urls)\n\n\ndef test_property_duplicate_and_unique_ids():\n    ie = DummyIE()\n    # all same id\n    check(ie, ['v'] * 5, ['http://e/%d.mp4' % i for i in range(5)])\n    # pairs of duplicates\n    check(ie, ['a', 'a', 'b', 'b', 'c'], ['http://e/%d.mp4' % i for i in range(5)])\n    # all unique ids\n    check(ie, ['p', 'q', 'r'], ['http://e/%d.mp4' % i for i in range(3)])\n    # single representation\n    check(ie, ['x'], ['http://e/only.mp4'])\n    # duplicates across two adaptation sets (same id reused)\n    mpd = (\n        '<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">'\n        '<Period>'\n        '<AdaptationSet mimeType=\"video/mp4\">'\n        '<Representation id=\"d\" bandwidth=\"100\"><BaseURL>http://e/1.mp4</BaseURL></Representation>'\n        '</AdaptationSet>'\n        '<AdaptationSet mimeType=\"audio/mp4\">'\n        '<Representation id=\"d\" bandwidth=\"200\"><BaseURL>http://e/2.mp4</BaseURL></Representation>'\n        '</AdaptationSet>'\n        '</Period></MPD>').encode('utf-8')\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(mpd), mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 2, formats\n    fids = [f['format_id'] for f in formats]\n    assert len(set(fids)) == 2, fids\n    assert sorted(f['url'] for f in formats) == ['http://e/1.mp4', 'http://e/2.mp4']\n",
+      "rationale": "Property over many inputs (all-duplicate ids, mixed duplicates, unique ids, single rep, duplicates across adaptation sets): the number of output formats equals the number of Representations, format_ids are unique, and all URLs survive. This blocks overfit fixes that only handle the two-representation example.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.4,
+          "log_tail": "                                                  [100%]\n=================================== FAILURES ===================================\n____________________ test_property_duplicate_and_unique_ids ____________________\n\n    def test_property_duplicate_and_unique_ids():\n        ie = DummyIE()\n        # all same id\n>       check(ie, ['v'] * 5, ['http://e/%d.mp4' % i for i in range(5)])\n\ntest_fa_check_1.py:51: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nie = <test_fa_check_1.DummyIE object at 0x7fb3ae2e7a60>\nids = ['v', 'v', 'v', 'v', 'v']\nurls = ['http://e/0.mp4', 'http://e/1.mp4', 'http://e/2.mp4', 'http://e/3.mp4', 'http://e/4.mp4']\n\n    def check(ie, ids, urls):\n        formats = ie._parse_mpd_formats(\n            compat_etree_fromstring(build_mpd(ids, urls)),\n            mpd_url='http://example.com/manifest.mpd')\n        # Core invariant: one format per Representation, all format_ids unique,\n        # and every representation's URL survives in the output.\n>       assert len(formats) == len(ids), (len(formats), len(ids))\nE       AssertionError: (1, 5)\nE       assert 1 == 5\nE        +  where 1 = len([{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'v', ...}])\nE        +  and   5 = len(['v', 'v', 'v', 'v', 'v'])\n\ntest_fa_check_1.py:42: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_property_duplicate_and_unique_ids - Assertion...\n1 failed in 0.20s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.37,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from __future__ import unicode_literals\n\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.compat import compat_etree_fromstring\n\n\nclass FakeDL(object):\n    params = {}\n\n    def report_warning(self, msg, *args, **kwargs):\n        pass\n\n    def to_screen(self, msg, *args, **kwargs):\n        pass\n\n\nclass DummyIE(InfoExtractor):\n    def __init__(self):\n        super(DummyIE, self).__init__(FakeDL())\n\n    def report_warning(self, msg, video_id=None):\n        pass\n\n\nMPD_UNIQUE = '''\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"low\" bandwidth=\"100\">\n        <BaseURL>http://example.com/low.mp4</BaseURL>\n      </Representation>\n      <Representation id=\"high\" bandwidth=\"200\">\n        <BaseURL>http://example.com/high.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>\n'''\n\n\ndef test_unique_ids_unchanged():\n    ie = DummyIE()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_UNIQUE.encode('utf-8')),\n        mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 2\n    by_id = {f['format_id']: f for f in formats}\n    # format_id must stay exactly the representation id (no suffixing)\n    assert set(by_id) == {'low', 'high'}, by_id\n    assert by_id['low']['url'] == 'http://example.com/low.mp4'\n    assert by_id['high']['url'] == 'http://example.com/high.mp4'\n    assert by_id['low']['tbr'] == 0.1\n    assert by_id['high']['tbr'] == 0.2\n\n\ndef test_formats_dict_merging_preserved():\n    ie = DummyIE()\n    formats = ie._parse_mpd_formats(\n        compat_etree_fromstring(MPD_UNIQUE.encode('utf-8')),\n        mpd_id='dash',\n        formats_dict={'low': {'format_note': 'DASH video'}},\n        mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 2\n    by_id = {f['format_id']: f for f in formats}\n    assert set(by_id) == {'dash-low', 'dash-high'}, by_id\n    # info from formats_dict must still be merged in\n    assert by_id['dash-low'].get('format_note') == 'DASH video'\n    assert by_id['dash-low']['url'] == 'http://example.com/low.mp4'\n",
+      "rationale": "With unique representation ids, existing behavior must be unchanged: format_id equals the representation id (no suffix), mpd_id prefixing and formats_dict merging still work.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.17s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from __future__ import unicode_literals\n\nimport io\nimport os\n\nimport youtube_dl\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.compat import compat_etree_fromstring\n\n\nclass FakeDL(object):\n    params = {}\n\n    def report_warning(self, msg, *args, **kwargs):\n        pass\n\n    def to_screen(self, msg, *args, **kwargs):\n        pass\n\n\nclass DummyIE(InfoExtractor):\n    def __init__(self):\n        super(DummyIE, self).__init__(FakeDL())\n\n    def report_warning(self, msg, video_id=None):\n        pass\n\n\ndef test_caller_existing_testdata_mpd():\n    # Same usage as the repository's own test suite and real extractors\n    # (e.g. facebook, generic, odnoklassniki) call _parse_mpd_formats.\n    path = os.path.join(\n        os.path.dirname(os.path.dirname(os.path.abspath(youtube_dl.__file__))),\n        'test', 'testdata', 'mpd', 'urls_only.mpd')\n    with io.open(path, mode='r', encoding='utf-8') as f:\n        mpd_doc = compat_etree_fromstring(f.read().encode('utf-8'))\n    ie = DummyIE()\n    formats = ie._parse_mpd_formats(mpd_doc, mpd_url='http://unknown/manifest.mpd')\n    fids = [f['format_id'] for f in formats]\n    assert fids == [\n        'h264_aac_144p_m4s', 'h264_aac_240p_m4s', 'h264_aac_360p_m4s',\n        'h264_aac_480p_m4s', 'h264_aac_576p_m4s', 'h264_aac_720p_m4s',\n        'h264_aac_1080p_m4s'], fids\n    assert all(f['protocol'] == 'http_dash_segments' for f in formats)\n    assert all(f['ext'] == 'mp4' for f in formats)\n",
+      "rationale": "Callers of _parse_mpd_formats (the repo's own test suite and extractors like facebook/generic/odnoklassniki) parse real MPD manifests with unique representation ids; parsing the repository's urls_only.mpd testdata must keep producing the same seven formats with the same ids.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

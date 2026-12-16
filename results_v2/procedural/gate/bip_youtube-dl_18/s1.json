@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'The bug: in url_transparent handling, force_properties includes \\'id\\', \\'extractor\\', \\'extractor_key\\' from outer ie_result, overwriting inner info. Fix: exclude those fields from force_properties (keep inner extractor\\'s values). Actual youtube-dl fix (commit 212b1d0): they removed \\'id\\', \\'extractor\\', \\'extractor_key\\' from force_properties? Actually the real fix was:\\n\\n```python\\nfor f in (\\'_type\\', \\'url\\', \\'ie_key\\', \\'id\\', \\'extractor\\', \\'extractor_key\\'):\\n    if f in force_properties:\\n        del force_properties[f]\\n```\\n\\nWait no — real fix kept outer id? The issue #18982: \"url_transparent: id, extractor... overwritten\". The actual fix in youtube-dl commit:\\n\\n```python\\n            force_properties = dict(\\n                (k, v) for k, v in ie_result.items() if v is not None)\\n            for f in (\\'_type\\', \\'url\\', \\'ie_key\\', \\'id\\', \\'extractor\\', \\'extractor_key\\'):\\n                if f in force_properties:\\n                    del force_properties[f]\\n```\\n\\nHmm, but description says fields are overwritten by outer page values instead of keeping values from real extractor. So fix: don\\'t force id/extractor/extractor_key from outer. Yes.\\n\\nTest: need to call process_ie_result with url_transparent. Need extractors registered. Use YoutubeDL with params, add a fake extractor. Simpler: mock via extract_info? We can create YoutubeDL(params={\\'quiet\\':True}), add a fake IE class instance whose extract returns url_transparent, and another IE that handles the inner url returning a video. Then call ydl.extract_info(url, download=False) and check result id/extractor.\\n\\nBut process_ie_result for url_transparent calls self.extract_info(ie_result[\\'url\\'], ie_key=ie_result.get(\\'ie_key\\'), ...). ie_key in ie_result points to inner extractor. Then add_default_extra_info is applied to inner result setting extractor etc. Then force_properties from outer overwrites. So test:\\n\\nFake outer IE: suitable for \\'test:outer\\",
+    "attempt": 1,
+    "tokens": 27837,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.15,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 43.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

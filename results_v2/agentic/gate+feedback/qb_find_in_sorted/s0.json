@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_find_in_sorted",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_in_sorted",
+    "diff": "diff --git a/qbugs/find_in_sorted.py b/qbugs/find_in_sorted.py\nindex 223e209..9a5eb81 100644\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -6,7 +6,7 @@ def find_in_sorted(arr, x):\n         if x < arr[mid]:\n             return binsearch(start, mid)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n",
+    "test_code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro():\n    # x=2 not in [1,3]; original recurses infinitely (binsearch(mid,end) with mid==end-1)\n    assert find_in_sorted([1, 3], 2) == -1\n",
+    "rationale": "```diff\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -6,7 +6,7 @@ def find_in_sorted(arr, x):\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n             return binsearch(start, mid)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n```",
+    "attempt": 1,
+    "tokens": 33933,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # x=2 not in [1,3]; original recurses infinitely (binsearch(mid,end) with mid==end-1)\n>       assert find_in_sorted([1, 3], 2) == -1\n\ntest_fixassist_agent.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - RecursionError: maximum recursio...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 19.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro():\n    # x=2 not in [1,3]; original recurses infinitely (binsearch(mid,end) with mid==end-1)\n    assert find_in_sorted([1, 3], 2) == -1\n",
+      "rationale": "Original code loops forever when x > arr[mid] and mid == end-1; fixed code returns -1.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # x=2 not in [1,3]; original recurses infinitely (binsearch(mid,end) with mid==end-1)\n>       assert find_in_sorted([1, 3], 2) == -1\n\ntest_fa_check_0.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - RecursionError: maximum recursion dep...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_generalize():\n    random.seed(0)\n    for _ in range(200):\n        n = random.randint(0, 12)\n        arr = sorted(random.randint(-10, 10) for _ in range(n))\n        x = random.randint(-12, 12)\n        i = find_in_sorted(arr, x)\n        if x in arr:\n            assert i != -1 and arr[i] == x\n        else:\n            assert i == -1\n",
+      "rationale": "Over many random sorted arrays (with duplicates, negatives, empty), the result must satisfy the spec: index with arr[i]==x if present, else -1. Original code hits infinite recursion on missing values.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        for _ in range(200):\n            n = random.randint(0, 12)\n            arr = sorted(random.randint(-10, 10) for _ in range(n))\n            x = random.randint(-12, 12)\n>           i = find_in_sorted(arr, x)\n\ntest_fa_check_1.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - RecursionError: maximum recursio...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.find_in_sorted import find_in_sorted\n\ndef test_preserve():\n    assert find_in_sorted([], 1) == -1\n    assert find_in_sorted([5], 5) == 0\n    assert find_in_sorted([5], 4) == -1\n    assert find_in_sorted([1, 2, 3, 4, 5], 3) == 2\n    assert find_in_sorted([1, 2, 3, 4, 5], 1) == 0\n    assert find_in_sorted([1, 2, 3, 4, 5], 0) == -1\n    i = find_in_sorted([3, 4, 5, 5, 5, 5, 6], 5)\n    assert i != -1 and [3, 4, 5, 5, 5, 5, 6][i] == 5\n    i = find_in_sorted([-5, -3, 0, 2], -3)\n    assert i != -1 and [-5, -3, 0, 2][i] == -3\n",
+      "rationale": "Correct behavior on normal inputs (empty, single, found, below-range, duplicates, negatives) must be unchanged by the fix.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

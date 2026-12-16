@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_13",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_13",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'Bug: urljoin checks `re.match(r\\'^(?:https?:)?//\\', path)` — only http(s) or protocol-relative. \\'rtmp://foo.de\\' doesn\\'t match, so falls through to urljoin(base, path) which... base is http://foo.de/a/b/c.txt, path \\'rtmp://foo.de\\' — urlparse.urljoin would return \\'rtmp://foo.de\\' actually? No — urljoin(\\'http://foo.de/a/b/c.txt\\', \\'rtmp://foo.de\\') returns \\'http://foo.de/a/b/rtmp://foo.de\\'? Actually urljoin treats \\'rtmp://foo.de\\' as relative since scheme differs... urljoin with different scheme returns the url unchanged in newer Pythons, but older returns path join. The known youtube-dl fix: change regex to `^[a-zA-Z0-9+.-]*://`? Actual upstream fix: `re.match(r\\'^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//\\' ...`? The real fix (commit) changed to:\\n\\n```python\\nif re.match(r\\'^[a-zA-Z][a-zA-Z0-9+.-]*:\\', path):\\n    return path\\n```\\n\\nWait upstream: they changed to check `if not re.match(r\\'^https?://\\', path)` ... The actual youtube-dl fix (issue 15649?) changed urljoin to:\\n\\n```python\\ndef urljoin(base, path):\\n    if isinstance(path, bytes):\\n        path = path.decode(\\'utf-8\\')\\n    if not isinstance(path, compat_str) or not path:\\n        return None\\n    if re.match(r\\'^(?:https?:)?//\\', path):\\n        return path\\n    ...\\n```\\nLater fixed to `re.match(r\\'^[a-zA-Z][a-zA-Z0-9+.-]*:\\', path)`. Minimal patch: add check for any scheme before the // check.\\n\\nPatch:\\n\\n```python\\n    if re.match(r\\'^(?:https?:)?//\\', path):\\n        return path\\n+   if re.match(r\\'^[a-zA-Z][a-zA-Z0-9+.-]*:\\', path):\\n+       return path\\n```\\n\\nTest: assert urljoin(\\'http://foo.de/a/b/c.txt\\', \\'rtmp://foo.de\\') == \\'rtmp://foo.de\\'. On buggy code: urljoin falls to compat_urlparse.urljoin → in Python 3, urljoin(\\'http://foo.de/a/b/c.txt\\',\\'rtmp://foo.de\\') returns \\'http://foo.de/a/b/rtmp://foo.de\\'? Actually Python\\'s urljoin: if scheme of url differs from base scheme, return url. Wait — urljoin(\\'http://a/b\\',\\'ftp://x\\') returns \\'ftp://x\\'.",
+    "attempt": 1,
+    "tokens": 124670,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.2,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 139.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

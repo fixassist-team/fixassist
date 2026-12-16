@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,9 +13,10 @@ def shunting_yard(tokens):\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n",
+    "test_code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n",
+    "rationale": "```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,9 +13,10 @@ def shunting_yard(tokens):\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n```",
+    "attempt": 1,
+    "tokens": 43293,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 17.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\n    assert shunting_yard([34, '-', 12, '/', 5]) == [34, 12, 5, '/', '-']\n",
+      "rationale": "Docstring examples: operators were never pushed, so output was missing all operators.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert shunting_yard([10, '-', 5, '-', 2]) == [10, 5, '-', 2, '-']\nE       AssertionError: assert [10, 5, 2] == [10, 5, '-', 2, '-']\nE         \nE         At index 2 diff: 2 != '-'\nE         Right contains 2 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert [10, 5, 2] == ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.shunting_yard import shunting_yard\n\ndef eval_rpn(rpn):\n    st = []\n    for t in rpn:\n        if isinstance(t, int):\n            st.append(t)\n        else:\n            b = st.pop(); a = st.pop()\n            st.append({'+': a+b, '-': a-b, '*': a*b, '/': a//b}[t])\n    return st[0] if st else None\n\ndef eval_infix(tokens):\n    # independent reference: recursive descent parser\n    pos = 0\n    def peek():\n        return tokens[pos] if pos < len(tokens) else None\n    def expr():\n        nonlocal pos\n        v = term()\n        while peek() in ('+', '-'):\n            op = tokens[pos]; pos += 1\n            r = term()\n            v = v + r if op == '+' else v - r\n        return v\n    def term():\n        nonlocal pos\n        v = factor()\n        while peek() in ('*', '/'):\n            op = tokens[pos]; pos += 1\n            r = factor()\n            v = v * r if op == '*' else v // r\n        return v\n    def factor():\n        nonlocal pos\n        v = tokens[pos]; pos += 1\n        return v\n    return expr()\n\nimport random\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        [7],\n        [1, '+', 2],\n        [3, '*', 4, '+', 5],\n        [10, '-', 5, '-', 2],\n        [2, '*', 3, '*', 4],\n        [8, '/', 4, '/', 2],\n        [1, '+', 2, '*', 3, '-', 4, '/', 2],\n        [5, '-', 3, '+', 2, '*', 6, '/', 4],\n    ]\n    for _ in range(20):\n        n = random.randint(2, 8)\n        toks = [random.randint(1, 9)]\n        for _ in range(n):\n            toks.append(random.choice('+-*/'))\n            toks.append(random.randint(1, 9))\n        cases.append(toks)\n    for toks in cases:\n        out = shunting_yard(toks)\n        assert sorted(map(str, out)) == sorted(map(str, toks)), (toks, out)\n        assert eval_rpn(out) == eval_infix(toks), (toks, out)\n",
+      "rationale": "Output must be a permutation of the input tokens and, evaluated as RPN, must equal an independent recursive-descent evaluation of the infix expression, over many random and fixed inputs.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            [7],\n            [1, '+', 2],\n            [3, '*', 4, '+', 5],\n            [10, '-', 5, '-', 2],\n            [2, '*', 3, '*', 4],\n            [8, '/', 4, '/', 2],\n            [1, '+', 2, '*', 3, '-', 4, '/', 2],\n            [5, '-', 3, '+', 2, '*', 6, '/', 4],\n        ]\n        for _ in range(20):\n            n = random.randint(2, 8)\n            toks = [random.randint(1, 9)]\n            for _ in range(n):\n                toks.append(random.choice('+-*/'))\n                toks.append(random.randint(1, 9))\n            cases.append(toks)\n        for toks in cases:\n            out = shunting_yard(toks)\n>           assert sorted(map(str, out)) == sorted(map(str, toks)), (toks, out)\nE           AssertionError: ([1, '+', 2], [1, 2])\nE           assert ['1', '2'] == ['+', '1', '2']\nE             \nE             At index 0 diff: '1' != '+'\nE             Right contains one more item: '2'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:63: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ([1, '+', 2], [1...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.shunting_yard import shunting_yard\n\ndef test_preserve():\n    assert shunting_yard([]) == []\n    assert shunting_yard([42]) == [42]\n    assert shunting_yard([1, 2, 3]) == [1, 2, 3]\n    assert shunting_yard([-5, 0, 7]) == [-5, 0, 7]\n",
+      "rationale": "Operand-only and empty inputs already produce correct RPN; the fix must not change that.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

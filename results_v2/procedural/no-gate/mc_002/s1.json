@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_002",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_002",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c7e1f09..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -23,7 +23,7 @@ def parse_amount(text: str) -> Decimal:\n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n \n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.money import parse_amount, round_vnd\n\n\ndef test_round_half_up_12344_5():\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n\n\ndef test_round_half_up_from_parsed_amount():\n    # '12.344,5 đ' -> 12344.5 -> làm tròn nửa lên thành 12345\n    assert round_vnd(parse_amount(\"12.344,5 đ\")) == Decimal(\"12345\")\n",
+    "rationale": "`round_vnd` dùng `quantize(Decimal(\"1\"))` với context mặc định ROUND_HALF_EVEN → 12344.5 làm tròn thành 12344. Cần truyền rounding=ROUND_HALF_UP.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.money import parse_amount, round_vnd\n\n\ndef test_round_half_up_12344_5():\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n\n\ndef test_round_half_up_from_parsed_amount():\n    # '12.344,5 đ' -> 12344.5 -> làm tròn nửa lên thành 12345\n    assert round_vnd(parse_amount(\"12.344,5 đ\")) == Decimal(\"12345\")\n```\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -24,7 +24,7 @@ def parse_amount(text: str) -> Decimal:\n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n \n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 1836,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 2.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

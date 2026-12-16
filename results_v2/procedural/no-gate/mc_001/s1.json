@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_001",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_001",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex 0e04a34..0ed8ec3 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,11 @@ def parse_amount(text: str) -> Decimal:\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    if \",\" in s:\n+        s = s.replace(\".\", \"\").replace(\",\", \".\")\n+    else:\n+        s = s.replace(\".\", \"\")\n+    return Decimal(s)\n \n \n def round_vnd(amount: Decimal) -> Decimal:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nimport pytest\n\nfrom mini_claim.money import parse_amount\n\n\ndef test_parse_amount_vn_decimal_comma():\n    assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\n\n\ndef test_parse_amount_vn_thousands_only():\n    assert parse_amount(\"1.234.567\") == Decimal(\"1234567\")\n",
+    "rationale": "parse_amount('1.234.567,50') xóa cả '.' lẫn ',' nên trả 12345675000 thay vì 1234567.50. Nguyên nhân: replace(\",\",\"\") thay vì đổi ',' thành '.' thập phân. Cần xử lý: nếu có ',' thì coi là thập phân.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nimport pytest\n\nfrom mini_claim.money import parse_amount\n\n\ndef test_parse_amount_vn_decimal_comma():\n    assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\n\n\ndef test_parse_amount_vn_thousands_only():\n    assert parse_amount(\"1.234.567\") == Decimal(\"1234567\")\n```\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -20,7 +20,10 @@ def parse_amount(text: str) -> Decimal:\n     s = \"\".join(str(text).split())\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    if \",\" in s:\n+        s = s.replace(\".\", \"\").replace(\",\", \".\")\n+    else:\n+        s = s.replace(\".\", \"\")\n+    return Decimal(s)\n```",
+    "attempt": 1,
+    "tokens": 1859,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 3.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

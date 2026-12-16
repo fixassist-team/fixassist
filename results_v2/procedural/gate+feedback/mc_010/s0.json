@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_010",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..c0ffaef 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_capped_by_remaining_annual_limit():\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK\",\n        items=[ClaimItem(code=\"D001\", service_date=date(2024, 6, 1), cost=Decimal(\"5000000\"))],\n    )\n    used = Decimal(\"8000000\")\n    payout = compute_payout(claim, policy, used=used)\n    assert payout == Decimal(\"2000000\"), f\"Kỳ vọng 2tr còn lại của hạn mức, nhận được {payout}\"\n",
+    "rationale": "Vấn đề: `compute_payout` nhận `used` nhưng bỏ qua nó, gán `remaining = policy.annual_limit`, nên hồ sơ 5tr được chi đủ dù hạn mức chỉ còn 2tr. Test dựng đúng kịch bản: used=8tr, limit=10tr, hồ sơ 5tr → kỳ vọng 2tr; code hiện tại trả 5tr nên FAIL.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_capped_by_remaining_annual_limit():\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK\",\n        items=[ClaimItem(code=\"D001\", service_date=date(2024, 6, 1), cost=Decimal(\"5000000\"))],\n    )\n    used = Decimal(\"8000000\")\n    payout = compute_payout(claim, policy, used=used)\n    assert payout == Decimal(\"2000000\"), f\"Kỳ vọng 2tr còn lại của hạn mức, nhận được {payout}\"\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -37,5 +37,5 @@\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```\n\nLưu ý: nếu tên lớp mục hồ sơ trong `mini_claim.claims` khác `ClaimItem` (ví dụ `Item`), hãy đổi tên lớp trong test cho khớp với mã nguồn hiện có; phần còn lại của test và patch giữ nguyên.",
+    "attempt": 1,
+    "tokens": 8939,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.73,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_j6zj79uw/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:5: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_j6zj79uw/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.12s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.73,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_5juqarx2/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:5: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_5juqarx2/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n=========\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_5juqarx2/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:5: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_5juqarx2/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 51.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

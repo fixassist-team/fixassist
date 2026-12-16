@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.policy import Policy\n\n\ndef test_summarize_report():\n    # Import bên trong để test FAIL đúng lỗi ImportError trên code hiện tại\n    from mini_claim.report import summarize\n\n    claim = Claim(\n        claim_id=\"C-001\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"D01\", service_date=\"2024-03-01\", cost=Decimal(\"100000\"))],\n    )\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"1000000\"),\n    )\n\n    result = summarize(claim, policy)\n    assert result[\"claim_id\"] == \"C-001\"\n    assert result[\"total\"] == \"100,000 VND\"\n    assert result[\"payout\"] == \"80,000 VND\"\n    assert result[\"excluded_facility\"] is False\n",
+    "rationale": "Lỗi: report.py import `is_excluded_facility` từ eligibility, nhưng hàm thực tế tên `is_facility_excluded` → ImportError khi gọi summarize. Test đặt import summarize trong thân test để fail đúng lỗi, patch đổi tên import.```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.policy import Policy\n\n\ndef test_summarize_report():\n    # Import bên trong để test FAIL đúng lỗi ImportError trên code hiện tại\n    from mini_claim.report import summarize\n\n    claim = Claim(\n        claim_id=\"C-001\",\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"D01\", service_date=\"2024-03-01\", cost=Decimal(\"100000\"))],\n    )\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"1000000\"),\n    )\n\n    result = summarize(claim, policy)\n    assert result[\"claim_id\"] == \"C-001\"\n    assert result[\"total\"] == \"100,000 VND\"\n    assert result[\"payout\"] == \"80,000 VND\"\n    assert result[\"excluded_facility\"] is False\n```\n\n```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -4,7 +4,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n```\n\nLưu ý: test giả định `ClaimItem` có các tham số `code`, `service_date`, `cost` và `Policy` có `start`, `end`, `copay_percent`, `annual_limit` như được dùng trong eligibility.py; các giá trị format_vnd/round_vnd theo \"100,000 VND\" / \"80,000 VND\" (điều chỉnh nếu format thực tế khác).",
+    "attempt": 1,
+    "tokens": 2134,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.71,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_b45mhp74/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_b45mhp74/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.72,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_cput82qo/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_cput82qo/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.12s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n=========\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_cput82qo/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, ClaimItem\nE   ImportError: cannot import name 'ClaimItem' from 'mini_claim.claims' (/tmp/fa_wt_cput82qo/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.12s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 6.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

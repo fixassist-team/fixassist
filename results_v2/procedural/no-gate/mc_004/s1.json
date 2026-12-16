@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_004",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "from datetime import date\n\nfrom mini_claim.policy import Policy\n\n\ndef test_coverage_includes_last_day():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2026, 1, 1),\n        end=date(2026, 12, 31),\n        annual_limit=__import__(\"decimal\").Decimal(\"100000000\"),\n        copay_percent=__import__(\"decimal\").Decimal(\"20\"),\n    )\n    assert policy.covers(date(2026, 12, 31)) is True\n",
+    "rationale": "`is_within_coverage` dùng `service_date < end` thay vì `<= end`, nên ngày 31/12/2026 (ngày cuối hợp đồng) bị từ chối. Test tạo Policy kết thúc 2026-12-31 và assert `covers(date(2026,12,31))` là True; patch đổi thành `<=`.\n\n```python\nfrom datetime import date\n\nfrom mini_claim.policy import Policy\n\n\ndef test_coverage_includes_last_day():\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"Nguyen Van A\",\n        start=date(2026, 1, 1),\n        end=date(2026, 12, 31),\n        annual_limit=__import__(\"decimal\").Decimal(\"100000000\"),\n        copay_percent=__import__(\"decimal\").Decimal(\"20\"),\n    )\n    assert policy.covers(date(2026, 12, 31)) is True\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -16,7 +16,7 @@ def _norm_code(code: str) -> str:\n \n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n```",
+    "attempt": 1,
+    "tokens": 1757,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 2.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

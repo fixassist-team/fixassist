@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_12",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_12",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex a827414dc..80ed8d7e5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@ class YoutubeDL(object):\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.YoutubeDL import YoutubeDL\n\n\ndef test_negative_string_format_filters():\n    ydl = YoutubeDL(params={}, auto_init=False)\n\n    # != : format_id!=abc-cba must exclude abc-cba but keep others\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'other'}) is True\n\n    # !^= : must exclude values starting with the given prefix\n    f = ydl._build_format_filter('format_id!^=abc')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'cba-abc'}) is True\n\n    # !$= : must exclude values ending with the given suffix\n    f = ydl._build_format_filter('format_id!$=cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'cba-abc'}) is True\n\n    # !*= : must exclude values containing the given substring\n    f = ydl._build_format_filter('format_id!*=bc-cb')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'xyz'}) is True\n",
+    "rationale": "**Phân tích:** Trong `_build_format_filter`, nhánh phủ định chuỗi viết `op = lambda attr, value: not str_op` — lambda nhận 2 tham số nhưng thân chỉ tham chiếu hàm `str_op` (luôn truthy), nên `not str_op` luôn False → mọi format đều bị loại (hoặc với `!=`, filter luôn trả False). Đúng ra phải là `not str_op(attr, value)`. Test gọi `_build_format_filter('format_id!=abc-cba')` và kiểm tra format `abc-cba` bị loại, format khác được giữ.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.YoutubeDL import YoutubeDL\n\n\ndef test_negative_string_format_filters():\n    ydl = YoutubeDL(params={}, auto_init=False)\n\n    # != : format_id!=abc-cba must exclude abc-cba but keep others\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'other'}) is True\n\n    # !^= : must exclude values starting with the given prefix\n    f = ydl._build_format_filter('format_id!^=abc')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'cba-abc'}) is True\n\n    # !$= : must exclude values ending with the given suffix\n    f = ydl._build_format_filter('format_id!$=cba')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'cba-abc'}) is True\n\n    # !*= : must exclude values containing the given substring\n    f = ydl._build_format_filter('format_id!*=bc-cb')\n    assert f({'format_id': 'abc-cba'}) is False\n    assert f({'format_id': 'xyz'}) is True\n```\n\n```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -819,7 +819,7 @@ class YoutubeDL(object):\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n```\n\n*Lưu ý:* header hunk `@@ -819,7 +819,7 @@` cần",
+    "attempt": 1,
+    "tokens": 23947,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 8.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

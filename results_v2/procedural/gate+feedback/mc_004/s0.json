@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_004",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "from datetime import date\n\nfrom mini_claim.policy import Policy\n\n\ndef test_coverage_includes_end_date():\n    policy = Policy(\n        policy_id=\"P001\",\n        holder=\"Nguyen Van A\",\n        start=date(2026, 1, 1),\n        end=date(2026, 12, 31),\n        annual_limit=__import__(\"decimal\").Decimal(\"100000000\"),\n        copay_percent=__import__(\"decimal\").Decimal(\"20\"),\n    )\n    # Khám ngày 31/12/2026 phải được chi trả vì hợp đồng có hiệu lực đến hết 31/12/2026\n    assert policy.covers(date(2026, 12, 31)) is True\n",
+    "rationale": "`is_within_coverage` dùng `< end` thay vì `<= end`, nên ngày 31/12/2026 (ngày cuối hợp đồng) bị coi là ngoài thời hạn. Test: tạo Policy kết thúc 2026-12-31, assert `covers(date(2026,12,31))` là True — hiện tại trả False.\n\n```python\nfrom datetime import date\n\nfrom mini_claim.policy import Policy\n\n\ndef test_coverage_includes_end_date():\n    policy = Policy(\n        policy_id=\"P001\",\n        holder=\"Nguyen Van A\",\n        start=date(2026, 1, 1),\n        end=date(2026, 12, 31),\n        annual_limit=__import__(\"decimal\").Decimal(\"100000000\"),\n        copay_percent=__import__(\"decimal\").Decimal(\"20\"),\n    )\n    # Khám ngày 31/12/2026 phải được chi trả vì hợp đồng có hiệu lực đến hết 31/12/2026\n    assert policy.covers(date(2026, 12, 31)) is True\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -17,7 +17,7 @@\n def _norm_code(code: str) -> str:\n     return \"\".join(code.split()).upper()\n \n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n```",
+    "attempt": 1,
+    "tokens": 1792,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.63,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_coverage_includes_end_date ________________________\n\n    def test_coverage_includes_end_date():\n        policy = Policy(\n            policy_id=\"P001\",\n            holder=\"Nguyen Van A\",\n            start=date(2026, 1, 1),\n            end=date(2026, 12, 31),\n            annual_limit=__import__(\"decimal\").Decimal(\"100000000\"),\n            copay_percent=__import__(\"decimal\").Decimal(\"20\"),\n        )\n        # Khám ngày 31/12/2026 phải được chi trả vì hợp đồng có hiệu lực đến hết 31/12/2026\n>       assert policy.covers(date(2026, 12, 31)) is True\nE       AssertionError: assert False is True\nE        +  where False = covers(datetime.date(2026, 12, 31))\nE        +    where covers = Policy(policy_id='P001', holder='Nguyen Van A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('100000000'), copay_percent=Decimal('20'), excluded_services=[]).covers\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fixassist_agent.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_coverage_includes_end_date - AssertionEr...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.65,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

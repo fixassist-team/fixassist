@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex 89c07be29..d34ac79a5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,7 @@ class YoutubeDL(object):\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass InnerIE(InfoExtractor):\n    _WORKING = True\n    IE_NAME = 'inner'\n\n    def suitable(self, url):\n        return url == 'inner:url'\n\n    def _real_extract(self, url):\n        return {\n            '_type': 'video',\n            'id': 'inner_id',\n            'title': 'inner title',\n            'formats': [{'url': 'http://example.com/v.mp4', 'ext': 'mp4'}],\n        }\n\n\ndef test_url_transparent_keeps_inner_extractor_fields():\n    ydl = YoutubeDL({'quiet': True}, auto_init=False)\n    ydl.add_info_extractor(InnerIE())\n\n    outer = {\n        '_type': 'url_transparent',\n        'url': 'inner:url',\n        'ie_key': 'Inner',\n        'id': 'outer_id',\n        'title': 'outer title',\n        'extractor': 'outer',\n        'extractor_key': 'Outer',\n    }\n\n    res = ydl.process_ie_result(outer, download=False)\n\n    # id/extractor/extractor_key phải đến từ extractor thật, không bị\n    # ghi đè bởi giá trị của trang ngoài\n    assert res['id'] == 'inner_id'\n    assert res['extractor'] == 'inner'\n    assert res['extractor_key'] == 'Inner'\n    # metadata khác của trang ngoài vẫn được giữ\n    assert res['title'] == 'outer title'\n",
+    "rationale": "## Phân tích\nVới kết quả `_type: url_transparent`, `process_ie_result` gộp metadata của trang nhúng (`ie_result`) đè lên kết quả của extractor thật (`info`) qua `new_result.update(force_properties)`. Vì `force_properties` vẫn giữ `id`, `extractor`, `extractor_key` của trang ngoài, các trường này ghi đè giá trị đúng do extractor thật trả về. Cách sửa: loại `id`, `extractor`, `extractor_key` khỏi `force_properties` (giữ hành vi của upstream).\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass InnerIE(InfoExtractor):\n    _WORKING = True\n    IE_NAME = 'inner'\n\n    def suitable(self, url):\n        return url == 'inner:url'\n\n    def _real_extract(self, url):\n        return {\n            '_type': 'video',\n            'id': 'inner_id',\n            'title': 'inner title',\n            'formats': [{'url': 'http://example.com/v.mp4', 'ext': 'mp4'}],\n        }\n\n\ndef test_url_transparent_keeps_inner_extractor_fields():\n    ydl = YoutubeDL({'quiet': True}, auto_init=False)\n    ydl.add_info_extractor(InnerIE())\n\n    outer = {\n        '_type': 'url_transparent',\n        'url': 'inner:url',\n        'ie_key': 'Inner',\n        'id': 'outer_id',\n        'title': 'outer title',\n        'extractor': 'outer',\n        'extractor_key': 'Outer',\n    }\n\n    res = ydl.process_ie_result(outer, download=False)\n\n    # id/extractor/extractor_key phải đến từ extractor thật, không bị\n    # ghi đè bởi giá trị của trang ngoài\n    assert res['id'] == 'inner_id'\n    assert res['extractor'] == 'inner'\n    assert res['extractor_key'] == 'Inner'\n    # metadata khác của trang ngoài vẫn được giữ\n    assert res['title'] == 'outer title'\n```\n\n```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -905,7 +905,7 @@\n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+ ",
+    "attempt": 2,
+    "tokens": 54810,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.85,
+        "log_tail": "[100%]\n=================================== FAILURES ===================================\n______________ test_url_transparent_keeps_inner_extractor_fields _______________\n\n    def test_url_transparent_keeps_inner_extractor_fields():\n        ydl = YoutubeDL({'quiet': True}, auto_init=False)\n        ydl.add_info_extractor(InnerIE())\n    \n        outer = {\n            '_type': 'url_transparent',\n            'url': 'inner:url',\n            'ie_key': 'Inner',\n            'id': 'outer_id',\n            'title': 'outer title',\n            'extractor': 'outer',\n            'extractor_key': 'Outer',\n        }\n    \n        res = ydl.process_ie_result(outer, download=False)\n    \n        # id/extractor/extractor_key phải đến từ extractor thật, không bị\n        # ghi đè bởi giá trị của trang ngoài\n>       assert res['id'] == 'inner_id'\nE       AssertionError: assert 'outer_id' == 'inner_id'\nE         - inner_id\nE         + outer_id\n\ntest_fixassist_agent.py:40: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_6_7jslbw/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_url_transparent_keeps_inner_extractor_fields\n1 failed, 1 warning in 0.67s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.87,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_o2kcu4nn/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.69s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 77.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

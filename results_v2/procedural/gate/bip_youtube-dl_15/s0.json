@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_15",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_15",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'The bug: js_to_json regex matches `[0-9]+(?={skip}:)` for keys, but floats like `-3.885780586188048e-16` get matched by `[a-zA-Z_][.a-zA-Z_0-9]*`? Actually \"e-16\" part: the regex alternation — number `-3.885780586188048e-16` — the token `[a-zA-Z_][.a-zA-Z_0-9]*` matches \"e-16\"? No, `-` not in class. Let\\'s think: re.sub scans; at \"-3.885780586188048e-16\", first alternative strings don\\'t match; `[a-zA-Z_]...` doesn\\'t match at \\'-\\'. `\\\\b(?:0[xX]...)` no. `[0-9]+(?={skip}:)` no. So no match at \\'-\\'. Then at \\'3\\': `[0-9]+(?=...)` fails. Hmm, then nothing matches... Actually \"e\" matches `[a-zA-Z_][.a-zA-Z_0-9]*` → fix_kv returns \\'\"e\"\\'. So `-3.885780586188048e-16` becomes `-3.885780586188048\"e\"-16` — invalid JSON. Similarly `4.2e1` → `4.2\"e\"1`.\\n\\nFix: add a float regex alternative before the identifier one, and in fix_kv return v unchanged for floats. Actual upstream fix (youtube-dl commit): added\\n\\n```\\n(?P<float>[0-9]+\\\\.[0-9]*(?:[eE][+-]?[0-9]+)?|...)\\n```\\n\\nUpstream patch (commit 07963cf): they added to regex:\\n\\n```\\n{comment}|,(?={skip}[\\\\]}}])|\\n-?\\\\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\\n-?(?:0|[1-9][0-9]*)(?={skip}:)|\\n-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]*)?(?:[eE][+-]?[0-9]+)?\\n```\\n\\nHmm, actual upstream fix for this issue (#13692):\\n\\n```\\n        \\'(?:[^\\'\\\\\"]...\\' ...\\n```\\n\\nLet me recall the real commit \"js_to_json: fix scientific notation\" — it changed regex to:\\n\\n```\\n        \"(?:[^\"\\\\\\\\]*(?:\\\\\\\\\\\\\\\\|\\\\\\\\[\\'\"nurtbfx/\\\\n]))*[^\"\\\\\\\\]*\"|\\n        \\'(?:[^\\'\\\\\\\\]*(?:\\\\\\\\\\\\\\\\|\\\\\\\\[\\'\"nurtbfx/\\\\n]))*[^\\'\\\\\\\\]*\\'|\\n        {comment}|,(?={skip}[\\\\]}}])|\\n        -?\\\\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\\n        (?<![.eEa-zA-Z0-9])[+-]?(?:[0-9]+(?:\\\\.[0-9]*)?|\\\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![a-zA-Z0-9])\\n```\\n\\nSimpler: I\\'ll write my own minimal fix. Add alternative matching floats with exponent, and in fix_kv, if v matches float pattern, return as-is.\\n\\nMinimal approach: add alternative `-?[0-9]+(?:\\\\.[0-9]*",
+    "attempt": 1,
+    "tokens": 43177,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.17,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 62.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

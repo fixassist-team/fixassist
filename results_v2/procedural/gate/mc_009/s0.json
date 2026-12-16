@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -34,7 +34,6 @@\n from mini_claim.money import parse_amount, round_vnd\n \n \n-_NO_DX: list = []\n-\n \n @dataclass\n class LineItem:\n@@ -63,7 +62,7 @@\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_share_diagnoses_with_previous():\n    d1 = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    d2 = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n\n    first = load_claim(d1)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(d2)  # hồ sơ mới, không có chẩn đoán\n    assert second.diagnoses == []\n",
+    "rationale": "Lỗi: `load_claim` dùng `_NO_DX` (list dùng chung) làm giá trị mặc định, nên khi hồ sơ thiếu diagnoses, mọi Claim chia sẻ cùng một list — mã chẩn đoán thêm vào hồ sơ trước \"nhiễm\" sang hồ sơ sau. Mong đợi: mỗi hồ sơ mới có diagnoses rỗng riêng.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_share_diagnoses_with_previous():\n    d1 = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    d2 = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n\n    first = load_claim(d1)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(d2)  # hồ sơ mới, không có chẩn đoán\n    assert second.diagnoses == []\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -34,7 +34,6 @@\n from mini_claim.money import parse_amount, round_vnd\n \n \n-_NO_DX: list = []\n-\n \n @dataclass\n class LineItem:\n@@ -63,7 +62,7 @@\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```",
+    "attempt": 1,
+    "tokens": 1940,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________ test_new_claim_does_not_share_diagnoses_with_previous _____________\n\n    def test_new_claim_does_not_share_diagnoses_with_previous():\n        d1 = {\n            \"claim_id\": \"C1\",\n            \"policy_id\": \"P1\",\n            \"facility_id\": \"F1\",\n            \"items\": [],\n        }\n        d2 = {\n            \"claim_id\": \"C2\",\n            \"policy_id\": \"P1\",\n            \"facility_id\": \"F1\",\n            \"items\": [],\n        }\n    \n        first = load_claim(d1)\n        add_diagnosis(first, \"E11\")\n    \n        second = load_claim(d2)  # hồ sơ mới, không có chẩn đoán\n>       assert second.diagnoses == []\nE       AssertionError: assert ['E11'] == []\nE         \nE         Left contains one more item: 'E11'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:23: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_new_claim_does_not_share_diagnoses_with_previous\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 3.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

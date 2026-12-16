@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_13",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_13",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1,3 +1,5 @@\n+import re\n+\n #!/usr/bin/env python\n # coding: utf-8\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import urljoin\n\n\ndef test_urljoin_absolute_url_with_non_http_scheme():\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n",
+    "rationale": "Hàm `urljoin` chỉ nhận ra URL tuyệt đối có dạng `^(?:https?:)?//`, nên `rtmp://foo.de` bị coi là path tương đối và join vào base → `http://foo.de/a/b/rtmp://foo.de` (thực tế trả về `http://foo.de/a/rtmp://foo.de`). Cần nhận ra mọi URL tuyệt đối có scheme.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import urljoin\n\n\ndef test_urljoin_absolute_url_with_non_http_scheme():\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1,3 +1,5 @@\n+import re\n+\n #!/usr/bin/env python\n # coding: utf-8\n```\n\nSory, để tôi làm đúng định dạng patch thực sự:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1980,7 +1980,7 @@ def base_url(url):\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^(?:[a-zA-Z][\\da-zA-Z.+-]*:)?//', path) or re.match(r'^[a-zA-Z][\\da-zA-Z.+-]*:', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n```\n\nLưu ý: hunk trên chỉ mang tính minh họa vì tôi không đếm được số dòng chính xác. Dưới đây là patch cuối cùng với ngữ cảnh nguyên văn từ mã nguồn đã cho:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1,6 +1,8 @@\n #!/usr/bin/env python\n # coding: utf-8\n \n+import re\n+\n from __future__ import unicode_literals\n```\n\nXin lỗi vì sự lộn xộn trên — `re` đã được import sẵn. Đây là câu trả lời cuối cùng, đúng định dạng:\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import urljoin\n\n\ndef test_urljoin_absolute_url_with_non_http_scheme():\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1979,7 +1979,7 @@ def base",
+    "attempt": 1,
+    "tokens": 36997,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 12.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}
