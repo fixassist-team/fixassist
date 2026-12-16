@@ -112,6 +112,7 @@ def main():
     ap.add_argument("--mode", default="gate+feedback", choices=MODES)
     ap.add_argument("--modes")
     ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--seed-offset", type=int, default=0, help="chạy lượt seed-offset..seed-offset+seeds-1 (chạy song song từng lượt)")
     ap.add_argument("-v", "--verbose", action="count", default=0, help="-v: tiến độ từng bước; -vv: thêm kết quả tool")
     a = ap.parse_args()
     if a.verbose:
@@ -126,7 +127,7 @@ def main():
     for b in bugs:
         for e in engines:
             for m in modes:
-                for s in range(a.seeds):
+                for s in range(a.seed_offset, a.seed_offset + a.seeds):
                     r = run_bug(cfg, b, e, m, s)
                     out = Path(cfg.results_dir) / b.name / f"{e}_{m}_s{s}.json"
                     r.save(out)
