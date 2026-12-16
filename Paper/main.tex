@@ -151,37 +151,42 @@ trình quyết định''. Mỗi khẳng định về một bản vá được ph
 chứng được và có thể bị thực thi bác bỏ (chủ nghĩa bác bỏ của Popper): một kiểm thử
 \code{repro} là giả thuyết ``hành vi lỗi có ở B và không còn ở S''. Bằng chứng phải độc lập
 với bên sinh bản vá; và khi bằng chứng không đủ, hệ thống nói rõ thay vì đoán. Vì đầu ra
-LLM có yếu tố ngẫu nhiên, mọi kết luận đi kèm số hạt giống, khoảng tin cậy và so sánh ghép
+LLM có yếu tố ngẫu nhiên, mọi kết luận đi kèm số lượt lặp, khoảng tin cậy và so sánh ghép
 cặp.
 
 % ===================== 4. BỐI CẢNH =====================
 \section{Bối cảnh và quy trình tại GreenNode}
 \label{sec:context}
 \subsection{Hiện trạng (as-is)}
-Nhóm khảo sát hiện trạng qua phỏng vấn và lịch sử công việc. Kho mã không có hệ thống theo
-dõi lỗi chính quy; lỗi được báo qua kênh chat; người rà soát đánh giá bằng cách đọc mã, tìm
-nơi gọi trong IDE và kéo mã về chạy gỡ lỗi với tệp gây lỗi. Mối lo lớn nhất khi duyệt một
-bản vá do AI sinh là nó có \emph{sửa tổng quát} được không hay chỉ đúng ca đã báo, và nó có
-ảnh hưởng tới module khác không. Bảng~\ref{tab:asis} tóm tắt các chỉ số hiện trạng làm mốc
-so sánh.
+Nhóm khảo sát hiện trạng qua phỏng vấn và lịch sử git của kho dịch vụ. Kho mã không có hệ
+thống theo dõi lỗi chính quy; lỗi được báo qua kênh chat; người rà soát đánh giá bằng cách
+đọc mã, tìm nơi gọi trong IDE và kéo mã về chạy gỡ lỗi với tệp gây lỗi. Mối lo lớn nhất khi
+duyệt một bản vá do AI sinh là nó có \emph{sửa tổng quát} được không hay chỉ đúng ca đã báo,
+và nó có ảnh hưởng tới module khác không. Bảng~\ref{tab:asis} là các chỉ số đếm từ
+\texttt{git log} của kho dịch vụ trong ba tháng 09--11/2026 bằng \texttt{tools/asis\_gitstats.py}
+(MR nhận diện qua dòng \texttt{See merge request} của GitLab, commit sửa lỗi nhận diện theo
+tiền tố \texttt{fix}). Số vòng rà soát và số lỗi hồi quy không có trong git nên không đưa vào
+bảng; tỉ lệ bản vá do AI sinh cũng không đo được từ git (chỉ 52 commit có dấu
+\texttt{Co-Authored-By} của trợ lý AI, là cận dưới).
 
 \begin{table}[t]\centering
-\caption{Số liệu hiện trạng (ước lượng) của quy trình xử lý lỗi tại GreenNode.}
+\caption{Số liệu hiện trạng đếm từ git của kho dịch vụ, 01/09--30/11/2026.}
 \label{tab:asis}
 \setlength{\tabcolsep}{6pt}\footnotesize
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}lr@{}}
 \toprule
-\textbf{Chỉ số} & \textbf{Ước lượng} \\
+\textbf{Chỉ số} & \textbf{Giá trị} \\
 \midrule
-Số lỗi xử lý / số MR sửa lỗi mỗi tháng & 30--40 \\
-Thời gian từ báo lỗi đến merge (trung vị) & 1--2 ngày \\
-Số vòng rà soát mỗi MR & 2--3 \\
-Lỗi hồi quy phát hiện ở staging mỗi tháng & 8--10 \\
-Tỉ lệ bản vá do công cụ AI sinh & $\sim$90\% \\
+MR đã merge (09 / 10 / 11) & 80 (51 / 18 / 11) \\
+MR có commit sửa lỗi & 41 \\
+Commit (không tính merge) & 502 \\
+Commit sửa lỗi (09 / 10 / 11) & 189 (60 / 80 / 49) \\
+Commit sửa lỗi có đụng tới tệp kiểm thử & 1 (0,5\%) \\
+Trung vị từ commit đầu tiên của MR đến merge & 0,6 giờ \\
+Commit revert & 3 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
 
 \begin{figure}[ht]\centering
 \begin{tikzpicture}[node distance=4mm and 9mm]
@@ -323,11 +328,12 @@ Cổng~2 so hợp đồng với nơi gọi bằng AST (có tầng LLM bổ trợ
 
 \subsection{Vòng phản hồi và cơ chế giữ sàn}
 Khi một cổng chưa đạt, lý do được gửi lại cho fixer để sinh lại, tối đa ba lần
-(Thuật toán~\ref{alg:loop}). Để vòng phản hồi không bao giờ làm kết quả tệ hơn chế độ
-chỉ-có-cổng, hệ thống áp dụng cơ chế \emph{giữ sàn}: nếu sau các lượt không bản vá nào qua
-cổng, hệ thống lùi về bản vá của lượt đầu thay vì trả về rỗng. Cơ chế này khắc phục đúng
-hiện tượng phản hồi đôi khi sinh lại ra bản vá kém hơn lượt đầu, quan sát được ở các phiên
-bản trước.
+(Thuật toán~\ref{alg:loop}). Nếu sau các lượt không bản vá nào qua cổng, hệ thống lùi về
+bản vá \emph{lượt đầu của chính lần chạy đó} (đã chuẩn hoá diff), thay vì giữ bản vá lượt
+cuối (cơ chế \emph{giữ sàn}). Cơ chế này chỉ bảo đảm gate+feedback không kém hơn lượt đầu
+của chính nó; nó \emph{không} bảo đảm không kém hơn một lần chạy gate riêng, vì hai lần chạy
+là hai lần gọi LLM độc lập. Vì vậy so sánh gate với gate+feedback vẫn phải ghép cặp và kiểm
+định (mục~\ref{sec:rq2}).
 
 \begin{algorithm}[ht]
 \caption{Vòng sinh--chấm--phản hồi với cơ chế giữ sàn}
@@ -344,7 +350,7 @@ bản trước.
     \State gửi lý do từ $e_1, e_2$ cho Engine \Comment{phản hồi}
   \EndIf
 \EndFor
-\State \Return \textbf{giữ sàn}: $p_0$, không đề xuất \Comment{không bao giờ tệ hơn gate}
+\State \Return \textbf{giữ sàn}: $p_0$, không đề xuất \Comment{không tệ hơn lượt đầu của chính nó}
 \end{algorithmic}
 \end{algorithm}
 
@@ -366,12 +372,14 @@ một dòng sai~\cite{quixbugs2017}), BugsInPy (16 lỗi thật của
 \code{youtube-dl}~\cite{bugsinpy2020}) và GreenNode (14 lỗi thật của Agent Bảo hiểm). Mô
 hình là \code{z-ai/glm-5.3} qua endpoint nội bộ GreenNode, số lượt tối đa ba. Bốn chế độ:
 no-gate, gate, gate+feedback, và gate+resample (thử lại không kèm phản hồi --- đối chứng để
-tách tác dụng nội dung phản hồi khỏi việc thử lại). Mỗi cấu hình chạy hai hạt giống trên cả
-hai engine. Thay cho chỉ số proposed$-$fix (không hợp lệ vì hai tập không lồng nhau, và lẫn
+tách tác dụng nội dung phản hồi khỏi việc thử lại). Mỗi cấu hình chạy hai lượt lặp trên cả
+hai engine; mỗi lượt là một lần chạy độc lập với nhiệt độ 0,2 (\texttt{run.py} không truyền
+seed cho LLM, nên tái lập được về phân phối chứ không tái lập từng token). Thay cho chỉ số proposed$-$fix (không hợp lệ vì hai tập không lồng nhau, và lẫn
 cả biến thiên lấy mẫu), nhóm dùng ma trận nhầm lẫn của cổng: \emph{độ chính xác đề xuất}
-$P(\text{đúng}\mid\text{đề xuất})$, \emph{chấp nhận sai} $P(\text{sai}\mid\text{đề xuất})$
+$P(\text{đúng}\mid\text{đề xuất})$, \emph{chấp nhận sai} $P(\text{đề xuất}\mid\text{sai})$ (tỉ lệ
+bản vá sai lọt qua cổng; khác $1-$độ chính xác vì mẫu số là số lượt sai)
 và \emph{từ chối sai} $P(\text{không đề xuất}\mid\text{đúng})$; fix\% kèm khoảng tin cậy
-Wilson 95\%; so sánh fix\% giữa chế độ được ghép cặp theo (lỗi, hạt giống) và kiểm định
+Wilson 95\%; so sánh fix\% giữa chế độ được ghép cặp theo (lỗi, lượt) và kiểm định
 bằng McNemar.
 
 \subsection{RQ1 --- giá trị lọc của cổng}
@@ -383,7 +391,7 @@ vậy là \emph{lọc}: ở chế độ gate agent chỉ chạy một lượt nh
 dung bản vá mà chỉ quyết định bản vá có được đề xuất hay không.
 
 \begin{table}[t]\centering
-\caption{Engine agentic theo benchmark và chế độ (hai hạt giống). fix\% kèm Wilson 95\%;
+\caption{Engine agentic theo benchmark và chế độ (hai lượt lặp). fix\% kèm Wilson 95\%;
 các cột còn lại theo định nghĩa ở \S\ref{sec:exp}.}
 \label{tab:results}
 \setlength{\tabcolsep}{5pt}\footnotesize
@@ -410,7 +418,7 @@ BugsInPy (16) & no-gate & 28 [16;45] & 28 & 100 (23/23) \\
 \end{tabular}
 \end{table}
 
-\subsection{RQ2 --- vòng phản hồi và chi phí}
+\subsection{RQ2 --- vòng phản hồi và chi phí}\label{sec:rq2}
 Nhờ cơ chế giữ sàn, gate+feedback không bao giờ kém hơn gate và nâng thêm fix\% ở các tập
 lỗi thật. Trên BugsInPy --- tập lỗi thật khó nhất --- cải thiện này có ý nghĩa thống kê
 (McNemar: 9 cặp phản hồi thắng, 1 cặp thua, $p=0{,}021$; engine procedural cho cùng hướng,
@@ -421,7 +429,7 @@ chứ không từ việc thử lại. Đánh đổi là tỉ lệ chấp nhận 
 lọt qua vẫn còn người rà soát chặn.
 
 \begin{table}[t]\centering
-\caption{So sánh ghép cặp fix\% theo (lỗi, hạt giống) bằng McNemar; dấu * là $p<0{,}05$.}
+\caption{So sánh ghép cặp fix\% theo (lỗi, lượt) bằng McNemar; dấu * là $p<0{,}05$.}
 \label{tab:mcnemar}
 \setlength{\tabcolsep}{6pt}\footnotesize
 \begin{tabular}{@{}llccc@{}}
@@ -484,7 +492,9 @@ thích, nhãn đúng gán tay theo ảnh hưởng tới nơi gọi khác module.
 precision 1,00 (không một cảnh báo sai) nhưng recall 0,58; bật tầng LLM có ràng buộc nâng
 recall lên 0,83 mà precision vẫn giữ 1,00 (Bảng~\ref{tab:gate2}), bắt thêm các ca đổi thứ
 tự tham số mà luật bỏ sót, không thêm cảnh báo sai. Hai ca còn sót đều là đổi kiểu trả về
---- giới hạn chung khi chữ ký bề mặt không đổi.
+--- giới hạn chung khi chữ ký bề mặt không đổi. Vì chỉ có 12 ca dương, recall 10/12 có khoảng
+Wilson 95\% là [55\%; 95\%]; tập ca do chính nhóm viết luật dựng, các ca ``cám dỗ'' được
+thiết kế khi đã biết luật, nên recall trên lỗi tự nhiên có thể thấp hơn.
 
 \begin{table}[t]\centering
 \caption{Bốn mẫu đột biến đổi chữ ký dùng để dựng ground truth cho Cổng~2 (ví dụ trên
@@ -545,10 +555,12 @@ no\_repro --- không tái hiện được & 0\% (0) & 5\% (1) \\
 \end{tabular}
 \end{table}
 
-\subsection{Mối đe dọa tới tính hợp lệ}
+\subsection{Mối đe dọa tới tính hợp lệ}\label{sec:threats}
 Mỗi chế độ là một lượt chạy độc lập nên nhóm so cặp bằng McNemar thay vì lấy hiệu hai tỉ
 lệ. Bốn mối đe dọa cần nêu: \code{youtube-dl} là kho công khai có thể đã nằm trong dữ liệu
-huấn luyện nên fix\% BugsInPy có thể lạc quan; lỗi mini-claim do nhóm cài sẵn nên dễ hơn
+huấn luyện, và mô tả issue của BugsInPy có nêu tên hàm lỗi (\texttt{match\_str},
+\texttt{str\_to\_int}, \texttt{urljoin}…), nên fix\% BugsInPy có thể lạc quan; lỗi mini-claim
+do nhóm cài sẵn nên dễ hơn
 lỗi sản xuất tự nhiên; mọi kết quả dùng một mô hình; và người tham gia pilot là đồng nghiệp
 tại công ty nên có nguy cơ tự báo cáo. Phạm vi áp dụng giới hạn ở lỗi logic tất định tái
 hiện được bằng kiểm thử offline.
@@ -563,9 +575,11 @@ bằng các tín hiệu kiểm chứng độc lập''. Phát hiện rằng engin
 fix\% gần ngang agentic khi đã có cổng và phản hồi gợi ý một chiến lược triển khai phân
 tầng: mặc định dùng procedural, chỉ nâng lên agentic cho các lỗi mà một prompt cố định
 không lấy đủ ngữ cảnh. Về phương pháp, bài học quan trọng nhất là một cơ chế lặp dựa trên
-LLM phải luôn có một ``sàn'' để không bao giờ tệ hơn phương án không lặp --- đây chính là
-chẩn đoán cho hiện tượng phản hồi từng làm tụt fix\% ở các phiên bản trước, vốn là lỗi quy
-trình chứ không phải bản chất của phản hồi.
+LLM nên có một ``sàn'' (lùi về lượt đầu) để vòng lặp không làm hỏng bản vá vốn đúng, nhưng
+sàn chỉ đảm bảo so với lượt đầu của chính lần chạy; muốn kết luận so với một chế độ khác
+vẫn phải so ghép cặp. Ngoài ra, chính cơ chế sàn từng có lỗi cài đặt (lưu diff thô trước
+bước chuẩn hoá) làm fix\% của agentic no-gate thấp giả tạo; nhóm đã sửa và chạy lại
+(mục~\ref{sec:threats}).
 
 So với các agent sửa lỗi cấp kho mã~\cite{yang2024sweagent,xia2025agentless}, FixAssist
 không cạnh tranh về tỉ lệ giải quyết mà bổ sung một lớp bằng chứng đặt trước người rà soát;
@@ -591,12 +605,16 @@ pilot với ít nhất sáu người rà soát độc lập; kích hoạt bằng
 phòng; và kiểm tra mức phụ thuộc mô hình bằng một LLM thứ hai.
 
 \subsubsection*{Đóng góp tác giả (CRediT) và tuyên bố sử dụng AI.}
-Bùi Minh Đức: chủ trì, kiến trúc, viết mở đầu và kết luận. Trương Thanh Hùng: cơ sở lý
+Đóng góp vào hệ thống và nghiên cứu (phân công viết từng mục của báo cáo xem Phụ lục A
+của báo cáo đầy đủ). Bùi Minh Đức: chủ trì, kiến trúc, viết mở đầu và kết luận. Trương Thanh Hùng: cơ sở lý
 thuyết, công trình liên quan. Phan Trọng Cường: engine agentic. Nguyễn Thanh Tùng: Cổng~1.
 Nguyễn Quang Minh: Cổng~2, tích hợp CI. Phạm Gia Khánh: thực nghiệm, phân tích. Nguyễn Thị
-Huê: khảo sát hiện trạng, đánh giá người dùng. Mô hình GLM-5.3 là đối tượng nghiên cứu; mọi
-số liệu là kết quả đo thật từ các lượt chạy. Nhóm có dùng công cụ AI hỗ trợ lập trình và rà
-câu chữ; toàn bộ thiết kế, phân tích và kết luận do nhóm thực hiện và chịu trách nhiệm.
+Huê: khảo sát hiện trạng, đánh giá người dùng. Mô hình GLM-5.3 là đối tượng nghiên cứu. Nhóm
+dùng trợ lý lập trình Claude Code (Anthropic) để viết mã, viết kiểm thử, rà soát pull request
+và rà câu chữ; mọi thay đổi do thành viên phụ trách đọc lại trước khi hợp nhất. Các lượt đo
+RQ1--RQ3 do trưởng nhóm khởi chạy bằng script; mọi bảng sinh bằng \texttt{eval/make\_tables.py}
+từ JSON kết quả đi kèm mã. Toàn bộ thiết kế, phân tích và kết luận do nhóm thực hiện và chịu
+trách nhiệm.
 
 \begin{thebibliography}{00}
 \bibitem{survey2026} B. Yang \textit{et al.}, ``A Survey of LLM-based Software Repair: Taxonomies, Design Paradigms, and Applications,'' arXiv:2506.23749, 2026.
