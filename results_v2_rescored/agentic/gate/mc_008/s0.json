@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_008",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_008",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex fe680ca..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_repro():\n    items = [\n        LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 3)),\n        LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 10)),\n    ]\n    out = dedupe_items(items)\n    assert len(out) == 2\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -66,9 +66,10 @@ def total_cost(items: list[LineItem]) -> Decimal:\n def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     \"\"\"Bỏ dòng trùng HOÀN TOÀN (code, service_date, amount, quantity); giữ dòng đầu và thứ tự.\"\"\"\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n     return out\n```",
+    "attempt": 1,
+    "tokens": 32031,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        items = [\n            LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 3)),\n            LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 10)),\n        ]\n        out = dedupe_items(items)\n>       assert len(out) == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Tái khám', amount=Decimal('50000'), service_date=datetime.date(2025, 3, 3), quantity=1)])\n\ntest_fixassist_agent.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 1 == 2\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 20.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_repro():\n    items = [\n        LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 3)),\n        LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 10)),\n    ]\n    out = dedupe_items(items)\n    assert len(out) == 2\n",
+      "rationale": "Patient revisit code KB01 on 3/3 and 10/3 must count as 2 visits, but original dedupes by code alone.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        items = [\n            LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 3)),\n            LineItem(\"KB01\", \"Tái khám\", Decimal(\"50000\"), date(2025, 3, 10)),\n        ]\n        out = dedupe_items(items)\n>       assert len(out) == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Tái khám', amount=Decimal('50000'), service_date=datetime.date(2025, 3, 3), quantity=1)])\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 1 == 2\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_generalize():\n    random.seed(0)\n    for trial in range(10):\n        n = random.randint(0, 12)\n        items = []\n        for _ in range(n):\n            items.append(LineItem(\n                code=random.choice([\"KB01\", \"DT01\", \"XN02\"]),\n                description=\"d\",\n                amount=Decimal(random.choice([10000, 20000, 50000])),\n                service_date=date(2025, random.randint(1, 12), random.randint(1, 28)),\n                quantity=random.randint(1, 3),\n            ))\n        out = dedupe_items(items)\n        ref = []\n        seen = set()\n        for it in items:\n            k = (it.code, it.service_date, it.amount, it.quantity)\n            if k not in seen:\n                seen.add(k)\n                ref.append(it)\n        assert out == ref\n",
+      "rationale": "Compares dedupe_items against an independent reference that dedupes on the full tuple (code, service_date, amount, quantity), keeping first occurrence and order, over many random inputs.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "      items.append(LineItem(\n                    code=random.choice([\"KB01\", \"DT01\", \"XN02\"]),\n                    description=\"d\",\n                    amount=Decimal(random.choice([10000, 20000, 50000])),\n                    service_date=date(2025, random.randint(1, 12), random.randint(1, 28)),\n                    quantity=random.randint(1, 3),\n                ))\n            out = dedupe_items(items)\n            ref = []\n            seen = set()\n            for it in items:\n                k = (it.code, it.service_date, it.amount, it.quantity)\n                if k not in seen:\n                    seen.add(k)\n                    ref.append(it)\n>           assert out == ref\nE           AssertionError: assert [LineItem(cod..., quantity=3)] == [LineItem(cod..., quantity=3)]\nE             \nE             At index 1 diff: LineItem(code='KB01', description='d', amount=Decimal('50000'), service_date=datetime.date(2025, 3, 10), quantity=1) != LineItem(code='DT01', description='d', amount=Decimal('20000'), service_date=datetime.date(2025, 8, 12), quantity=3)\nE             Right contains 3 more items, first extra item: LineItem(code='KB01', description='d', amount=Decimal('50000'), service_date=datetime.date(2025, 5, 18), quantity=3)\nE             Use -v to get more diff\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: assert [LineItem...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_preserve_exact_dupes():\n    a = LineItem(\"KB01\", \"x\", Decimal(\"50000\"), date(2025, 3, 3))\n    b = LineItem(\"KB01\", \"x\", Decimal(\"50000\"), date(2025, 3, 3))\n    out = dedupe_items([a, b])\n    assert out == [a]\n\ndef test_preserve_empty_and_order():\n    assert dedupe_items([]) == []\n    items = [\n        LineItem(\"A\", \"\", Decimal(\"1\"), date(2025, 1, 1)),\n        LineItem(\"B\", \"\", Decimal(\"2\"), date(2025, 1, 2)),\n        LineItem(\"A\", \"\", Decimal(\"1\"), date(2025, 1, 1)),\n    ]\n    out = dedupe_items(items)\n    assert [it.code for it in out] == [\"A\", \"B\"]\n",
+      "rationale": "Fully identical duplicates are still removed, first occurrence kept, order preserved, empty input handled.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

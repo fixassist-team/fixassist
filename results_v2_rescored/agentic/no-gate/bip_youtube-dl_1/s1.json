@@ -1,0 +1,86 @@
+{
+ "bug_id": "bip_youtube-dl_1",
+ "mode": "no-gate",
+ "seed": 1,
+ "patch": {
+  "bug_id": "bip_youtube-dl_1",
+  "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2583,9 +2583,13 @@ def _match_one(filter_part, dct):\n         ''' % '|'.join(map(re.escape, UNARY_OPERATORS.keys())))\n     m = operator_rex.search(filter_part)\n     if m:\n         op = UNARY_OPERATORS[m.group('op')]\n         actual_value = dct.get(m.group('key'))\n-        return op(actual_value)\n+        if isinstance(actual_value, bool):\n+            return actual_value if m.group('op') == '' else not actual_value\n+        return op(actual_value)\n \n     raise ValueError('Invalid filter part %r' % filter_part)\n",
+  "test_code": "from youtube_dl.utils import _match_one\n\ndef test_repro():\n    assert _match_one('is_live', {'is_live': False}) is False\n    assert _match_one('!is_live', {'is_live': False}) is True\n    assert _match_one('is_live', {'is_live': True}) is True\n    assert _match_one('!is_live', {'is_live': True}) is False\n",
+  "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2583,9 +2583,13 @@ def _match_one(filter_part, dct):\n         ''' % '|'.join(map(re.escape, UNARY_OPERATORS.keys())))\n     m = operator_rex.search(filter_part)\n     if m:\n         op = UNARY_OPERATORS[m.group('op')]\n         actual_value = dct.get(m.group('key'))\n-        return op(actual_value)\n+        if isinstance(actual_value, bool):\n+            return actual_value if m.group('op') == '' else not actual_value\n+        return op(actual_value)\n \n     raise ValueError('Invalid filter part %r' % filter_part)\n```",
+  "attempt": 1,
+  "tokens": 47200,
+  "tool_calls": 12
+ },
+ "gate1": null,
+ "gate2": null,
+ "fixed": true,
+ "proposed": true,
+ "seconds": 21.8,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from youtube_dl.utils import _match_one\n\ndef test_repro():\n    assert _match_one('is_live', {'is_live': False}) is False\n    assert _match_one('!is_live', {'is_live': False}) is True\n    assert _match_one('is_live', {'is_live': True}) is True\n    assert _match_one('!is_live', {'is_live': True}) is False\n",
+   "rationale": "Boolean fields must be matched by truthiness: 'is_live' matches only when True, '!is_live' only when False. Original code uses None-checks so False fails both.",
+   "target": "_match_one",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.9,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert _match_one('is_live', {'is_live': False}) is False\nE       AssertionError: assert True is False\nE        +  where True = _match_one('is_live', {'is_live': False})\n\ntest_fa_check_0.py:4: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_wlcw9fuy/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_wlcw9fuy/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert True is False\n1 failed, 2 warnings in 0.72s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "from youtube_dl.utils import _match_one, match_str\n\ndef test_generalize():\n    # property: for boolean values, 'key' == value and '!key' == not value\n    for v in (True, False):\n        assert _match_one('flag', {'flag': v}) is v\n        assert _match_one('!flag', {'flag': v}) is (not v)\n        assert match_str('flag', {'flag': v}) is v\n        assert match_str('!flag', {'flag': v}) is (not v)\n    # missing key: 'key' False, '!key' True (None semantics preserved)\n    assert _match_one('flag', {}) is False\n    assert _match_one('!flag', {}) is True\n    # non-bool falsy values keep None-based semantics\n    assert _match_one('x', {'x': 0}) is True\n    assert _match_one('x', {'x': ''}) is True\n    assert _match_one('!x', {'x': 0}) is False\n",
+   "rationale": "Invariant over both boolean values and via match_str: unary filter on a bool key equals the value itself, negation equals its negation; None and non-bool falsy semantics unchanged.",
+   "target": "_match_one",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.38,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        # property: for boolean values, 'key' == value and '!key' == not value\n        for v in (True, False):\n>           assert _match_one('flag', {'flag': v}) is v\nE           AssertionError: assert True is False\nE            +  where True = _match_one('flag', {'flag': False})\n\ntest_fa_check_1.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: assert True is F...\n1 failed in 0.20s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": "property"
+  },
+  {
+   "kind": "preserve",
+   "code": "from youtube_dl.utils import _match_one, match_str, match_filter_func\n\ndef test_preserve():\n    # comparison operators and string matching unchanged\n    assert _match_one('duration > 10', {'duration': 20}) is True\n    assert _match_one('duration > 10', {'duration': 5}) is False\n    assert _match_one('title = \"abc\"', {'title': 'abc'}) is True\n    assert _match_one('title != \"abc\"', {'title': 'abd'}) is True\n    assert _match_one('duration', {'duration': None}) is False\n    assert _match_one('!duration', {'duration': None}) is True\n    assert match_str('a & !b', {'a': 1, 'b': None}) is True\n    assert match_filter_func('is_live')({'is_live': None}) is not None\n\ndef test_caller():\n    # match_filter_func / match_str call sites still work\n    f = match_filter_func('duration > 100')\n    assert f({'duration': 200, 'title': 'x'}) is None\n    assert 'does not pass filter' in f({'duration': 50, 'title': 'x'})\n",
+   "rationale": "Comparison operators, string matching, None-key unary semantics, and the match_str/match_filter_func callers must keep working.",
+   "target": "_match_one",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.35,
+     "log_tail": "..                                                                       [100%]\n2 passed in 0.17s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": true,
+  "fixed_before": false
+ }
+}

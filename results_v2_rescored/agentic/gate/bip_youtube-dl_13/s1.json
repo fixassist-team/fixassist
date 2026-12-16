@@ -1,0 +1,128 @@
+{
+ "bug_id": "bip_youtube-dl_13",
+ "mode": "gate",
+ "seed": 1,
+ "patch": {
+  "bug_id": "bip_youtube-dl_13",
+  "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1866,11 +1866,14 @@\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n     if not isinstance(base, compat_str) or not re.match(\n             r'^(?:https?:)?//', base):\n         return None\n     return compat_urlparse.urljoin(base, path)\n",
+  "test_code": "from youtube_dl.utils import urljoin\n\n\ndef test_repro():\n    # Bug: urljoin does not recognize absolute URLs whose scheme is not\n    # matched by the narrow http(s)-only regex and must return them unchanged.\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n    # Same failure mode: a scheme-absolute URL that the narrow regex misses\n    # gets rewritten by the stdlib join instead of being returned unchanged.\n    assert urljoin('http://foo.de/a/b/c.txt', 'HTTP://foo.de/x') == 'HTTP://foo.de/x'\n",
+  "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1866,11 +1866,14 @@\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n     if not isinstance(base, compat_str) or not re.match(\n             r'^(?:https?:)?//', base):\n         return None\n     return compat_urlparse.urljoin(base, path)\n```",
+  "attempt": 1,
+  "tokens": 149386,
+  "tool_calls": 18
+ },
+ "gate1": {
+  "runs": [
+   {
+    "state": "B",
+    "passed": false,
+    "returncode": 1,
+    "seconds": 0.96,
+    "log_tail": "=========== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: urljoin does not recognize absolute URLs whose scheme is not\n        # matched by the narrow http(s)-only regex and must return them unchanged.\n        assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n        # Same failure mode: a scheme-absolute URL that the narrow regex misses\n        # gets rewritten by the stdlib join instead of being returned unchanged.\n>       assert urljoin('http://foo.de/a/b/c.txt', 'HTTP://foo.de/x') == 'HTTP://foo.de/x'\nE       AssertionError: assert 'http://foo.de/x' == 'HTTP://foo.de/x'\nE         - HTTP://foo.de/x\nE         + http://foo.de/x\n\ntest_fixassist_agent.py:10: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bfv8pouf/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_bfv8pouf/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 'http://f...\n1 failed, 2 warnings in 0.77s\n"
+   },
+   {
+    "state": "S",
+    "passed": true,
+    "returncode": 0,
+    "seconds": 0.89,
+    "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_k1w2aeeg/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_k1w2aeeg/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.70s\n"
+   }
+  ],
+  "role": "bug_discriminating",
+  "ok": true,
+  "feedback": "",
+  "attempts": 1
+ },
+ "gate2": null,
+ "fixed": false,
+ "proposed": false,
+ "seconds": 97.7,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from youtube_dl.utils import urljoin\n\n\ndef test_repro():\n    # Bug: urljoin does not recognize absolute URLs whose scheme is not\n    # matched by the narrow http(s)-only regex and must return them unchanged.\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n    # Same failure mode: a scheme-absolute URL that the narrow regex misses\n    # gets rewritten by the stdlib join instead of being returned unchanged.\n    assert urljoin('http://foo.de/a/b/c.txt', 'HTTP://foo.de/x') == 'HTTP://foo.de/x'\n",
+   "rationale": "The described bug: urljoin must return an absolute URL with a scheme unchanged. The literal rtmp example already happens to pass through the stdlib join on this Python, but the same defect (regex too narrow to recognize scheme-absolute URLs) is directly observable: 'HTTP://foo.de/x' is mangled to 'http://foo.de/x'. Both assertions hold only once urljoin recognizes scheme-absolute URLs.",
+   "target": "urljoin",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.94,
+     "log_tail": "================ FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: urljoin does not recognize absolute URLs whose scheme is not\n        # matched by the narrow http(s)-only regex and must return them unchanged.\n        assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n        # Same failure mode: a scheme-absolute URL that the narrow regex misses\n        # gets rewritten by the stdlib join instead of being returned unchanged.\n>       assert urljoin('http://foo.de/a/b/c.txt', 'HTTP://foo.de/x') == 'HTTP://foo.de/x'\nE       AssertionError: assert 'http://foo.de/x' == 'HTTP://foo.de/x'\nE         - HTTP://foo.de/x\nE         + http://foo.de/x\n\ntest_fa_check_0.py:10: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_tyttg5_c/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_tyttg5_c/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'http://foo.de...\n1 failed, 2 warnings in 0.75s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.93,
+     "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_ua0umre_/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_ua0umre_/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.74s\n"
+    }
+   ],
+   "valid": true,
+   "role": "bug_discriminating",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "from youtube_dl.utils import urljoin\n\n\ndef test_generalize():\n    # Property: whenever `path` is an absolute URL with a scheme\n    # (scheme[:...]:...), urljoin(base, path) must return `path` unchanged,\n    # regardless of the (http/https) base URL.\n    bases = [\n        'http://foo.de/a/b/c.txt', 'https://foo.de/a/b/c.txt',\n        b'http://foo.de/a/b/c.txt', 'http://foo.de', 'https://bar.de/x/y/',\n    ]\n    paths = [\n        'rtmp://foo.de', 'rtmp://foo.de/a/b', 'rtmp://foo.de?x=1',\n        'rtmp://foo.de#frag', 'ftp://foo.de/x', 'mms://foo.de/x',\n        'rtsp://foo.de/x', 'HTTP://foo.de/x', 'HTTPS://foo.de/x',\n        'HTTP://foo.de', 'svn+ssh://foo.de/x', 's3://bucket/key',\n        'magnet:?xt=1', 'data:text/plain,hi',\n    ]\n    for b in bases:\n        for p in paths:\n            assert urljoin(b, p) == p, (b, p, urljoin(b, p))\n",
+   "rationale": "Invariant over many inputs: any scheme-absolute path must be returned unchanged by urljoin, for any http(s) base (str or bytes). Fails on the original code (e.g. 'HTTP://foo.de/x' is rewritten to 'http://foo.de/x'; with an https base 'HTTPS://foo.de/x' is likewise mangled) and holds for any fix that recognizes scheme-absolute URLs generally, not just the literal rtmp example.",
+   "target": "urljoin",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.36,
+     "log_tail": " [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        # Property: whenever `path` is an absolute URL with a scheme\n        # (scheme[:...]:...), urljoin(base, path) must return `path` unchanged,\n        # regardless of the (http/https) base URL.\n        bases = [\n            'http://foo.de/a/b/c.txt', 'https://foo.de/a/b/c.txt',\n            b'http://foo.de/a/b/c.txt', 'http://foo.de', 'https://bar.de/x/y/',\n        ]\n        paths = [\n            'rtmp://foo.de', 'rtmp://foo.de/a/b', 'rtmp://foo.de?x=1',\n            'rtmp://foo.de#frag', 'ftp://foo.de/x', 'mms://foo.de/x',\n            'rtsp://foo.de/x', 'HTTP://foo.de/x', 'HTTPS://foo.de/x',\n            'HTTP://foo.de', 'svn+ssh://foo.de/x', 's3://bucket/key',\n            'magnet:?xt=1', 'data:text/plain,hi',\n        ]\n        for b in bases:\n            for p in paths:\n>               assert urljoin(b, p) == p, (b, p, urljoin(b, p))\nE               AssertionError: ('http://foo.de/a/b/c.txt', 'HTTP://foo.de/x', 'http://foo.de/x')\nE               assert 'http://foo.de/x' == 'HTTP://foo.de/x'\nE                 - HTTP://foo.de/x\nE                 + http://foo.de/x\n\ntest_fa_check_1.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('http://foo.de/...\n1 failed in 0.19s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.36,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+    }
+   ],
+   "valid": true,
+   "role": "bug_discriminating",
+   "reject_reason": "",
+   "method": "property"
+  },
+  {
+   "kind": "preserve",
+   "code": "from youtube_dl.utils import urljoin\n\n\ndef test_preserve():\n    # existing documented behavior (test/test_utils.py) that must not change\n    assert urljoin('http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(b'http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(b'http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('//foo.de/', '/a/b/c.txt') == '//foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', '//foo.de/a/b/c.txt') == '//foo.de/a/b/c.txt'\n    assert urljoin(None, 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('', 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(['foobar'], 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', None) is None\n    assert urljoin('http://foo.de/', '') is None\n    assert urljoin('http://foo.de/', ['foobar']) is None\n    assert urljoin('http://foo.de/a/b/c.txt', '.././../d.txt') == 'http://foo.de/d.txt'\n",
+   "rationale": "All existing urljoin behaviors from test/test_utils.py (relative/absolute path joining, bytes decoding, protocol-relative URLs with a valid base, None/empty/invalid inputs) must be preserved by the fix.",
+   "target": "urljoin",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.37,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+    },
+    {
+     "state": "S",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.36,
+     "log_tail": "=================================== FAILURES ===================================\n________________________________ test_preserve _________________________________\n\n    def test_preserve():\n        # existing documented behavior (test/test_utils.py) that must not change\n        assert urljoin('http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin(b'http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin('http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin(b'http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin('//foo.de/', '/a/b/c.txt') == '//foo.de/a/b/c.txt'\n        assert urljoin('http://foo.de/', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin('http://foo.de', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin('http://foo.de', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n        assert urljoin('http://foo.de/', 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n>       assert urljoin('http://foo.de/', '//foo.de/a/b/c.txt') == '//foo.de/a/b/c.txt'\nE       AssertionError: assert 'http://foo.de/a/b/c.txt' == '//foo.de/a/b/c.txt'\nE         - //foo.de/a/b/c.txt\nE         + http://foo.de/a/b/c.txt\nE         ? +++++\n\ntest_fa_check_2.py:15: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve - AssertionError: assert 'http://foo...\n1 failed in 0.19s\n"
+    }
+   ],
+   "valid": true,
+   "role": "regressed",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": false,
+  "fixed_before": false
+ }
+}

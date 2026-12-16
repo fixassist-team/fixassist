@@ -1,0 +1,105 @@
+{
+ "bug_id": "qb_flatten",
+ "mode": "no-gate",
+ "seed": 0,
+ "patch": {
+  "bug_id": "qb_flatten",
+  "diff": "--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,7 +1,7 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+  "test_code": "from qbugs.flatten import flatten\n\ndef test_repro():\n    assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\n",
+  "rationale": "```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,7 +1,7 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n```\n",
+  "attempt": 1,
+  "tokens": 32444,
+  "tool_calls": 10
+ },
+ "gate1": null,
+ "gate2": null,
+ "fixed": true,
+ "proposed": true,
+ "seconds": 12.9,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from qbugs.flatten import flatten\n\ndef test_repro():\n    assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\n",
+   "rationale": "Docstring example: flatten must yield the non-list objects; original code yields generators for non-list elements.",
+   "target": "flatten",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.61,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\nE       assert [<generator o...7f9d13861e00>] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f9d13861f50> != 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [<generator o...7f9d13861e00>]...\n1 failed in 0.03s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "import random\nfrom qbugs.flatten import flatten\n\ndef ref(arr):\n    out = []\n    stack = [arr]\n    while stack:\n        cur = stack.pop()\n        for x in cur:\n            if isinstance(x, list):\n                stack.append(x)\n            else:\n                out.append(x)\n    return out[::-1]\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        [],\n        [[]],\n        [1, 2, 3],\n        [[1], [2], [3]],\n        [[], [[]], [[], []]],\n        [1, [2, [3, [4, [5]]]], 6],\n        [\"a\", [\"b\", [\"c\"]], 1.5, None, (1, 2), {\"k\": 1}],\n        [[[[\"deep\"]]],\n         [1, [2, [3, []]]]],\n    ]\n    for _ in range(20):\n        n = random.randint(0, 8)\n        cases.append([random.randint(0, 3) if random.random() < 0.5\n                      else [random.randint(0, 3)] for _ in range(n)])\n    for c in cases:\n        assert list(flatten(c)) == ref(c), c\n",
+   "rationale": "Compares flatten against an independent iterative reference over many nested/flat/empty inputs; original yields generators for non-list elements and fails.",
+   "target": "flatten",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.61,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            [],\n            [[]],\n            [1, 2, 3],\n            [[1], [2], [3]],\n            [[], [[]], [[], []]],\n            [1, [2, [3, [4, [5]]]], 6],\n            [\"a\", [\"b\", [\"c\"]], 1.5, None, (1, 2), {\"k\": 1}],\n            [[[[\"deep\"]]],\n             [1, [2, [3, []]]]],\n        ]\n        for _ in range(20):\n            n = random.randint(0, 8)\n            cases.append([random.randint(0, 3) if random.random() < 0.5\n                          else [random.randint(0, 3)] for _ in range(n)])\n        for c in cases:\n>           assert list(flatten(c)) == ref(c), c\nE           AssertionError: [1, 2, 3]\nE           assert [<generator o...7f087ca72030>] == [3, 2, 1]\nE             \nE             At index 0 diff: <generator object flatten at 0x7f087ca71e70> != 3\nE             Use -v to get more diff\n\ntest_fa_check_1.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: [1, 2, 3]\n1 failed in 0.03s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": "differential"
+  },
+  {
+   "kind": "preserve",
+   "code": "from qbugs.flatten import flatten\n\ndef test_preserve_nested():\n    # fully nested-list inputs already worked on original code\n    assert list(flatten([[1, [2, 3]], [[4]], []])) == [1, 2, 3, 4]\n    assert list(flatten([])) == []\n    assert list(flatten([[], [[]]])) == []\n    g = flatten([[1], 2])\n    assert iter(g) is g  # returns a generator\n",
+   "rationale": "Behavior on inputs consisting only of lists (and empties) is already correct and must not change; flatten returns a generator.",
+   "target": "flatten",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.63,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_preserve_nested _____________________________\n\n    def test_preserve_nested():\n        # fully nested-list inputs already worked on original code\n>       assert list(flatten([[1, [2, 3]], [[4]], []])) == [1, 2, 3, 4]\nE       assert [<generator o...7f8310816260>] == [1, 2, 3, 4]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f83108160a0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_nested - assert [<generator o...7f83...\n1 failed in 0.03s\n"
+    }
+   ],
+   "valid": false,
+   "role": "",
+   "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nenerator object flatten at 0x7f83108160a0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_nested - assert [<generator o...7f83...\n1 failed in 0.03s\n",
+   "method": ""
+  },
+  {
+   "kind": "preserve",
+   "code": "from qbugs.flatten import flatten\n\ndef test_preserve_nested():\n    # empty structures and generator-ness already work on original code\n    assert list(flatten([])) == []\n    assert list(flatten([[], [[]]])) == []\n    g = flatten([[1], 2])\n    assert iter(g) is g  # returns a generator\n",
+   "rationale": "Empty inputs and the fact that flatten returns a generator already hold on the original code and must not change.",
+   "target": "flatten",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.65,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": true,
+  "fixed_before": false
+ }
+}

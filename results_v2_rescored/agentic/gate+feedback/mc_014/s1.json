@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "import importlib\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\n\n\ndef _claim(facility=\"BV-001\"):\n    return Claim(\"C1\", \"P1\", facility, [\n        LineItem(\"DVT\", \"kham\", Decimal(\"100000\"), date(2024, 1, 10), 2),\n    ])\n\n\ndef _policy():\n    return Policy(\"P1\", \"Nguyen Van A\", date(2024, 1, 1), date(2024, 12, 31),\n                  Decimal(\"50000000\"), Decimal(\"20\"))\n\n\ndef test_report_importable_and_summarize_works():\n    report = importlib.import_module(\"mini_claim.report\")\n    out = report.summarize(_claim(), _policy())\n    assert out[\"claim_id\"] == \"C1\"\n    assert out[\"excluded_facility\"] is False\n",
+    "rationale": "```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n@@ -15,6 +15,6 @@ def summarize(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> dict\n     return {\n         \"claim_id\": claim.claim_id,\n         \"total\": format_vnd(total_cost(claim.items)),\n         \"payout\": format_vnd(compute_payout(claim, policy, used)),\n         \"excluded_facility\": excluded(claim.facility_id),\n     }\n```",
+    "attempt": 1,
+    "tokens": 54009,
+    "tool_calls": 13
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "orks __________________\n\n    def test_report_importable_and_summarize_works():\n>       report = importlib.import_module(\"mini_claim.report\")\n\ntest_fixassist_agent.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n<frozen importlib._bootstrap>:1050: in _gcd_import\n    ???\n<frozen importlib._bootstrap>:1027: in _find_and_load\n    ???\n<frozen importlib._bootstrap>:1006: in _find_and_load_unlocked\n    ???\n<frozen importlib._bootstrap>:688: in _load_unlocked\n    ???\n<frozen importlib._bootstrap_external>:883: in exec_module\n    ???\n<frozen importlib._bootstrap>:241: in _call_with_frames_removed\n    ???\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_g56glww_/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_report_importable_and_summarize_works - ...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 23.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import importlib\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\n\n\ndef _claim(facility=\"BV-001\"):\n    return Claim(\"C1\", \"P1\", facility, [\n        LineItem(\"DVT\", \"kham\", Decimal(\"100000\"), date(2024, 1, 10), 2),\n    ])\n\n\ndef _policy():\n    return Policy(\"P1\", \"Nguyen Van A\", date(2024, 1, 1), date(2024, 12, 31),\n                  Decimal(\"50000000\"), Decimal(\"20\"))\n\n\ndef test_report_importable_and_summarize_works():\n    report = importlib.import_module(\"mini_claim.report\")\n    out = report.summarize(_claim(), _policy())\n    assert out[\"claim_id\"] == \"C1\"\n    assert out[\"excluded_facility\"] is False\n",
+      "rationale": "Bug: importing mini_claim.report raises ImportError (wrong name is_excluded_facility). The test imports the module inside the test and asserts summarize works; fails on original code with the ImportError, passes after the fix.",
+      "target": "mini_claim.report",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "ize_works __________________\n\n    def test_report_importable_and_summarize_works():\n>       report = importlib.import_module(\"mini_claim.report\")\n\ntest_fa_check_0.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n<frozen importlib._bootstrap>:1050: in _gcd_import\n    ???\n<frozen importlib._bootstrap>:1027: in _find_and_load\n    ???\n<frozen importlib._bootstrap>:1006: in _find_and_load_unlocked\n    ???\n<frozen importlib._bootstrap>:688: in _load_unlocked\n    ???\n<frozen importlib._bootstrap_external>:883: in exec_module\n    ???\n<frozen importlib._bootstrap>:241: in _call_with_frames_removed\n    ???\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_e5rrh0e0/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_report_importable_and_summarize_works - Impor...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.68,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import importlib\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import is_facility_excluded\nfrom mini_claim.policy import Policy\n\n\ndef _claim(facility):\n    return Claim(\"C1\", \"P1\", facility, [\n        LineItem(\"DVT\", \"kham\", Decimal(\"100000\"), date(2024, 1, 10), 2),\n    ])\n\n\ndef _policy():\n    return Policy(\"P1\", \"A\", date(2024, 1, 1), date(2024, 12, 31),\n                  Decimal(\"50000000\"), Decimal(\"20\"))\n\n\ndef test_excluded_flag_matches_eligibility():\n    report = importlib.import_module(\"mini_claim.report\")\n    for facility in [\"BV-X01\", \"bv-x01\", \" BV X01 \", \"PK-Z99\", \"BV-001\", \"\", \"  \", \"bv-z99\", \"BV-X011\", \"pk z 99\"]:\n        out = report.summarize(_claim(facility), _policy())\n        assert out[\"excluded_facility\"] == is_facility_excluded(facility), facility\n",
+      "rationale": "After the fix, report's excluded flag must equal the real eligibility.is_facility_excluded for many facility ids (case/whitespace variants, excluded and non-excluded, empty). Fails on original code (ImportError), and an overfit patch that hardcodes values cannot pass all inputs.",
+      "target": "mini_claim.report.summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "eligibility ____________________\n\n    def test_excluded_flag_matches_eligibility():\n>       report = importlib.import_module(\"mini_claim.report\")\n\ntest_fa_check_1.py:22: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n<frozen importlib._bootstrap>:1050: in _gcd_import\n    ???\n<frozen importlib._bootstrap>:1027: in _find_and_load\n    ???\n<frozen importlib._bootstrap>:1006: in _find_and_load_unlocked\n    ???\n<frozen importlib._bootstrap>:688: in _load_unlocked\n    ???\n<frozen importlib._bootstrap_external>:883: in exec_module\n    ???\n<frozen importlib._bootstrap>:241: in _call_with_frames_removed\n    ???\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_e5rrh0e0/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_excluded_flag_matches_eligibility - ImportErr...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from mini_claim.eligibility import is_facility_excluded\n\n\ndef test_is_facility_excluded_unchanged():\n    assert is_facility_excluded(\"BV-X01\") is True\n    assert is_facility_excluded(\"bv-x01\") is True\n    assert is_facility_excluded(\" BV-X01 \") is True\n    assert is_facility_excluded(\"PK-Z99\") is True\n    assert is_facility_excluded(\"BV-001\") is False\n    assert is_facility_excluded(\"\") is False\n    assert is_facility_excluded(\"BV-X011\") is False\n    assert is_facility_excluded(\"BVX01\") is False\n",
+      "rationale": "The patch only renames the import in report.py; eligibility.is_facility_excluded behavior (case-insensitive, whitespace-stripped membership in EXCLUDED_FACILITIES) must stay unchanged.",
+      "target": "mini_claim.eligibility.is_facility_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.69,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

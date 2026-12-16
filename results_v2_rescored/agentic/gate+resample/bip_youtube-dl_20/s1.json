@@ -1,0 +1,128 @@
+{
+  "bug_id": "bip_youtube-dl_20",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_20",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 39860e9d1..1896b676b 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -365,9 +365,9 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n",
+    "test_code": "from youtube_dl.utils import get_elements_by_attribute\n\ndef test_repro():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -365,11 +365,11 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     retlist = []\n     for m in re.finditer(r'''(?xs)\n         <([a-zA-Z0-9:._-]+)\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n          \\s+%s=['\"]?%s['\"]?\n-         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*'))*?\n+         (?:\\s+[a-zA-Z0-9:._-]+(?:=[a-zA-Z0-9:._-]*|=\"[^\"]*\"|='[^']*')?)*?\n         \\s*>\n         (?P<content>.*?)\n         </\\1>\n     ''' % (re.escape(attribute), value), html):\n         res = m.group('content')\n```\n\nThe bug: the regex required every attribute to have a value (`=` mandatory), so valueless attributes like `itemscope` prevented matching. Making the value part optional fixes it.",
+    "attempt": 1,
+    "tokens": 46831,
+    "tool_calls": 13
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.87,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       AssertionError: assert [] == ['foo']\nE         Right contains one more item: 'foo'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:5: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bemmf85f/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert [] == ['f...\n1 failed, 1 warning in 0.69s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.83,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_8dx__h6q/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.65s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 24.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import get_elements_by_attribute\n\ndef test_repro():\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\n",
+      "rationale": "Bug: valueless attributes (e.g. itemscope) after the target attribute prevent matching; original returns [].",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.8,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        html = '<div itemprop=\"author\" itemscope>foo</div>'\n>       assert get_elements_by_attribute('itemprop', 'author', html) == ['foo']\nE       AssertionError: assert [] == ['foo']\nE         Right contains one more item: 'foo'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:5: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_ctu2mywy/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert [] == ['foo']\n1 failed, 1 warning in 0.63s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.76,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_2_7onq7k/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.59s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl.utils import get_elements_by_attribute\n\n# Property: for tags whose target attribute is present, a valueless attribute\n# anywhere (before or after) must not prevent the match.\nCASES = [\n    ('itemprop', 'author', '<div itemprop=\"author\" itemscope>foo</div>', ['foo']),\n    ('itemprop', 'author', '<div itemscope itemprop=\"author\">bar</div>', ['bar']),\n    ('itemprop', 'author', '<span itemprop=\"author\" itemscope itemtype=\"x\">baz</span>', ['baz']),\n    ('class', 'a', '<p class=\"a\" disabled>hi</p>', ['hi']),\n    ('class', 'a', '<p disabled class=\"a\">hi</p>', ['hi']),\n    ('data-x', 'v', '<i data-x=\"v\" hidden>1</i><i data-x=\"v\">2</i>', ['1', '2']),\n    ('itemprop', 'author', '<div itemprop=\"author\" itemscope>foo</div><div itemprop=\"author\">qux</div>', ['foo', 'qux']),\n    ('itemprop', 'author', '<div itemprop=\"author\">only</div>', ['only']),\n]\n\ndef test_valueless_attr_property():\n    for attr, val, html, expected in CASES:\n        got = get_elements_by_attribute(attr, val, html)\n        assert got == expected, (html, got, expected)\n",
+      "rationale": "Same failure mode over many inputs: valueless attributes before or after the target attribute must not prevent matching; also multiple tags and normal tags still match.",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.34,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_valueless_attr_property _________________________\n\n    def test_valueless_attr_property():\n        for attr, val, html, expected in CASES:\n            got = get_elements_by_attribute(attr, val, html)\n>           assert got == expected, (html, got, expected)\nE           AssertionError: ('<div itemprop=\"author\" itemscope>foo</div>', [], ['foo'])\nE           assert [] == ['foo']\nE             Right contains one more item: 'foo'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_valueless_attr_property - AssertionError: ('<...\n1 failed in 0.17s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import get_elements_by_attribute, get_element_by_class\n\ndef test_preserve_normal():\n    html = '<div class=\"a\">x</div><div class=\"b\">y</div>'\n    assert get_elements_by_attribute('class', 'a', html) == ['x']\n    assert get_elements_by_attribute('class', 'b', html) == ['y']\n    assert get_elements_by_attribute('class', 'c', html) == []\n    assert get_element_by_class('a', html) == 'x'\n    # attributes with values before/after target\n    html2 = '<div id=\"i\" class=\"a\" data-b=\"c\">z</div>'\n    assert get_elements_by_attribute('class', 'a', html2) == ['z']\n    # no match when attribute absent\n    assert get_elements_by_attribute('itemprop', 'author', '<div>none</div>') == []\n    # single-quoted and unquoted values\n    assert get_elements_by_attribute('class', 'a', \"<div class='a'>q</div>\") == ['q']\n    assert get_elements_by_attribute('class', 'a', '<div class=a>u</div>') == ['u']\n",
+      "rationale": "Existing correct behavior: normal matching with quoted/unquoted values, attributes with values around the target, no-match cases, and the get_element_by_class wrapper must be unchanged.",
+      "target": "get_elements_by_attribute",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

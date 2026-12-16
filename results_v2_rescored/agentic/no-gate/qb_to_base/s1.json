@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_to_base",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_to_base",
+    "diff": "--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -6,7 +6,7 @@ def to_base(num, b):\n     alphabet = string.digits + string.ascii_uppercase\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n",
+    "test_code": "from qbugs.to_base import to_base\n\ndef test_repro():\n    assert to_base(31, 16) == '1F'\n    assert to_base(10, 2) == '1010'\n",
+    "rationale": "The bug: digits are appended in reverse order. Fix by prepending each digit.\n\n```diff\n--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -6,7 +6,7 @@ def to_base(num, b):\n     alphabet = string.digits + string.ascii_uppercase\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n```",
+    "attempt": 1,
+    "tokens": 25507,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 11.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.to_base import to_base\n\ndef test_repro():\n    assert to_base(31, 16) == '1F'\n    assert to_base(10, 2) == '1010'\n",
+      "rationale": "Original code prepends digits in reverse order, so to_base(31,16) returns 'F1' instead of '1F'.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert to_base(31, 16) == '1F'\nE       AssertionError: assert 'F1' == '1F'\nE         \nE         - 1F\nE         + F1\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'F1' == '1F'\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.to_base import to_base\n\ndef ref(num, b):\n    digs = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    if num == 0:\n        return \"0\"\n    out = \"\"\n    while num:\n        out = digs[num % b] + out\n        num //= b\n    return out\n\ndef test_generalize():\n    random.seed(0)\n    cases = [(1,2),(35,36),(36,36),(100,7),(255,16),(123456,36),(999999,10)]\n    cases += [(random.randint(1,10**9), random.randint(2,36)) for _ in range(50)]\n    for num, b in cases:\n        assert to_base(num, b) == ref(num, b), (num, b)\n",
+      "rationale": "Compares to_base against an independent reference implementation over many num/base pairs, blocking overfit fixes.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [(1,2),(35,36),(36,36),(100,7),(255,16),(123456,36),(999999,10)]\n        cases += [(random.randint(1,10**9), random.randint(2,36)) for _ in range(50)]\n        for num, b in cases:\n>           assert to_base(num, b) == ref(num, b), (num, b)\nE           AssertionError: (36, 36)\nE           assert '01' == '10'\nE             \nE             - 10\nE             + 01\n\ntest_fa_check_1.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (36, 36)\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.to_base import to_base\n\ndef test_preserve():\n    # single-digit results are unaffected by the ordering bug\n    for num in range(1, 36):\n        assert to_base(num, 36) == \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"[num]\n    assert to_base(5, 10) == '5'\n    assert to_base(1, 2) == '1'\n",
+      "rationale": "Single-digit conversions are already correct and must remain unchanged.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}
