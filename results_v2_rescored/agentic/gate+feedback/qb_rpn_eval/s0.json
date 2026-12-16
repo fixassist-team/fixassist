@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n    assert rpn_eval([10.0, 4.0, '-']) == 6.0\n",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,12 +14,12 @@\n     for token in tokens:\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n```",
+    "attempt": 1,
+    "tokens": 22677,
+    "tool_calls": 7
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 0.25 == 4.0\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 14.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n    assert rpn_eval([10.0, 4.0, '-']) == 6.0\n",
+      "rationale": "Docstring example and subtraction show operand order bug: non-commutative ops give wrong results.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 0.25 == 4.0\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.rpn_eval import rpn_eval\n\ndef _ref(tokens):\n    stack = []\n    for t in tokens:\n        if isinstance(t, float):\n            stack.append(t)\n        else:\n            b = stack.pop()\n            a = stack.pop()\n            stack.append({'+': lambda a, b: a + b, '-': lambda a, b: a - b,\n                          '*': lambda a, b: a * b, '/': lambda a, b: a / b}[t](a, b))\n    return stack.pop()\n\ndef test_generalize_differential():\n    random.seed(0)\n    ops = ['+', '-', '*', '/']\n    for _ in range(200):\n        n = random.randint(2, 6)\n        tokens = []\n        vals = [random.uniform(-10, 10) or 1.0 for _ in range(n)]\n        vals = [v if v != 0 else 1.0 for v in vals]\n        tokens.append(vals[0])\n        tokens.append(vals[1])\n        for _ in range(n - 2):\n            tokens.append(random.choice(ops))\n            tokens.append(vals[_ + 2] if _ + 2 < len(vals) else 1.0)\n        # build valid RPN: numbers then operators count = n-1\n        tokens = [vals[0], vals[1]]\n        for i in range(2, n):\n            tokens.append(vals[i])\n            tokens.append(random.choice(ops))\n        assert rpn_eval(tokens) == _ref(tokens), tokens\n",
+      "rationale": "Compares rpn_eval against an independent reference RPN evaluator over many random valid expressions with all four operators, catching operand-order errors generally.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "e_differential():\n        random.seed(0)\n        ops = ['+', '-', '*', '/']\n        for _ in range(200):\n            n = random.randint(2, 6)\n            tokens = []\n            vals = [random.uniform(-10, 10) or 1.0 for _ in range(n)]\n            vals = [v if v != 0 else 1.0 for v in vals]\n            tokens.append(vals[0])\n            tokens.append(vals[1])\n            for _ in range(n - 2):\n                tokens.append(random.choice(ops))\n                tokens.append(vals[_ + 2] if _ + 2 < len(vals) else 1.0)\n            # build valid RPN: numbers then operators count = n-1\n            tokens = [vals[0], vals[1]]\n            for i in range(2, n):\n                tokens.append(vals[i])\n                tokens.append(random.choice(ops))\n>           assert rpn_eval(tokens) == _ref(tokens), tokens\nE           AssertionError: [5.159088058806049, -1.5885683833831, -4.821664994140733, '-', 0.22549442737217085, '-', ...]\nE           assert -6.575878804921534 == -5.718405915391121\nE            +  where -6.575878804921534 = rpn_eval([5.159088058806049, -1.5885683833831, -4.821664994140733, '-', 0.22549442737217085, '-', ...])\nE            +  and   -5.718405915391121 = _ref([5.159088058806049, -1.5885683833831, -4.821664994140733, '-', 0.22549442737217085, '-', ...])\n\ntest_fa_check_1.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: [5....\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_preserve():\n    assert rpn_eval([2.0, 3.0, '+']) == 5.0\n    assert rpn_eval([2.0, 3.0, '*']) == 6.0\n    assert rpn_eval([7.0]) == 7.0\n    assert rpn_eval([1.0, 2.0, 3.0, '*', '+']) == 7.0\n",
+      "rationale": "Commutative ops, single value, and nested expressions already work correctly and must not change.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

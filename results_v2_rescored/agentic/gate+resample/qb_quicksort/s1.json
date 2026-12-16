@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_quicksort",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_quicksort",
+    "diff": "diff --git a/qbugs/quicksort.py b/qbugs/quicksort.py\nindex be7a1a3..2265165 100644\n--- a/qbugs/quicksort.py\n+++ b/qbugs/quicksort.py\n@@ -3,7 +3,7 @@ def quicksort(arr):\n         return []\n \n     pivot = arr[0]\n-    lesser = quicksort([x for x in arr[1:] if x < pivot])\n+    lesser = quicksort([x for x in arr[1:] if x <= pivot])\n     greater = quicksort([x for x in arr[1:] if x > pivot])\n     return lesser + [pivot] + greater\n \n",
+    "test_code": "from qbugs.quicksort import quicksort\n\ndef test_repro_duplicates():\n    assert quicksort([3, 1, 3, 2]) == [1, 2, 3, 3]\n",
+    "rationale": "```diff\n--- a/qbugs/quicksort.py\n+++ b/qbugs/quicksort.py\n@@ -1,9 +1,9 @@\n def quicksort(arr):\n     if not arr:\n         return []\n \n     pivot = arr[0]\n-    lesser = quicksort([x for x in arr[1:] if x < pivot])\n+    lesser = quicksort([x for x in arr[1:] if x <= pivot])\n     greater = quicksort([x for x in arr[1:] if x > pivot])\n     return lesser + [pivot] + greater\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 30115,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_repro_duplicates _____________________________\n\n    def test_repro_duplicates():\n>       assert quicksort([3, 1, 3, 2]) == [1, 2, 3, 3]\nE       assert [1, 2, 3] == [1, 2, 3, 3]\nE         \nE         Right contains one more item: 3\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_duplicates - assert [1, 2, 3] == [...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 16.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.quicksort import quicksort\n\ndef test_repro_duplicates():\n    assert quicksort([3, 1, 3, 2]) == [1, 2, 3, 3]\n",
+      "rationale": "Original code drops elements equal to the pivot (uses x < pivot for lesser), so duplicates are lost. With duplicates present the output is not a permutation of the input.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_repro_duplicates _____________________________\n\n    def test_repro_duplicates():\n>       assert quicksort([3, 1, 3, 2]) == [1, 2, 3, 3]\nE       assert [1, 2, 3] == [1, 2, 3, 3]\nE         \nE         Right contains one more item: 3\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_duplicates - assert [1, 2, 3] == [1, 2,...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom collections import Counter\nfrom qbugs.quicksort import quicksort\n\ndef test_sorted_permutation_many_inputs():\n    random.seed(0)\n    cases = [\n        [], [1], [0], [-5], [2, 2, 2, 2],\n        [5, 4, 3, 2, 1], [1, 1, 2, 2, 1],\n        [-1, -1, 0, -1, 3, 3],\n        [1000000, -1000000, 0, 1000000],\n    ]\n    for _ in range(20):\n        cases.append([random.randint(-10, 10) for _ in range(random.randint(0, 15))])\n    for arr in cases:\n        out = quicksort(list(arr))\n        assert Counter(out) == Counter(arr), (arr, out)\n        assert out == sorted(out), (arr, out)\n",
+      "rationale": "For any correct sort, the output must be a permutation of the input (same multiset) and non-decreasing. The buggy code loses elements equal to the pivot, violating the permutation invariant on many inputs with duplicates.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_sorted_permutation_many_inputs ______________________\n\n    def test_sorted_permutation_many_inputs():\n        random.seed(0)\n        cases = [\n            [], [1], [0], [-5], [2, 2, 2, 2],\n            [5, 4, 3, 2, 1], [1, 1, 2, 2, 1],\n            [-1, -1, 0, -1, 3, 3],\n            [1000000, -1000000, 0, 1000000],\n        ]\n        for _ in range(20):\n            cases.append([random.randint(-10, 10) for _ in range(random.randint(0, 15))])\n        for arr in cases:\n            out = quicksort(list(arr))\n>           assert Counter(out) == Counter(arr), (arr, out)\nE           AssertionError: ([2, 2, 2, 2], [2])\nE           assert Counter({2: 1}) == Counter({2: 4})\nE             \nE             Differing items:\nE             {2: 1} != {2: 4}\nE             Use -v to get more diff\n\ntest_fa_check_1.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sorted_permutation_many_inputs - AssertionErr...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.quicksort import quicksort\n\ndef test_preserve_distinct_and_edges():\n    assert quicksort([]) == []\n    assert quicksort([7]) == [7]\n    assert quicksort([3, 1, 2]) == [1, 2, 3]\n    assert quicksort([1, 2, 3, 4]) == [1, 2, 3, 4]\n    assert quicksort([9, 8, 7, 6, 5]) == [5, 6, 7, 8, 9]\n    assert quicksort([-3, -1, -2]) == [-3, -2, -1]\n    assert quicksort([0, -1, 1]) == [-1, 0, 1]\n",
+      "rationale": "Behavior on empty, single-element, distinct-element, and negative inputs is already correct and must not change.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

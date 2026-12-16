@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,11 +3,11 @@\n     if not a or not b:\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n",
+    "test_code": "from qbugs.longest_common_subsequence import longest_common_subsequence as lcs\n\ndef test_repro():\n    # matching a char must consume it from both strings\n    assert lcs('ee', 'e') == 'e'\n    assert lcs('headache', 'pentadactyl') == 'eadac'\n",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,11 +3,11 @@\n     if not a or not b:\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n```",
+    "attempt": 1,
+    "tokens": 36595,
+    "tool_calls": 10
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 16.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.longest_common_subsequence import longest_common_subsequence as lcs\n\ndef test_repro():\n    # matching a char must consume it from both strings\n    assert lcs('ee', 'e') == 'e'\n    assert lcs('headache', 'pentadactyl') == 'eadac'\n",
+      "rationale": "Original code fails to advance b after a match, so it can reuse the same character of b twice, producing a result longer than any valid common subsequence (e.g. 'ee' for ('ee','e')).",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # matching a char must consume it from both strings\n>       assert lcs('ee', 'e') == 'e'\nE       AssertionError: assert 'ee' == 'e'\nE         \nE         - e\nE         + ee\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'ee' == 'e'\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import itertools\nfrom qbugs.longest_common_subsequence import longest_common_subsequence as lcs\n\n\ndef ref_lcs_len(a, b):\n    # independent DP for the LCS length only\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(m):\n        for j in range(n):\n            if a[i] == b[j]:\n                dp[i + 1][j + 1] = dp[i][j] + 1\n            else:\n                dp[i + 1][j + 1] = max(dp[i][j + 1], dp[i + 1][j])\n    return dp[m][n]\n\n\ndef is_subseq(s, t):\n    it = iter(t)\n    return all(c in it for c in s)\n\n\ndef test_lcs_property_many_inputs():\n    import random\n    random.seed(0)\n    cases = [\n        ('', ''), ('', 'abc'), ('abc', ''), ('a', 'a'), ('a', 'b'),\n        ('ee', 'e'), ('abc', 'abc'), ('abcde', 'ace'),\n        ('headache', 'pentadactyl'), ('AGGTAB', 'GXTXAYB'),\n        ('aaaa', 'aa'), ('abab', 'baba'),\n    ]\n    for _ in range(10):\n        cases.append((''.join(random.choice('ab') for _ in range(8)),\n                      ''.join(random.choice('ab') for _ in range(8))))\n    for a, b in cases:\n        r = lcs(a, b)\n        # core invariants of any correct LCS\n        assert is_subseq(r, a), (a, b, r)\n        assert is_subseq(r, b), (a, b, r)\n        assert len(r) == ref_lcs_len(a, b), (a, b, r)\n",
+      "rationale": "Over many inputs (empty, single chars, duplicates, random binary strings), the result must be a subsequence of both inputs and its length must equal an independent DP oracle for the LCS length. The buggy code reuses a matched character of b, so results are not subsequences of b and have wrong lengths.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_lcs_property_many_inputs _________________________\n\n    def test_lcs_property_many_inputs():\n        import random\n        random.seed(0)\n        cases = [\n            ('', ''), ('', 'abc'), ('abc', ''), ('a', 'a'), ('a', 'b'),\n            ('ee', 'e'), ('abc', 'abc'), ('abcde', 'ace'),\n            ('headache', 'pentadactyl'), ('AGGTAB', 'GXTXAYB'),\n            ('aaaa', 'aa'), ('abab', 'baba'),\n        ]\n        for _ in range(10):\n            cases.append((''.join(random.choice('ab') for _ in range(8)),\n                          ''.join(random.choice('ab') for _ in range(8))))\n        for a, b in cases:\n            r = lcs(a, b)\n            # core invariants of any correct LCS\n            assert is_subseq(r, a), (a, b, r)\n>           assert is_subseq(r, b), (a, b, r)\nE           AssertionError: ('ee', 'e', 'ee')\nE           assert False\nE            +  where False = is_subseq('ee', 'e')\n\ntest_fa_check_1.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_lcs_property_many_inputs - AssertionError: ('...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.longest_common_subsequence import longest_common_subsequence as lcs\n\ndef test_preserve():\n    # behavior that is already correct and must not change\n    assert lcs('', '') == ''\n    assert lcs('', 'abc') == ''\n    assert lcs('abc', '') == ''\n    assert lcs('abc', 'abc') == 'abc'\n    assert lcs('a', 'b') == ''\n    assert lcs('abcde', 'ace') == 'ace'\n    assert lcs('ab', 'ba') in ('a', 'b')\n    assert lcs('xyz', 'abc') == ''\n",
+      "rationale": "Empty inputs, identical strings, disjoint strings, and simple subsequence cases already work correctly and must be preserved by the fix.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

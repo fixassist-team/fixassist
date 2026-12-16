@@ -1,0 +1,105 @@
+{
+ "bug_id": "bip_youtube-dl_2",
+ "mode": "no-gate",
+ "seed": 1,
+ "patch": {
+  "bug_id": "bip_youtube-dl_2",
+  "diff": "--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1862,15 +1862,21 @@\n                             if not mpd_base_url.endswith('/') and not base_url.startswith('/'):\n                                 mpd_base_url += '/'\n                             base_url = mpd_base_url + base_url\n                         representation_id = representation_attrib.get('id')\n+                        base_format_id = '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id\n+                        format_id = base_format_id\n+                        counter = 1\n+                        while any(fo['format_id'] == format_id for fo in formats):\n+                            counter += 1\n+                            format_id = '%s-%d' % (base_format_id, counter)\n                         lang = representation_attrib.get('lang')\n                         url_el = representation.find(_add_ns('BaseURL'))\n                         filesize = int_or_none(url_el.attrib.get('{http://youtube.com/yt/2012/10/10}contentLength') if url_el is not None else None)\n                         bandwidth = int_or_none(representation_attrib.get('bandwidth'))\n                         f = {\n-                            'format_id': '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id,\n+                            'format_id': format_id,\n                             'url': base_url,\n                             'manifest_url': mpd_url,\n                             'ext': mimetype2ext(mime_type),\n@@ -2010,10 +2016,10 @@\n                             f['fragments'].extend(representation_ms_info['fragments'])\n                         try:\n                             existing_format = next(\n                                 fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n+                                if fo['format_id'] == format_id)\n                         except StopIteration:\n                             full_info = formats_dict.get(representation_id, {}).copy()\n                             full_info.update(f)\n                             formats.append(full_info)\n                         else:\n",
+  "test_code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nMPD_TMPL = '''<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"1\" mimeType=\"video/mp4\" bandwidth=\"100\">\n        <BaseURL>http://example.com/video_100.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"audio/mp4\">\n      <Representation id=\"1\" mimeType=\"audio/mp4\" bandwidth=\"50\">\n        <BaseURL>http://example.com/audio_50.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>'''\n\nclass FakeDownloader(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef make_ie():\n    ie = InfoExtractor()\n    ie._downloader = FakeDownloader()\n    return ie\n\ndef test_repro():\n    ie = make_ie()\n    formats = ie._parse_mpd_formats(ET.fromstring(MPD_TMPL), mpd_id='dash')\n    ids = [f['format_id'] for f in formats]\n    assert len(formats) == 2, ids\n    assert len(set(ids)) == 2, ids\n",
+  "rationale": "```diff\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1862,15 +1862,21 @@\n                             if not mpd_base_url.endswith('/') and not base_url.startswith('/'):\n                                 mpd_base_url += '/'\n                             base_url = mpd_base_url + base_url\n                         representation_id = representation_attrib.get('id')\n+                        base_format_id = '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id\n+                        format_id = base_format_id\n+                        counter = 1\n+                        while any(fo['format_id'] == format_id for fo in formats):\n+                            counter += 1\n+                            format_id = '%s-%d' % (base_format_id, counter)\n                         lang = representation_attrib.get('lang')\n                         url_el = representation.find(_add_ns('BaseURL'))\n                         filesize = int_or_none(url_el.attrib.get('{http://youtube.com/yt/2012/10/10}contentLength') if url_el is not None else None)\n                         bandwidth = int_or_none(representation_attrib.get('bandwidth'))\n                         f = {\n-                            'format_id': '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id,\n+                            'format_id': format_id,\n                             'url': base_url,\n                             'manifest_url': mpd_url,\n                             'ext': mimetype2ext(mime_type),\n@@ -2010,10 +2016,10 @@\n                             f['fragments'].extend(representation_ms_info['fragments'])\n                         try:\n                             existing_format = next(\n                                 fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n+                                if fo['format_id'] == format_id)\n                         except StopIteration:\n                        ",
+  "attempt": 1,
+  "tokens": 157262,
+  "tool_calls": 20
+ },
+ "gate1": null,
+ "gate2": null,
+ "fixed": false,
+ "proposed": true,
+ "seconds": 52.8,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nMPD_TMPL = '''<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"1\" mimeType=\"video/mp4\" bandwidth=\"100\">\n        <BaseURL>http://example.com/video_100.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"audio/mp4\">\n      <Representation id=\"1\" mimeType=\"audio/mp4\" bandwidth=\"50\">\n        <BaseURL>http://example.com/audio_50.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>'''\n\nclass FakeDownloader(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef make_ie():\n    ie = InfoExtractor()\n    ie._downloader = FakeDownloader()\n    return ie\n\ndef test_repro():\n    ie = make_ie()\n    formats = ie._parse_mpd_formats(ET.fromstring(MPD_TMPL), mpd_id='dash')\n    ids = [f['format_id'] for f in formats]\n    assert len(formats) == 2, ids\n    assert len(set(ids)) == 2, ids\n",
+   "rationale": "Two Representations sharing the same @id (one video, one audio) must yield two distinct formats with unique format_ids, not be merged into one.",
+   "target": "InfoExtractor._parse_mpd_formats",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.93,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        ie = make_ie()\n        formats = ie._parse_mpd_formats(ET.fromstring(MPD_TMPL), mpd_id='dash')\n        ids = [f['format_id'] for f in formats]\n        assert len(formats) == 2, ids\n>       assert len(set(ids)) == 2, ids\nE       AssertionError: ['dash-1', 'dash-1']\nE       assert 1 == 2\nE        +  where 1 = len({'dash-1'})\nE        +    where {'dash-1'} = set(['dash-1', 'dash-1'])\n\ntest_fa_check_0.py:35: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_k7uyia5s/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: ['dash-1', 'dash-1']\n1 failed, 1 warning in 0.71s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass FakeDownloader(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef make_ie():\n    ie = InfoExtractor()\n    ie._downloader = FakeDownloader()\n    return ie\n\ndef build_mpd(rep_specs):\n    reps = []\n    for i, (rid, mime) in enumerate(rep_specs):\n        reps.append('''<AdaptationSet mimeType=\"%s\">\n      <Representation id=\"%s\" mimeType=\"%s\" bandwidth=\"%d\">\n        <BaseURL>http://example.com/r%d.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>''' % (mime, rid, mime, (i + 1) * 100, i))\n    return '''<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>%s</Period>\n</MPD>''' % ''.join(reps)\n\nCASES = [\n    [('1', 'video/mp4'), ('1', 'audio/mp4')],\n    [('a', 'video/mp4'), ('a', 'video/mp4'), ('a', 'audio/mp4')],\n    [('x', 'video/mp4'), ('y', 'audio/mp4'), ('x', 'audio/mp4'), ('y', 'video/mp4')],\n    [('dup', 'video/mp4')] * 5,\n    [('1', 'video/mp4'), ('2', 'audio/mp4')],\n    [('1', 'video/mp4'), ('1', 'video/mp4'), ('2', 'video/mp4'), ('2', 'audio/mp4')],\n]\n\ndef test_unique_ids_property():\n    ie = make_ie()\n    for rep_specs in CASES:\n        for mpd_id in (None, 'dash', 'mpd'):\n            formats = ie._parse_mpd_formats(\n                ET.fromstring(build_mpd(rep_specs)), mpd_id=mpd_id)\n            ids = [f['format_id'] for f in formats]\n            assert len(formats) == len(rep_specs), (rep_specs, mpd_id, ids)\n            assert len(set(ids)) == len(rep_specs), (rep_specs, mpd_id, ids)\n            urls = [f['url'] for f in formats]\n            assert len(set(urls)) == len(rep_specs), (rep_specs, mpd_id, urls)\n",
+   "rationale": "For any MPD with N video/audio Representations (with possibly duplicated @id values) and any mpd_id, the parser must produce exactly N formats, each with a unique format_id and preserving each representation's own URL.",
+   "target": "InfoExtractor._parse_mpd_formats",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.35,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_unique_ids_property ___________________________\n\n    def test_unique_ids_property():\n        ie = make_ie()\n        for rep_specs in CASES:\n            for mpd_id in (None, 'dash', 'mpd'):\n                formats = ie._parse_mpd_formats(\n                    ET.fromstring(build_mpd(rep_specs)), mpd_id=mpd_id)\n                ids = [f['format_id'] for f in formats]\n>               assert len(formats) == len(rep_specs), (rep_specs, mpd_id, ids)\nE               AssertionError: ([('1', 'video/mp4'), ('1', 'audio/mp4')], None, ['1'])\nE               assert 1 == 2\nE                +  where 1 = len([{'asr': None, 'ext': 'm4a', 'filesize': None, 'format_id': '1', ...}])\nE                +  and   2 = len([('1', 'video/mp4'), ('1', 'audio/mp4')])\n\ntest_fa_check_1.py:43: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_unique_ids_property - AssertionError: ([('1',...\n1 failed in 0.18s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": "property"
+  },
+  {
+   "kind": "preserve",
+   "code": "import io\nimport xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.utils import compat_etree_fromstring\n\nclass FakeDownloader(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef make_ie():\n    ie = InfoExtractor()\n    ie._downloader = FakeDownloader()\n    return ie\n\nMPD_UNIQUE = '''<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"v1\" mimeType=\"video/mp4\" bandwidth=\"1000\">\n        <BaseURL>http://example.com/v1.mp4</BaseURL>\n      </Representation>\n      <Representation id=\"v2\" mimeType=\"video/mp4\" bandwidth=\"2000\">\n        <BaseURL>http://example.com/v2.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"audio/mp4\">\n      <Representation id=\"a1\" mimeType=\"audio/mp4\" bandwidth=\"100\">\n        <BaseURL>http://example.com/a1.m4a</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>'''\n\ndef test_unique_ids_unchanged():\n    ie = make_ie()\n    formats = ie._parse_mpd_formats(ET.fromstring(MPD_UNIQUE), mpd_id='dash')\n    assert [f['format_id'] for f in formats] == ['dash-v1', 'dash-v2', 'dash-a1']\n    formats = ie._parse_mpd_formats(ET.fromstring(MPD_UNIQUE))\n    assert [f['format_id'] for f in formats] == ['v1', 'v2', 'a1']\n\ndef test_formats_dict_merge():\n    ie = make_ie()\n    formats = ie._parse_mpd_formats(\n        ET.fromstring(MPD_UNIQUE), mpd_id='dash',\n        formats_dict={'v1': {'url': 'http://example.com/override.mp4'}})\n    by_id = {f['format_id']: f for f in formats}\n    assert by_id['dash-v1']['url'] == 'http://example.com/v1.mp4'\n",
+   "rationale": "With unique representation ids, format_ids must remain exactly 'mpd_id-repid' (or plain repid without mpd_id), and formats_dict entries must still be merged into the resulting formats.",
+   "target": "InfoExtractor._parse_mpd_formats",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.35,
+     "log_tail": "..                                                                       [100%]\n2 passed in 0.17s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "caller",
+   "code": "import io\nfrom youtube_dl.extractor.common import InfoExtractor\nfrom youtube_dl.utils import compat_etree_fromstring\n\nclass FakeDownloader(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef make_ie():\n    ie = InfoExtractor()\n    ie._downloader = FakeDownloader()\n    return ie\n\ndef test_caller_testdata():\n    # Same call pattern used by existing callers/tests of _parse_mpd_formats\n    ie = make_ie()\n    with io.open('./test/testdata/mpd/float_duration.mpd', mode='r', encoding='utf-8') as f:\n        formats = ie._parse_mpd_formats(\n            compat_etree_fromstring(f.read().encode('utf-8')),\n            mpd_url='http://unknown/manifest.mpd')\n    ids = [f['format_id'] for f in formats]\n    assert ids == ['318597', '638590', '1022565', '2046506', '3998017', '5997485']\n    with io.open('./test/testdata/mpd/urls_only.mpd', mode='r', encoding='utf-8') as f:\n        formats = ie._parse_mpd_formats(\n            compat_etree_fromstring(f.read().encode('utf-8')),\n            mpd_url='http://unknown/manifest.mpd')\n    assert len(formats) == 7\n    assert all(f['protocol'] == 'http_dash_segments' for f in formats)\n",
+   "rationale": "Existing callers/tests of _parse_mpd_formats (real MPD manifests from testdata) must keep producing the same formats after the patch.",
+   "target": "InfoExtractor._parse_mpd_formats",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.33,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": false,
+  "fixed_before": false
+ }
+}

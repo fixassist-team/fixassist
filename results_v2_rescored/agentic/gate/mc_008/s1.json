@@ -1,0 +1,170 @@
+{
+  "bug_id": "mc_008",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_008",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex fe680ca..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_revisit_two_dates():\n    a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    out = dedupe_items([a, b])\n    assert len(out) == 2\n    assert out == [a, b]\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -66,11 +66,12 @@\n def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     \"\"\"Bỏ dòng trùng HOÀN TOÀN (code, service_date, amount, quantity); giữ dòng đầu và thứ tự.\"\"\"\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n     return out\n```",
+    "attempt": 1,
+    "tokens": 74753,
+    "tool_calls": 17
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_revisit_two_dates ____________________________\n\n    def test_revisit_two_dates():\n        a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n        out = dedupe_items([a, b])\n>       assert len(out) == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_revisit_two_dates - AssertionError: asse...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 29.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_revisit_two_dates():\n    a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    out = dedupe_items([a, b])\n    assert len(out) == 2\n    assert out == [a, b]\n",
+      "rationale": "Patient revisit KB01 on 3/3 and 10/3 must count as two visits; original code dedupes by code only.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_revisit_two_dates ____________________________\n\n    def test_revisit_two_dates():\n        a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n        out = dedupe_items([a, b])\n>       assert len(out) == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_revisit_two_dates - AssertionError: assert 1 ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef _key(it):\n    return (it.code, it.service_date, it.amount, it.quantity)\n\ndef test_dedupe_property():\n    random.seed(0)\n    codes = [\"KB01\", \"KB02\", \"XN\", \"DT\"]\n    for trial in range(10):\n        items = []\n        for _ in range(random.randint(0, 12)):\n            items.append(LineItem(\n                random.choice(codes),\n                \"desc\",\n                Decimal(random.randint(1, 500000)),\n                date(2026, 3, random.randint(1, 28)),\n                random.randint(1, 3),\n            ))\n        out = dedupe_items(items)\n        # every distinct full key kept exactly once, in first-seen order\n        expected = []\n        seen = set()\n        for it in items:\n            k = _key(it)\n            if k not in seen:\n                seen.add(k)\n                expected.append(it)\n        assert [ _key(x) for x in out ] == [ _key(x) for x in expected ]\n        # no duplicates remain\n        keys = [ _key(x) for x in out ]\n        assert len(keys) == len(set(keys))\n",
+      "rationale": "dedupe must remove only fully identical items (code, date, amount, quantity), keeping first occurrence and order; checked against an independent reference over many random inputs.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "   random.seed(0)\n        codes = [\"KB01\", \"KB02\", \"XN\", \"DT\"]\n        for trial in range(10):\n            items = []\n            for _ in range(random.randint(0, 12)):\n                items.append(LineItem(\n                    random.choice(codes),\n                    \"desc\",\n                    Decimal(random.randint(1, 500000)),\n                    date(2026, 3, random.randint(1, 28)),\n                    random.randint(1, 3),\n                ))\n            out = dedupe_items(items)\n            # every distinct full key kept exactly once, in first-seen order\n            expected = []\n            seen = set()\n            for it in items:\n                k = _key(it)\n                if k not in seen:\n                    seen.add(k)\n                    expected.append(it)\n>           assert [ _key(x) for x in out ] == [ _key(x) for x in expected ]\nE           AssertionError: assert [('DT', datet...'476970'), 3)] == [('DT', datet...'162607'), 3)]\nE             \nE             At index 1 diff: ('KB02', datetime.date(2026, 3, 5), Decimal('147765'), 1) != ('DT', datetime.date(2026, 3, 26), Decimal('212303'), 2)\nE             Right contains 3 more items, first extra item: ('KB02', datetime.date(2026, 3, 5), Decimal('147765'), 1)\nE             Use -v to get more diff\n\ntest_fa_check_1.py:31: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_dedupe_property - AssertionError: assert [('D...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, dedupe_items\n\ndef test_true_duplicates_removed():\n    a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    assert dedupe_items([a, b]) == [a]\n    assert dedupe_items([]) == []\n    c = LineItem(\"XN\", \"Xét nghiệm\", Decimal(\"150000\"), date(2026, 3, 3), 2)\n    d = LineItem(\"XN\", \"Xét nghiệm\", Decimal(\"150000\"), date(2026, 3, 4), 2)\n    assert dedupe_items([c, d]) == [c, d]\n    assert dedupe_items([a, c, a, c]) == [a, c]\n",
+      "rationale": "Fully identical items are still deduped; empty list and distinct items preserved.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_true_duplicates_removed _________________________\n\n    def test_true_duplicates_removed():\n        a = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        b = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        assert dedupe_items([a, b]) == [a]\n        assert dedupe_items([]) == []\n        c = LineItem(\"XN\", \"Xét nghiệm\", Decimal(\"150000\"), date(2026, 3, 3), 2)\n        d = LineItem(\"XN\", \"Xét nghiệm\", Decimal(\"150000\"), date(2026, 3, 4), 2)\n>       assert dedupe_items([c, d]) == [c, d]\nE       AssertionError: assert [LineItem(cod..., quantity=2)] == [LineItem(cod..., quantity=2)]\nE         \nE         Right contains one more item: LineItem(code='XN', description='Xét nghiệm', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 4), quantity=2)\nE         Use -v to get more diff\n\ntest_fa_check_2.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_true_duplicates_removed - AssertionError: ass...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nce_date=datetime.date(2026, 3, 4), quantity=2)\nE         Use -v to get more diff\n\ntest_fa_check_2.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_true_duplicates_removed - AssertionError: ass...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem, total_cost\nfrom mini_claim.eligibility import deduped_items  # may not exist; fallback below\n",
+      "rationale": "placeholder",
+      "target": "",
+      "runs": [],
+      "valid": false,
+      "role": "",
+      "reject_reason": "lint: no test_* function",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_payout_counts_both_visits():\n    # Caller: compute_payout uses dedupe_items; two KB01 visits on different dates must both count.\n    claim = Claim(\"C1\", \"P1\", \"BV-A\", [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 10)),\n    ])\n    policy = Policy(\"P1\", date(2026, 1, 1), date(2026, 12, 31),\n                    annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\n    payout = compute_payout(claim, policy)\n    assert payout == Decimal(\"200000\")\n\ndef test_payout_still_dedupes_identical():\n    claim = Claim(\"C2\", \"P1\", \"BV-A\", [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n    ])\n    policy = Policy(\"P1\", date(2026, 1, 1), date(2026, 12, 31),\n                    annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\n    assert compute_payout(claim, policy) == Decimal(\"100000\")\n",
+      "rationale": "Call site compute_payout in eligibility.py: two KB01 visits on different dates must both be counted (fails on original), while identical duplicate lines are still deduped.",
+      "target": "compute_payout / dedupe_items caller",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "_________\n\n    def test_payout_counts_both_visits():\n        # Caller: compute_payout uses dedupe_items; two KB01 visits on different dates must both count.\n        claim = Claim(\"C1\", \"P1\", \"BV-A\", [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 10)),\n        ])\n>       policy = Policy(\"P1\", date(2026, 1, 1), date(2026, 12, 31),\n                        annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\nE       TypeError: Policy.__init__() missing 1 required positional argument: 'end'\n\ntest_fa_check_3.py:13: TypeError\n_____________________ test_payout_still_dedupes_identical ______________________\n\n    def test_payout_still_dedupes_identical():\n        claim = Claim(\"C2\", \"P1\", \"BV-A\", [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n        ])\n>       policy = Policy(\"P1\", date(2026, 1, 1), date(2026, 12, 31),\n                        annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\nE       TypeError: Policy.__init__() missing 1 required positional argument: 'end'\n\ntest_fa_check_3.py:23: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_payout_counts_both_visits - TypeError: Policy...\nFAILED test_fa_check_3.py::test_payout_still_dedupes_identical - TypeError: P...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nend'\n\ntest_fa_check_3.py:23: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_payout_counts_both_visits - TypeError: Policy...\nFAILED test_fa_check_3.py::test_payout_still_dedupes_identical - TypeError: P...\n2 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef _policy():\n    return Policy(\"P1\", \"Nguyen Van A\", date(2026, 1, 1), date(2026, 12, 31),\n                  annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\n\ndef test_payout_counts_both_visits():\n    # Caller: compute_payout uses dedupe_items; two KB01 visits on different dates must both count.\n    claim = Claim(\"C1\", \"P1\", \"BV-A\", [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 10)),\n    ])\n    assert compute_payout(claim, _policy()) == Decimal(\"200000\")\n\ndef test_payout_still_dedupes_identical():\n    claim = Claim(\"C2\", \"P1\", \"BV-A\", [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n        LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n    ])\n    assert compute_payout(claim, _policy()) == Decimal(\"100000\")\n",
+      "rationale": "Call site compute_payout in eligibility.py: two KB01 visits on different dates must both be counted (fails on original), while identical duplicate lines are still deduped.",
+      "target": "compute_payout / dedupe_items caller",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "__\n\n    def test_payout_counts_both_visits():\n        # Caller: compute_payout uses dedupe_items; two KB01 visits on different dates must both count.\n        claim = Claim(\"C1\", \"P1\", \"BV-A\", [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"100000\"), date(2026, 3, 10)),\n        ])\n>       assert compute_payout(claim, _policy()) == Decimal(\"200000\")\nE       AssertionError: assert Decimal('100000') == Decimal('200000')\nE        +  where Decimal('100000') = compute_payout(Claim(claim_id='C1', policy_id='P1', facility_id='BV-A', items=[LineItem(code='KB01', description='Khám', amount=Decim...01', description='Khám', amount=Decimal('100000'), service_date=datetime.date(2026, 3, 10), quantity=1)], diagnoses=[]), Policy(policy_id='P1', holder='Nguyen Van A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('0'), excluded_services=[]))\nE        +    where Policy(policy_id='P1', holder='Nguyen Van A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('0'), excluded_services=[]) = _policy()\nE        +  and   Decimal('200000') = Decimal('200000')\n\ntest_fa_check_4.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_payout_counts_both_visits - AssertionError: a...\n1 failed, 1 passed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n]) = _policy()\nE        +  and   Decimal('200000') = Decimal('200000')\n\ntest_fa_check_4.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_payout_counts_both_visits - AssertionError: a...\n1 failed, 1 passed in 0.04s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

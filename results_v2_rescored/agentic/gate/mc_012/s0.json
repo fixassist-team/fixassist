@@ -1,0 +1,128 @@
+{
+ "bug_id": "mc_012",
+ "mode": "gate",
+ "seed": 0,
+ "patch": {
+  "bug_id": "mc_012",
+  "diff": "--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,12 +28,12 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     if is_excluded_facility(claim.facility_id):\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+  "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef make_policy():\n    return Policy(\"P1\", \"Nguyen Van A\", date(2024,1,1), date(2024,12,31),\n                  Decimal(\"100000000\"), Decimal(\"20\"))\n\ndef test_repro_in_coverage_pays():\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n        LineItem(\"DV-01\", \"kham\", Decimal(\"1000000\"), date(2024,6,15)),\n    ])\n    payout = compute_payout(claim, make_policy())\n    assert payout > Decimal(\"0\"), f\"expected positive payout, got {payout}\"\n    assert payout == Decimal(\"800000\")\n",
+  "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,12 +28,12 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     if is_excluded_facility(claim.facility_id):\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+  "attempt": 1,
+  "tokens": 59677,
+  "tool_calls": 14
+ },
+ "gate1": {
+  "runs": [
+   {
+    "state": "B",
+    "passed": false,
+    "returncode": 1,
+    "seconds": 0.63,
+    "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_in_coverage_pays __________________________\n\n    def test_repro_in_coverage_pays():\n        claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n            LineItem(\"DV-01\", \"kham\", Decimal(\"1000000\"), date(2024,6,15)),\n        ])\n        payout = compute_payout(claim, make_policy())\n>       assert payout > Decimal(\"0\"), f\"expected positive payout, got {payout}\"\nE       AssertionError: expected positive payout, got 0\nE       assert Decimal('0') > Decimal('0')\nE        +  where Decimal('0') = Decimal('0')\n\ntest_fixassist_agent.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_in_coverage_pays - AssertionError:...\n1 failed in 0.04s\n"
+   },
+   {
+    "state": "S",
+    "passed": true,
+    "returncode": 0,
+    "seconds": 0.59,
+    "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+   }
+  ],
+  "role": "bug_discriminating",
+  "ok": true,
+  "feedback": "",
+  "attempts": 1
+ },
+ "gate2": null,
+ "fixed": true,
+ "proposed": false,
+ "seconds": 30.1,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef make_policy():\n    return Policy(\"P1\", \"Nguyen Van A\", date(2024,1,1), date(2024,12,31),\n                  Decimal(\"100000000\"), Decimal(\"20\"))\n\ndef test_repro_in_coverage_pays():\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n        LineItem(\"DV-01\", \"kham\", Decimal(\"1000000\"), date(2024,6,15)),\n    ])\n    payout = compute_payout(claim, make_policy())\n    assert payout > Decimal(\"0\"), f\"expected positive payout, got {payout}\"\n    assert payout == Decimal(\"800000\")\n",
+   "rationale": "A claim with a service date inside the policy period must yield a positive payout; original code passes arguments in wrong order to is_within_coverage so everything is treated as out of coverage and pays 0.",
+   "target": "compute_payout",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.64,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_in_coverage_pays __________________________\n\n    def test_repro_in_coverage_pays():\n        claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n            LineItem(\"DV-01\", \"kham\", Decimal(\"1000000\"), date(2024,6,15)),\n        ])\n        payout = compute_payout(claim, make_policy())\n>       assert payout > Decimal(\"0\"), f\"expected positive payout, got {payout}\"\nE       AssertionError: expected positive payout, got 0\nE       assert Decimal('0') > Decimal('0')\nE        +  where Decimal('0') = Decimal('0')\n\ntest_fa_check_0.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_in_coverage_pays - AssertionError: expe...\n1 failed in 0.03s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.6,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    }
+   ],
+   "valid": true,
+   "role": "bug_discriminating",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "import random\nfrom datetime import date, timedelta\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout, is_excluded_facility\n\ndef reference_payout(claim, policy, used=Decimal(\"0\")):\n    if is_excluded_facility(claim.facility_id):\n        return Decimal(\"0\")\n    items = [it for it in dedupe_items(claim.items)\n             if policy.start <= it.service_date <= policy.end\n             and not policy.is_service_excluded(it.code)]\n    covered = total_cost(items)\n    after = apply_copay(covered, policy.copay_percent)\n    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n    return round_vnd(min(after, remaining))\n\nrandom.seed(0)\nstart = date(2024, 1, 1)\nend = date(2024, 12, 31)\n\ndef rand_date():\n    if random.random() < 0.7:\n        return start + timedelta(days=random.randint(0, 365))\n    return date(2023, 6, 1) + timedelta(days=random.randint(0, 700))\n\ndef rand_amount():\n    return Decimal(random.randint(0, 5000000)) + Decimal(\"0.55\")\n\ncases = []\nfor i in range(40):\n    n = random.randint(0, 4)\n    items = [LineItem(f\"DV-{random.randint(1,5)}\", \"svc\", rand_amount(),\n                      rand_date(), random.randint(1, 3)) for _ in range(n)]\n    claim = Claim(f\"C{i}\", \"P1\", random.choice([\"BV-001\", \"BV-X01\", \"bv x01\", \"CL-77\"]), items)\n    policy = Policy(\"P1\", \"H\", start, end,\n                    Decimal(random.choice([0, 500000, 100000000])),\n                    Decimal(random.choice([0, 10, 20, 50])),\n                    excluded_services=random.choice([[], [\"DV-2\"], [\"dv 3\"]]))\n    used = Decimal(random.choice([0, 100000, 999999999]))\n    cases.append((claim, policy, used))\n\ndef test_generalize_matches_reference():\n    for claim, policy, used in cases:\n        expected = reference_payout(claim, policy, used)\n        got = compute_payout(claim, policy, used)\n        assert got == expected, (claim.claim_id, got, expected)\n\ndef test_generalize_in_coverage_positive():\n    for claim, policy, used in cases:\n        for it in dedupe_items(claim.items):\n            if (policy.start <= it.service_date <= policy.end\n                    and not policy.is_service_excluded(it.code)\n                    and it.amount > 0 and it.quantity > 0\n                    and not is_excluded_facility(claim.facility_id)\n                    and policy.copay_percent < 100\n                    and policy.annual_limit - used > 0):\n                assert compute_payout(claim, policy, used) > 0, claim.claim_id\n",
+   "rationale": "Independent brute-force reference of the payout (coverage filter, copay, annual limit) over 40 randomized claims; also asserts the core invariant that any in-coverage non-excluded item with limit room yields a positive payout. Original code fails both.",
+   "target": "compute_payout",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.67,
+     "log_tail": "\n    def test_generalize_in_coverage_positive():\n        for claim, policy, used in cases:\n            for it in dedupe_items(claim.items):\n                if (policy.start <= it.service_date <= policy.end\n                        and not policy.is_service_excluded(it.code)\n                        and it.amount > 0 and it.quantity > 0\n                        and not is_excluded_facility(claim.facility_id)\n                        and policy.copay_percent < 100\n                        and policy.annual_limit - used > 0):\n>                   assert compute_payout(claim, policy, used) > 0, claim.claim_id\nE                   AssertionError: C0\nE                   assert Decimal('0') > 0\nE                    +  where Decimal('0') = compute_payout(Claim(claim_id='C0', policy_id='P1', facility_id='bv x01', items=[LineItem(code='DV-4', description='svc', amount=Deci..., description='svc', amount=Decimal('4233620.55'), service_date=datetime.date(2024, 3, 12), quantity=1)], diagnoses=[]), Policy(policy_id='P1', holder='H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('100000000'), copay_percent=Decimal('10'), excluded_services=['DV-2']), Decimal('0'))\n\ntest_fa_check_1.py:60: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_matches_reference - AssertionError...\nFAILED test_fa_check_1.py::test_generalize_in_coverage_positive - AssertionEr...\n2 failed in 0.04s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.63,
+     "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    }
+   ],
+   "valid": true,
+   "role": "bug_discriminating",
+   "reject_reason": "",
+   "method": "differential"
+  },
+  {
+   "kind": "preserve",
+   "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef make_policy():\n    return Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31),\n                  Decimal(\"100000000\"), Decimal(\"20\"))\n\ndef test_out_of_coverage_zero():\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n        LineItem(\"DV-01\", \"x\", Decimal(\"1000000\"), date(2023,6,1)),\n    ])\n    assert compute_payout(claim, make_policy()) == Decimal(\"0\")\n\ndef test_excluded_facility_zero():\n    claim = Claim(\"C1\", \"P1\", \"bv x01\", [\n        LineItem(\"DV-01\", \"x\", Decimal(\"1000000\"), date(2024,6,1)),\n    ])\n    assert compute_payout(claim, make_policy()) == Decimal(\"0\")\n\ndef test_excluded_service_zero():\n    p = make_policy()\n    p.excluded_services = [\"dv 01\"]\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n        LineItem(\"DV-01\", \"x\", Decimal(\"1000000\"), date(2024,6,1)),\n    ])\n    assert compute_payout(claim, p) == Decimal(\"0\")\n\ndef test_empty_items_zero():\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [])\n    assert compute_payout(claim, make_policy()) == Decimal(\"0\")\n\ndef test_limit_exhausted_zero():\n    claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n        LineItem(\"DV-01\", \"x\", Decimal(\"1000000\"), date(2024,6,1)),\n    ])\n    assert compute_payout(claim, make_policy(), used=Decimal(\"100000000\")) == Decimal(\"0\")\n",
+   "rationale": "Zero-payout paths that must remain zero after the fix: out-of-coverage dates, excluded facility, excluded service, empty items, exhausted annual limit. All pass on the original code.",
+   "target": "compute_payout",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.71,
+     "log_tail": ".....                                                                    [100%]\n5 passed in 0.02s\n"
+    },
+    {
+     "state": "S",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.66,
+     "log_tail": "'H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('100000000'), copay_percent=Decimal('20'), excluded_services=[]) = make_policy()\nE        +  and   Decimal('0') = Decimal('0')\n\ntest_fa_check_2.py:21: AssertionError\n__________________________ test_excluded_service_zero __________________________\n\n    def test_excluded_service_zero():\n        p = make_policy()\n        p.excluded_services = [\"dv 01\"]\n        claim = Claim(\"C1\", \"P1\", \"BV-001\", [\n            LineItem(\"DV-01\", \"x\", Decimal(\"1000000\"), date(2024,6,1)),\n        ])\n>       assert compute_payout(claim, p) == Decimal(\"0\")\nE       AssertionError: assert Decimal('800000') == Decimal('0')\nE        +  where Decimal('800000') = compute_payout(Claim(claim_id='C1', policy_id='P1', facility_id='BV-001', items=[LineItem(code='DV-01', description='x', amount=Decimal('1000000'), service_date=datetime.date(2024, 6, 1), quantity=1)], diagnoses=[]), Policy(policy_id='P1', holder='H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('100000000'), copay_percent=Decimal('20'), excluded_services=['dv 01']))\nE        +  and   Decimal('0') = Decimal('0')\n\ntest_fa_check_2.py:29: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_excluded_facility_zero - AssertionError: asse...\nFAILED test_fa_check_2.py::test_excluded_service_zero - AssertionError: asser...\n2 failed, 3 passed in 0.04s\n"
+    }
+   ],
+   "valid": true,
+   "role": "regressed",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": true,
+  "fixed_before": false
+ }
+}

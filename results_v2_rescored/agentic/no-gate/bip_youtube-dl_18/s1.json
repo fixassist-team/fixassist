@@ -1,0 +1,105 @@
+{
+ "bug_id": "bip_youtube-dl_18",
+ "mode": "no-gate",
+ "seed": 1,
+ "patch": {
+  "bug_id": "bip_youtube-dl_18",
+  "diff": "--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -861,10 +861,14 @@\n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n-                if f in force_properties:\n-                    del force_properties[f]\n+            # Do not override properties of the real extractor with\n+            # those from the embedding page (issue 13807)\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n+                if f in force_properties and info.get(f) is not None:\n+                    del force_properties[f]\n             new_result = info.copy()\n             new_result.update(force_properties)\n",
+  "test_code": "from __future__ import unicode_literals\nimport os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n\ndef _make_result(**kwargs):\n    res = {\n        'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        'id': 'inner_id',\n        'title': 'inner title',\n        'extractor': 'innerex',\n        'extractor_key': 'InnerEx',\n    }\n    res.update(kwargs)\n    return res\n\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outer:'\n\n    def _real_extract(self, url):\n        return {\n            '_type': 'url_transparent',\n            'url': 'inner:',\n            'ie_key': 'Inner',\n            'id': 'outer_id',\n            'title': 'outer title',\n            'extractor': 'outerex',\n            'extractor_key': 'OuterEx',\n        }\n\n\nclass InnerIE(InfoExtractor):\n    _VALID_URL = r'inner:'\n\n    def _real_extract(self, url):\n        return _make_result()\n\n\ndef test_url_transparent_keeps_real_extractor_fields():\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    downloaded = ydl.downloaded_info_dicts[0]\n    assert downloaded['id'] == 'inner_id'\n    assert downloaded['extractor'] == 'innerex'\n    assert downloaded['extractor_key'] == 'InnerEx'\n    # outer metadata still propagated\n    assert downloaded['title'] == 'outer title'\n",
+  "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -861,10 +861,14 @@\n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n-                if f in force_properties:\n-                    del force_properties[f]\n+            # Do not override properties of the real extractor with\n+            # those from the embedding page (issue 13807)\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n+                if f in force_properties and info.get(f) is not None:\n+                    del force_properties[f]\n             new_result = info.copy()\n             new_result.update(force_properties)\n```\n\nWait — the diff above lacks proper context lines. Let me rewrite it correctly with 3 context lines before and after.",
+  "attempt": 1,
+  "tokens": 238385,
+  "tool_calls": 25
+ },
+ "gate1": null,
+ "gate2": null,
+ "fixed": false,
+ "proposed": true,
+ "seconds": 69.7,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from __future__ import unicode_literals\nimport os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n\ndef _make_result(**kwargs):\n    res = {\n        'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        'id': 'inner_id',\n        'title': 'inner title',\n        'extractor': 'innerex',\n        'extractor_key': 'InnerEx',\n    }\n    res.update(kwargs)\n    return res\n\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outer:'\n\n    def _real_extract(self, url):\n        return {\n            '_type': 'url_transparent',\n            'url': 'inner:',\n            'ie_key': 'Inner',\n            'id': 'outer_id',\n            'title': 'outer title',\n            'extractor': 'outerex',\n            'extractor_key': 'OuterEx',\n        }\n\n\nclass InnerIE(InfoExtractor):\n    _VALID_URL = r'inner:'\n\n    def _real_extract(self, url):\n        return _make_result()\n\n\ndef test_url_transparent_keeps_real_extractor_fields():\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    downloaded = ydl.downloaded_info_dicts[0]\n    assert downloaded['id'] == 'inner_id'\n    assert downloaded['extractor'] == 'innerex'\n    assert downloaded['extractor_key'] == 'InnerEx'\n    # outer metadata still propagated\n    assert downloaded['title'] == 'outer title'\n",
+   "rationale": "With a url_transparent result, the id/extractor/extractor_key of the real (inner) extractor must be preserved instead of being overridden by the embedding page's values; outer-only metadata like title must still propagate.",
+   "target": "YoutubeDL.process_ie_result",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.94,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_url_transparent_keeps_real_extractor_fields _______________\n\n    def test_url_transparent_keeps_real_extractor_fields():\n        ydl = YDL()\n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        ydl.extract_info('outer:')\n        downloaded = ydl.downloaded_info_dicts[0]\n>       assert downloaded['id'] == 'inner_id'\nE       AssertionError: assert 'outer_id' == 'inner_id'\nE         - inner_id\nE         + outer_id\n\ntest_fa_check_0.py:60: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_kfyk55lg/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_url_transparent_keeps_real_extractor_fields\n1 failed, 1 warning in 0.73s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "from __future__ import unicode_literals\nimport os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n\nINNER = {}\n\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outer:'\n\n    def _real_extract(self, url):\n        return INNER['outer_result']\n\n\nclass InnerIE(InfoExtractor):\n    _VALID_URL = r'inner:'\n\n    def _real_extract(self, url):\n        return INNER['inner_result']\n\n\ndef run(inner_result, outer_result):\n    INNER['inner_result'] = inner_result\n    INNER['outer_result'] = outer_result\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    return ydl.downloaded_info_dicts[0]\n\n\ndef test_inner_extractor_fields_always_win():\n    inner_vals = [\n        ('id1', 'exa', 'Exa'),\n        ('42', 'youtube', 'Youtube'),\n        ('', 'some-extractor', 'SomeExtractor'),\n        ('a-very-long-identifier', 'x', 'X'),\n    ]\n    outer_vals = [\n        ('outer1', 'outerex', 'OuterEx'),\n        ('', '', ''),\n        ('dup', 'innerex', 'InnerEx'),\n        (None, None, None),\n    ]\n    for iid, iex, ikey in inner_vals:\n        for oid, oex, okey in outer_vals:\n            inner = {\n                'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                'id': iid, 'title': 't',\n                'extractor': iex, 'extractor_key': ikey,\n            }\n            outer = {\n                '_type': 'url_transparent', 'url': 'inner:', 'ie_key': 'Inner',\n                'id': oid, 'extractor': oex, 'extractor_key': okey,\n                'title': 'outer title',\n            }\n            outer = dict((k, v) for k, v in outer.items() if v is not None)\n            d = run(inner, outer)\n            assert d['id'] == iid, (d['id'], iid)\n            assert d['extractor'] == iex, (d['extractor'], iex)\n            assert d['extractor_key'] == ikey, (d['extractor_key'], ikey)\n",
+   "rationale": "Property: for any url_transparent result, the id/extractor/extractor_key returned by the real (inner) extractor must always appear in the final result, regardless of what values (including None/absent/duplicate/empty) the embedding page supplies. Checked over a cross product of 4 inner x 4 outer value triples.",
+   "target": "YoutubeDL.process_ie_result",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.39,
+     "log_tail": "ctor_fields_always_win():\n        inner_vals = [\n            ('id1', 'exa', 'Exa'),\n            ('42', 'youtube', 'Youtube'),\n            ('', 'some-extractor', 'SomeExtractor'),\n            ('a-very-long-identifier', 'x', 'X'),\n        ]\n        outer_vals = [\n            ('outer1', 'outerex', 'OuterEx'),\n            ('', '', ''),\n            ('dup', 'innerex', 'InnerEx'),\n            (None, None, None),\n        ]\n        for iid, iex, ikey in inner_vals:\n            for oid, oex, okey in outer_vals:\n                inner = {\n                    'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                    'id': iid, 'title': 't',\n                    'extractor': iex, 'extractor_key': ikey,\n                }\n                outer = {\n                    '_type': 'url_transparent', 'url': 'inner:', 'ie_key': 'Inner',\n                    'id': oid, 'extractor': oex, 'extractor_key': okey,\n                    'title': 'outer title',\n                }\n                outer = dict((k, v) for k, v in outer.items() if v is not None)\n                d = run(inner, outer)\n>               assert d['id'] == iid, (d['id'], iid)\nE               AssertionError: ('outer1', 'id1')\nE               assert 'outer1' == 'id1'\nE                 - id1\nE                 + outer1\n\ntest_fa_check_1.py:74: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_inner_extractor_fields_always_win - Assertion...\n1 failed in 0.21s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": "property"
+  },
+  {
+   "kind": "preserve",
+   "code": "from __future__ import unicode_literals\nimport os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n\ndef test_outer_metadata_still_propagates():\n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n\n        def _real_extract(self, url):\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'ie_key': 'Inner',\n                'id': 'outer_id',\n                'title': 'outer title',\n                'description': 'outer desc',\n                'extractor': 'outerex',\n                'extractor_key': 'OuterEx',\n            }\n\n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n\n        def _real_extract(self, url):\n            return {\n                'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                'id': 'inner_id',\n                'title': 'inner title',\n                'extractor': 'innerex',\n                'extractor_key': 'InnerEx',\n            }\n\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['title'] == 'outer title'\n    assert d['description'] == 'outer desc'\n    assert d['url'] == TEST_URL\n\n\ndef test_outer_id_used_when_inner_has_none():\n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n\n        def _real_extract(self, url):\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'ie_key': 'Inner',\n                'id': 'outer_id',\n                'title': 'outer title',\n            }\n\n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n\n        def _real_extract(self, url):\n            return {\n                'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                'title': 'inner title',\n            }\n\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['id'] == 'outer_id'\n    assert d['title'] == 'outer title'\n\n\ndef test_chained_url_transparent():\n    class Foo1IE(InfoExtractor):\n        _VALID_URL = r'foo1:'\n\n        def _real_extract(self, url):\n            return {\n                '_type': 'url_transparent',\n                'url': 'foo2:',\n                'ie_key': 'Foo2',\n                'title': 'foo1 title'\n            }\n\n    class Foo2IE(InfoExtractor):\n        _VALID_URL = r'foo2:'\n\n        def _real_extract(self, url):\n            return {\n                '_type': 'url',\n                'url': 'foo3:',\n                'ie_key': 'Foo3',\n            }\n\n    class Foo3IE(InfoExtractor):\n        _VALID_URL = r'foo3:'\n\n        def _real_extract(self, url):\n            return {\n                'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                'id': 'foo3id',\n                'title': 'foo3 title',\n            }\n\n    ydl = YDL()\n    ydl.add_info_extractor(Foo1IE(ydl))\n    ydl.add_info_extractor(Foo2IE(ydl))\n    ydl.add_info_extractor(Foo3IE(ydl))\n    ydl.extract_info('foo1:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['url'] == TEST_URL\n    assert d['title'] == 'foo1 title'\n",
+   "rationale": "Existing url_transparent behavior must be kept: outer-only metadata (title/description) still propagates, outer id is used when the inner extractor provides none, and chained url_transparent -> url -> video resolution (issue 11163 / existing test_do_not_override_ie_key_in_url_transparent) still works.",
+   "target": "YoutubeDL.process_ie_result",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.4,
+     "log_tail": "...                                                                      [100%]\n3 passed in 0.21s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "caller",
+   "code": "from __future__ import unicode_literals\nimport os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n\ndef test_direct_video_result_caller():\n    ydl = YDL()\n    info_dict = {\n        'formats': [{'url': TEST_URL, 'ext': 'mp4', 'height': 720}],\n        'id': 'vid',\n        'title': 't',\n        'extractor': 'testex',\n    }\n    ydl.process_ie_result(info_dict)\n    d = ydl.downloaded_info_dicts[0]\n    assert d['id'] == 'vid'\n    assert d['extractor'] == 'testex'\n\n\ndef test_playlist_with_url_transparent_entry():\n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n\n        def _real_extract(self, url):\n            return {\n                'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n                'id': 'inner_id',\n                'title': 'inner title',\n                'extractor': 'innerex',\n                'extractor_key': 'InnerEx',\n            }\n\n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n\n        def _real_extract(self, url):\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'ie_key': 'Inner',\n                'id': 'outer_id',\n                'title': 'outer title',\n            }\n\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    playlist = {\n        '_type': 'playlist',\n        'id': 'plid',\n        'title': 'pltitle',\n        'extractor': 'plex',\n        'extractor_key': 'Plex',\n        'webpage_url': 'http://example.com/pl',\n        'entries': [\n            {'_type': 'url_transparent', 'url': 'inner:', 'ie_key': 'Inner',\n             'id': 'outer_id', 'title': 'outer title'},\n        ],\n    }\n    ydl.process_ie_result(playlist)\n    assert len(ydl.downloaded_info_dicts) == 1\n    d = ydl.downloaded_info_dicts[0]\n    assert d['url'] == TEST_URL\n    assert d['title'] == 'outer title'\n",
+   "rationale": "Call sites of process_ie_result (direct calls with plain video results, and the playlist-entry path that processes url_transparent entries) still resolve correctly: the entry downloads with the inner video URL and outer title propagates.",
+   "target": "YoutubeDL.process_ie_result",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.39,
+     "log_tail": "..                                                                       [100%]\n2 passed in 0.18s\n"
+    }
+   ],
+   "valid": true,
+   "role": "",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": false,
+  "fixed_before": false
+ }
+}

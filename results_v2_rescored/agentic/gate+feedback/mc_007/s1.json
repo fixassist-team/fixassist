@@ -1,0 +1,166 @@
+{
+  "bug_id": "mc_007",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex d2c367d..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -55,7 +55,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n \n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_two_boxes_medicine():\n    item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    assert line_total(item) == Decimal(\"300000\")\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -56,7 +56,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 56486,
+    "tool_calls": 14
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.63,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_two_boxes_medicine ____________________________\n\n    def test_two_boxes_medicine():\n        item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n>       assert line_total(item) == Decimal(\"300000\")\nE       AssertionError: assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('150000') = line_total(LineItem(code='THUOC', description='Hộp thuốc', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 3), quantity=2))\nE        +  and   Decimal('300000') = Decimal('300000')\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_two_boxes_medicine - AssertionError: ass...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 29.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_two_boxes_medicine():\n    item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    assert line_total(item) == Decimal(\"300000\")\n",
+      "rationale": "2 hộp × 150.000đ phải ra 300.000đ; code gốc chỉ trả 150.000đ.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_two_boxes_medicine ____________________________\n\n    def test_two_boxes_medicine():\n        item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n>       assert line_total(item) == Decimal(\"300000\")\nE       AssertionError: assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('150000') = line_total(LineItem(code='THUOC', description='Hộp thuốc', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 3), quantity=2))\nE        +  and   Decimal('300000') = Decimal('300000')\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_two_boxes_medicine - AssertionError: assert D...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\nfrom mini_claim.money import round_vnd\n\ndef test_line_total_equals_rounded_amount_times_quantity():\n    random.seed(0)\n    cases = [\n        (Decimal(\"150000\"), 2),\n        (Decimal(\"99999.99\"), 3),\n        (Decimal(\"0\"), 5),\n        (Decimal(\"123456.78\"), 7),\n        (Decimal(\"1\"), 1000),\n        (Decimal(\"50000\"), 1),\n        (Decimal(\"33333.33\"), 3),\n        (Decimal(\"77777.77\"), 9),\n        (Decimal(\"100000\"), 0),\n    ]\n    for _ in range(10):\n        cases.append((Decimal(random.randint(0, 10**7)) / Decimal(100), random.randint(0, 20)))\n    for amount, qty in cases:\n        item = LineItem(\"X\", \"d\", amount, date(2026, 1, 1), quantity=qty)\n        assert line_total(item) == round_vnd(amount * qty), (amount, qty)\n",
+      "rationale": "line_total phải bằng round_vnd(amount × quantity) trên nhiều input, chặn patch chỉ special-case ví dụ 150000×2.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "[100%]\n=================================== FAILURES ===================================\n_____________ test_line_total_equals_rounded_amount_times_quantity _____________\n\n    def test_line_total_equals_rounded_amount_times_quantity():\n        random.seed(0)\n        cases = [\n            (Decimal(\"150000\"), 2),\n            (Decimal(\"99999.99\"), 3),\n            (Decimal(\"0\"), 5),\n            (Decimal(\"123456.78\"), 7),\n            (Decimal(\"1\"), 1000),\n            (Decimal(\"50000\"), 1),\n            (Decimal(\"33333.33\"), 3),\n            (Decimal(\"77777.77\"), 9),\n            (Decimal(\"100000\"), 0),\n        ]\n        for _ in range(10):\n            cases.append((Decimal(random.randint(0, 10**7)) / Decimal(100), random.randint(0, 20)))\n        for amount, qty in cases:\n            item = LineItem(\"X\", \"d\", amount, date(2026, 1, 1), quantity=qty)\n>           assert line_total(item) == round_vnd(amount * qty), (amount, qty)\nE           AssertionError: (Decimal('150000'), 2)\nE           assert Decimal('150000') == Decimal('300000')\nE            +  where Decimal('150000') = line_total(LineItem(code='X', description='d', amount=Decimal('150000'), service_date=datetime.date(2026, 1, 1), quantity=2))\nE            +  and   Decimal('300000') = round_vnd((Decimal('150000') * 2))\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_line_total_equals_rounded_amount_times_quantity\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.58,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total, total_cost\n\ndef test_quantity_one_unchanged():\n    item = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    assert line_total(item) == Decimal(\"300000\")\n\ndef test_total_cost_empty_and_sum():\n    assert total_cost([]) == Decimal(\"0\")\n    items = [\n        LineItem(\"A\", \"a\", Decimal(\"100000\"), date(2026, 1, 1)),\n        LineItem(\"B\", \"b\", Decimal(\"250000\"), date(2026, 1, 2)),\n    ]\n    assert total_cost(items) == Decimal(\"350000\")\n",
+      "rationale": "Hành vi đúng hiện tại với quantity=1 và tổng các dòng phải giữ nguyên sau patch.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.58,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem, total_cost\nfrom mini_claim.report import render_report\n\ndef test_report_total_uses_line_totals():\n    claim = Claim(\"C1\", \"P1\", \"F1\", [\n        LineItem(\"KB\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n        LineItem(\"TH\", \"Thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2),\n    ])\n    rep = render_report(claim)\n    assert Decimal(rep[\"total\"]) == Decimal(\"600000\")\n",
+      "rationale": "Caller total_cost (qua report) phải phản ánh đơn giá × số lượng sau khi fix.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 2,
+          "seconds": 0.68,
+          "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_3.py ______________________\nImportError while importing test module '/tmp/fa_wt_xq1a_6v2/test_fa_check_3.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_3.py:4: in <module>\n    from mini_claim.report import render_report\nE   ImportError: cannot import name 'render_report' from 'mini_claim.report' (/tmp/fa_wt_xq1a_6v2/mini_claim/report.py)\n=========================== short test summary info ============================\nERROR test_fa_check_3.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.10s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=2), so it is not behavior to preserve\nimport name 'render_report' from 'mini_claim.report' (/tmp/fa_wt_xq1a_6v2/mini_claim/report.py)\n=========================== short test summary info ============================\nERROR test_fa_check_3.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.10s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem, total_cost\nfrom mini_claim.money import format_vnd\nfrom mini_claim.report import summarize\nfrom mini_claim.policy import Policy\n\ndef test_summarize_total_uses_line_totals():\n    policy = Policy(\"P1\", \"Nguyen\", date(2026, 1, 1), date(2026, 12, 31),\n                    Decimal(\"50000000\"), Decimal(\"0\"))\n    claim = Claim(\"C1\", \"P1\", \"F1\", [\n        LineItem(\"KB\", \"Kham\", Decimal(\"300000\"), date(2026, 3, 3)),\n        LineItem(\"TH\", \"Thuoc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2),\n    ])\n    rep = summarize(claim, policy)\n    assert rep[\"total\"] == format_vnd(Decimal(\"600000\"))\n",
+      "rationale": "Caller total_cost (qua report.summarize) phải phản ánh đơn giá × số lượng sau khi fix; PASS trên code gốc vì quantity=1 dòng thuốc... thực tế dòng thuốc có quantity=2 nên sẽ FAIL trên gốc — đúng ý: caller của hàm bị thay đổi hoạt động đúng sau fix.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_summarize_total_uses_line_totals _____________________\n\n    def test_summarize_total_uses_line_totals():\n        policy = Policy(\"P1\", \"Nguyen\", date(2026, 1, 1), date(2026, 12, 31),\n                        Decimal(\"50000000\"), Decimal(\"0\"))\n        claim = Claim(\"C1\", \"P1\", \"F1\", [\n            LineItem(\"KB\", \"Kham\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"TH\", \"Thuoc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2),\n        ])\n        rep = summarize(claim, policy)\n>       assert rep[\"total\"] == format_vnd(Decimal(\"600000\"))\nE       AssertionError: assert '450.000 đ' == '600.000 đ'\nE         \nE         - 600.000 đ\nE         ? ^^\nE         + 450.000 đ\nE         ? ^^\n\ntest_fa_check_4.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_summarize_total_uses_line_totals - AssertionE...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n      \nE         - 600.000 đ\nE         ? ^^\nE         + 450.000 đ\nE         ? ^^\n\ntest_fa_check_4.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_summarize_total_uses_line_totals - AssertionE...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

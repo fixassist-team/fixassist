@@ -1,0 +1,128 @@
+{
+ "bug_id": "qb_possible_change",
+ "mode": "gate",
+ "seed": 0,
+ "patch": {
+  "bug_id": "qb_possible_change",
+  "diff": "--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,9 +1,10 @@\n # Python 3\n def possible_change(coins, total):\n+    if not coins:\n+        return 0\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n",
+  "test_code": "from qbugs.possible_change import possible_change\n\ndef test_repro():\n    assert possible_change([], 5) == 0\n    assert possible_change([], 1) == 0\n",
+  "rationale": "```diff\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,9 +1,10 @@\n # Python 3\n def possible_change(coins, total):\n+    if not coins:\n+        return 0\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n```",
+  "attempt": 1,
+  "tokens": 41190,
+  "tool_calls": 10
+ },
+ "gate1": {
+  "runs": [
+   {
+    "state": "B",
+    "passed": false,
+    "returncode": 1,
+    "seconds": 0.64,
+    "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert possible_change([], 5) == 0\n\ntest_fixassist_agent.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - ValueError: not enough values to...\n1 failed in 0.03s\n"
+   },
+   {
+    "state": "S",
+    "passed": true,
+    "returncode": 0,
+    "seconds": 0.62,
+    "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+   }
+  ],
+  "role": "bug_discriminating",
+  "ok": true,
+  "feedback": "",
+  "attempts": 1
+ },
+ "gate2": null,
+ "fixed": true,
+ "proposed": false,
+ "seconds": 24.3,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "from qbugs.possible_change import possible_change\n\ndef test_repro():\n    assert possible_change([], 5) == 0\n    assert possible_change([], 1) == 0\n",
+   "rationale": "Empty coin list with positive total should return 0 ways; original code crashes with ValueError.",
+   "target": "possible_change",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.64,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert possible_change([], 5) == 0\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - ValueError: not enough values to unpa...\n1 failed in 0.03s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.61,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    }
+   ],
+   "valid": true,
+   "role": "bug_discriminating",
+   "reject_reason": "",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "import random\nfrom qbugs.possible_change import possible_change\n\ndef ref(coins, total):\n    if total < 0:\n        return 0\n    dp = [0]*(total+1)\n    dp[0] = 1\n    for c in coins:\n        for t in range(c, total+1):\n            dp[t] += dp[t-c]\n    return dp[total]\n\ndef test_generalize():\n    random.seed(0)\n    cases = [([], 0), ([], 3), ([1,5,10,25], 11), ([2], 7), ([3,4], 6),\n             ([1,1,1], 4), ([5,5], 10), ([7], 0), ([2,3,5], 1), ([10], 30)]\n    for _ in range(10):\n        n = random.randint(0, 4)\n        coins = [random.randint(1, 10) for _ in range(n)]\n        total = random.randint(0, 20)\n        cases.append((coins, total))\n    for coins, total in cases:\n        assert possible_change(list(coins), total) == ref(coins, total), (coins, total)\n",
+   "rationale": "Compares possible_change against an independent DP reference over many inputs, including empty coin lists, duplicates, zero and positive totals.",
+   "target": "possible_change",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.6,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [([], 0), ([], 3), ([1,5,10,25], 11), ([2], 7), ([3,4], 6),\n                 ([1,1,1], 4), ([5,5], 10), ([7], 0), ([2,3,5], 1), ([10], 30)]\n        for _ in range(10):\n            n = random.randint(0, 4)\n            coins = [random.randint(1, 10) for _ in range(n)]\n            total = random.randint(0, 20)\n            cases.append((coins, total))\n        for coins, total in cases:\n>           assert possible_change(list(coins), total) == ref(coins, total), (coins, total)\n\ntest_fa_check_1.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 3\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - ValueError: not enough values to...\n1 failed in 0.03s\n"
+    },
+    {
+     "state": "S",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.64,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [([], 0), ([], 3), ([1,5,10,25], 11), ([2], 7), ([3,4], 6),\n                 ([1,1,1], 4), ([5,5], 10), ([7], 0), ([2,3,5], 1), ([10], 30)]\n        for _ in range(10):\n            n = random.randint(0, 4)\n            coins = [random.randint(1, 10) for _ in range(n)]\n            total = random.randint(0, 20)\n            cases.append((coins, total))\n        for coins, total in cases:\n>           assert possible_change(list(coins), total) == ref(coins, total), (coins, total)\nE           AssertionError: ([], 0)\nE           assert 0 == 1\nE            +  where 0 = possible_change([], 0)\nE            +    where [] = list([])\nE            +  and   1 = ref([], 0)\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ([], 0)\n1 failed in 0.03s\n"
+    }
+   ],
+   "valid": true,
+   "role": "failing",
+   "reject_reason": "",
+   "method": "differential"
+  },
+  {
+   "kind": "preserve",
+   "code": "from qbugs.possible_change import possible_change\n\ndef test_preserve():\n    assert possible_change([1, 5, 10, 25], 0) == 1\n    assert possible_change([], 0) == 1\n    assert possible_change([7], 0) == 1\n    assert possible_change([1, 2], -3) == 0\n    assert possible_change([5, 10], -1) == 0\n",
+   "rationale": "Base cases that already work: total 0 returns 1 (including empty coins), negative total returns 0. Fix must not change these.",
+   "target": "possible_change",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.56,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    },
+    {
+     "state": "S",
+     "passed": false,
+     "returncode": 1,
+     "seconds": 0.65,
+     "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_preserve _________________________________\n\n    def test_preserve():\n        assert possible_change([1, 5, 10, 25], 0) == 1\n>       assert possible_change([], 0) == 1\nE       assert 0 == 1\nE        +  where 0 = possible_change([], 0)\n\ntest_fa_check_2.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve - assert 0 == 1\n1 failed in 0.03s\n"
+    }
+   ],
+   "valid": true,
+   "role": "regressed",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": true,
+  "fixed_before": false
+ }
+}

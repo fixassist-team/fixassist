@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..01682c0 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert math.sqrt(2) - 0.01 <= r <= math.sqrt(2) + 0.01, r\n",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,8 +1,8 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 35534,
+    "tool_calls": 8
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fixassist_agent.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - Failed: Timeout (>60.0s) from py...\n1 failed in 60.04s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 363.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert math.sqrt(2) - 0.01 <= r <= math.sqrt(2) + 0.01, r\n",
+      "rationale": "Docstring example: sqrt(2, 0.01) must lie in [sqrt(2)-0.01, sqrt(2)+0.01]. On the original code the loop condition abs(x - approx) > epsilon never becomes false (it converges to abs(x - sqrt(x)) = 0.586 > 0.01), so the call never returns (times out) — a failure per the bug description. With the fix it returns 1.4166666666666665, inside the interval.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fa_check_0.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - Failed: Timeout (>60.0s) from pytest-...\n1 failed in 60.04s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import math\nimport signal\nimport pytest\nfrom qbugs.sqrt import sqrt\n\ndef _sqrt_with_timeout(x, eps, seconds=5):\n    def handler(signum, frame):\n        raise TimeoutError(\"sqrt did not terminate\")\n    old = signal.signal(signal.SIGALRM, handler)\n    signal.alarm(seconds)\n    try:\n        return sqrt(x, eps)\n    finally:\n        signal.alarm(0)\n        signal.signal(signal.SIGALRM, old)\n\n@pytest.mark.parametrize(\"x\", [1.0, 2.0, 3.5, 4.0, 9.0, 16.0, 25.0, 100.0, 12345.0])\n@pytest.mark.parametrize(\"eps\", [1.0, 0.1, 0.01, 1e-3])\ndef test_sqrt_within_epsilon(x, eps):\n    r = _sqrt_with_timeout(x, eps)\n    expected = math.sqrt(x)\n    assert expected - eps <= r <= expected + eps, (x, eps, r, expected)\n",
+      "rationale": "Property from the spec: for every x >= 1 and epsilon > 0, sqrt(x, epsilon) must return a value in [math.sqrt(x) - epsilon, math.sqrt(x) + epsilon] (math.sqrt is an independent oracle for the true root). Over 36 varied inputs. On the original code the loop condition abs(x - approx) > epsilon compares x with approx instead of x with approx**2, so for any epsilon < x - sqrt(x) the loop never terminates; the alarm turns that hang into a fast TimeoutError failure. Any correct fix must satisfy the interval invariant on all these inputs.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 155.71,
+          "log_tail": "\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.1-100.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.1-12345.0] - TimeoutErr...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-2.0] - TimeoutError:...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-3.5] - TimeoutError:...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-4.0] - TimeoutError:...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-9.0] - TimeoutError:...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-16.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-25.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-100.0] - TimeoutErro...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.01-12345.0] - TimeoutEr...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-2.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-3.5] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-4.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-9.0] - TimeoutError...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-16.0] - TimeoutErro...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-25.0] - TimeoutErro...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-100.0] - TimeoutErr...\nFAILED test_fa_check_1.py::test_sqrt_within_epsilon[0.001-12345.0] - TimeoutE...\n31 failed, 5 passed in 155.14s (0:02:35)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": "....................................                                     [100%]\n36 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import math\nfrom qbugs.sqrt import sqrt\n\ndef test_preserve():\n    # Cases where the original already terminates and is correct;\n    # the fix must not change these results.\n    assert sqrt(2, 1.0) == 1.0\n    assert sqrt(4, 2.5) == 2.0\n    for x, eps in [(2, 1.0), (4, 2.5), (9, 6.5)]:\n        r = sqrt(x, eps)\n        assert math.sqrt(x) - eps <= r <= math.sqrt(x) + eps\n",
+      "rationale": "For large epsilons the original loop condition is already false at the first approximation and the returned value is correct; the patch must not change these results (sqrt(2,1.0)==1.0 and sqrt(4,2.5)==2.0 hold both before and after, and the spec interval holds for all three cases).",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

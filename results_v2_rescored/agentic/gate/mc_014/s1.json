@@ -1,0 +1,99 @@
+{
+ "bug_id": "mc_014",
+ "mode": "gate",
+ "seed": 1,
+ "patch": {
+  "bug_id": "mc_014",
+  "diff": "--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n@@ -15,6 +15,6 @@ def summarize(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> dict\n     return {\n         \"claim_id\": claim.claim_id,\n         \"total\": format_vnd(total_cost(claim.items)),\n         \"payout\": format_vnd(compute_payout(claim, policy, used)),\n         \"excluded_facility\": excluded(claim.facility_id),\n     }\n",
+  "test_code": "",
+  "rationale": "```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n@@ -15,6 +15,6 @@ def summarize(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> dict\n     return {\n         \"claim_id\": claim.claim_id,\n         \"total\": format_vnd(total_cost(claim.items)),\n         \"payout\": format_vnd(compute_payout(claim, policy, used)),\n         \"excluded_facility\": excluded(claim.facility_id),\n     }\n```",
+  "attempt": 1,
+  "tokens": 39726,
+  "tool_calls": 11
+ },
+ "gate1": {
+  "runs": [],
+  "role": "error",
+  "ok": false,
+  "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+  "attempts": 1
+ },
+ "gate2": null,
+ "fixed": true,
+ "proposed": false,
+ "seconds": 18.7,
+ "checks": [
+  {
+   "kind": "repro",
+   "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim import report\n\n\ndef test_report_import_and_summarize():\n    claim = Claim(\"C1\", \"P1\", \"BV-X01\", [LineItem(\"S1\", \"d\", Decimal(\"100000\"), date(2024, 1, 10))])\n    policy = Policy(\"P1\", \"Nguyen Van A\", date(2024, 1, 1), date(2024, 12, 31), Decimal(\"50000000\"), Decimal(\"20\"))\n    result = report.summarize(claim, policy)\n    assert result[\"claim_id\"] == \"C1\"\n    assert result[\"excluded_facility\"] is True\n",
+   "rationale": "Importing mini_claim.report raises ImportError (is_excluded_facility does not exist), so exporting the summary report fails; after the fix the import works and summarize returns the excluded-facility flag.",
+   "target": "mini_claim.report.summarize",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 2,
+     "seconds": 0.7,
+     "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_0.py ______________________\nImportError while importing test module '/tmp/fa_wt_0eqpwh9y/test_fa_check_0.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_0.py:7: in <module>\n    from mini_claim import report\nmini_claim/report.py:8: in <module>\n    from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_0eqpwh9y/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_0.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+    }
+   ],
+   "valid": false,
+   "role": "",
+   "reject_reason": "B contract: could not run (rc=2)\nxcluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_0eqpwh9y/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_0.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+   "method": ""
+  },
+  {
+   "kind": "generalize",
+   "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import is_facility_excluded\nfrom mini_claim.policy import Policy\nfrom mini_claim import report\n\n\ndef test_excluded_flag_matches_eligibility_over_many_facilities():\n    policy = Policy(\"P1\", \"A\", date(2024, 1, 1), date(2024, 12, 31), Decimal(\"50000000\"), Decimal(\"20\"))\n    facilities = [\"BV-X01\", \"PK-Z99\", \"bv-x01\", \" BV X01 \", \"BV-X02\", \"\", \"PK-z99\", \"HOSP-1\", \" bv-x01 \", \"BV-X011\"]\n    for fid in facilities:\n        claim = Claim(\"C1\", \"P1\", fid, [LineItem(\"S1\", \"d\", Decimal(\"100000\"), date(2024, 1, 10))])\n        result = report.summarize(claim, policy)\n        assert result[\"excluded_facility\"] == is_facility_excluded(fid), fid\n",
+   "rationale": "For many facility ids (excluded, case/whitespace variants, non-excluded, empty), summarize's excluded_facility must equal the real eligibility function is_facility_excluded — the function the fixed import must alias.",
+   "target": "mini_claim.report.summarize",
+   "runs": [
+    {
+     "state": "B",
+     "passed": false,
+     "returncode": 2,
+     "seconds": 0.76,
+     "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_1.py ______________________\nImportError while importing test module '/tmp/fa_wt_0eqpwh9y/test_fa_check_1.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_1.py:7: in <module>\n    from mini_claim import report\nmini_claim/report.py:8: in <module>\n    from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_0eqpwh9y/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_1.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+    }
+   ],
+   "valid": false,
+   "role": "",
+   "reject_reason": "B contract: could not run (rc=2)\nxcluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_0eqpwh9y/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_1.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+   "method": "differential"
+  },
+  {
+   "kind": "preserve",
+   "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import format_vnd\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_and_formatting_unchanged():\n    policy = Policy(\"P1\", \"A\", date(2024, 1, 1), date(2024, 12, 31), Decimal(\"50000000\"), Decimal(\"20\"))\n    claim = Claim(\"C1\", \"P1\", \"BV-X01\", [LineItem(\"S1\", \"d\", Decimal(\"100000\"), date(2024, 1, 10))])\n    assert compute_payout(claim, policy) == Decimal(\"0\")\n    claim2 = Claim(\"C2\", \"P1\", \"BV-OK\", [LineItem(\"S1\", \"d\", Decimal(\"100000\"), date(2024, 1, 10), 2)])\n    assert compute_payout(claim2, policy) == Decimal(\"160000\")\n    assert format_vnd(Decimal(\"160000\")) == format_vnd(compute_payout(claim2, policy))\n",
+   "rationale": "The fix only changes an import alias in report.py; the underlying eligibility/compute_payout and money formatting behavior that summarize relies on must stay unchanged.",
+   "target": "mini_claim.eligibility.compute_payout",
+   "runs": [
+    {
+     "state": "B",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.59,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    },
+    {
+     "state": "S",
+     "passed": true,
+     "returncode": 0,
+     "seconds": 0.65,
+     "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    }
+   ],
+   "valid": true,
+   "role": "preserved",
+   "reject_reason": "",
+   "method": ""
+  }
+ ],
+ "engine": "agentic",
+ "explanation": "",
+ "rescore": {
+  "raw_applies": false,
+  "precheck_error": "",
+  "fixed_after": true,
+  "fixed_before": false
+ }
+}
