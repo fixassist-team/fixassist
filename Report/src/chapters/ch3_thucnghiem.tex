@@ -33,7 +33,7 @@ Bốn chế độ: \textit{no-gate} (không cổng), \textit{gate} (hai cổng),
 % [Phụ trách: Nguyễn Quang Minh]
 \subsection{Giá trị lọc của cổng và vòng phản hồi (RQ1, RQ2)}
 \label{sec:results}
-\textit{Đính chính.} Bản nộp ngày 14/12 báo độ chính xác đề xuất của agentic ở no-gate chỉ 25--74\%. Đánh giá lần 2 chỉ ra, và nhóm đã xác nhận, đó là lỗi của bộ chấm: khi bản vá không được đề xuất (luôn đúng ở no-gate), engine agentic trả về diff \textit{thô} của LLM ở nhánh giữ sàn thay vì diff đã chuẩn hoá, rồi chấm bằng \code{git apply} không có \code{--recount}, nên bản vá đúng nhưng sai số dòng bị tính là không sửa. Nhóm sửa mã (\code{fixassist/agentic/graph.py}, thêm hai kiểm thử hồi quy) và \textit{chấm lại đúng các lượt đã chạy} bằng \code{eval/rescore\_floor.py}: không gọi lại LLM, lấy diff đã lưu, chuẩn hoá rồi chạy lại kiểm thử ẩn. Kết quả: 87/122 lượt agentic từng bị tính ``không sửa'' thực ra đúng. Số của engine procedural không bị ảnh hưởng. Mọi số agentic trong chương này là số đã chấm lại; bảng cũ đặt cạnh bảng mới ở Mục~\ref{sec:threats}.
+\textit{Đính chính.} Bản nộp ngày 14/12 báo độ chính xác đề xuất của agentic ở no-gate chỉ 25--74\%. Đánh giá lần 2 chỉ ra, và nhóm đã xác nhận, đó là lỗi của bộ chấm: khi trạng thái nội bộ của engine không đánh dấu bản vá là đã qua cổng (ở no-gate luôn như vậy vì không có cổng; sau đó harness vẫn coi bản vá là được đề xuất), engine agentic trả về diff \textit{thô} của LLM ở nhánh giữ sàn thay vì diff đã chuẩn hoá, rồi chấm bằng \code{git apply} không có \code{--recount}, nên bản vá đúng nhưng sai số dòng bị tính là không sửa. Nhóm sửa mã (\code{fixassist/agentic/graph.py}, thêm hai kiểm thử hồi quy) và \textit{chấm lại đúng các lượt đã chạy} bằng \code{eval/rescore\_floor.py}: không gọi lại LLM, lấy diff đã lưu, chuẩn hoá rồi chạy lại kiểm thử ẩn. Kết quả: 87/122 lượt agentic từng bị tính ``không sửa'' thực ra đúng. Số của engine procedural không bị ảnh hưởng. Mọi số agentic trong chương này là số đã chấm lại; bảng cũ đặt cạnh bảng mới ở Mục~\ref{sec:threats}.
 
 Bảng~\ref{tab:bench} trình bày engine agentic trên bốn benchmark, Bảng~\ref{tab:engine-cmp} gộp hai engine. Hai engine khác nhau ở chỗ cổng có việc để làm: procedural ở no-gate còn nhiều bản vá sai, nên cổng lọc được nhiều; agentic ở no-gate đã đúng khoảng chín phần mười, nên phần lọc được nhỏ và cái giá từ chối nhầm hiện rõ hơn.
 
@@ -101,7 +101,7 @@ Chế độ đối chứng gate+resample (thử lại không kèm phản hồi) 
 Bảng~\ref{tab:bench} không thử thách được Cổng 2 (HIGH\% $=0$ ở mọi ô, vì các lỗi chủ yếu sửa thân hàm). Để đo trực tiếp, nhóm dựng một tập ground truth gồm \textbf{42 ca} trên mini-claim: với mỗi lỗi, cặp (commit lỗi, bản sửa đúng) cùng các biến thể ``cám dỗ'' đổi chữ ký theo bốn mẫu Python S1/S3/S7/S9 (thêm tham số bắt buộc, đổi thứ tự, đổi kiểu trả về, đổi tên) và biến thể tương thích (thêm tham số có mặc định). Nhãn đúng LOW/REVIEW/HIGH gán tay theo ngữ nghĩa ảnh hưởng tới nơi gọi \textit{khác module}, độc lập với dự đoán của cổng; mỗi ca chạy thật qua Cổng 2.
 
 \begin{table}[H]\centering
-\caption{Cổng 2 trên 42 ca có ground truth của mini-claim: chỉ luật (AST) và luật + LLM Tầng LLM là \texttt{z-ai/glm-5.3}; chạy lại ngày 16/12/2026 cho đúng các số này (\texttt{results\_v3/gate2\_eval\_glm\_20261216.json}).}\label{tab:gate2-eval}
+\caption{Cổng 2 trên 42 ca có ground truth của mini-claim: chỉ luật (AST) và luật + LLM. Tầng LLM là \texttt{z-ai/glm-5.3}; các số trong bảng là của lần chạy lại ngày 16/12/2026, trùng với số đã báo trước đó (\texttt{results\_v3/gate2\_eval\_glm\_20261216.json}).}\label{tab:gate2-eval}
 \renewcommand{\arraystretch}{1.15}\small
 \begin{tabular}{@{}lccccc@{}}
 \toprule
@@ -118,7 +118,7 @@ Cổng 2 luật (AST) đạt \textbf{precision 1,00} -- không một cảnh báo
 % [Phụ trách: Phan Trọng Cường]
 \subsection{Chi phí và so sánh hai engine (RQ2)}
 \label{sec:cost}
-Hai cổng không gọi LLM (Cổng 1 chạy kiểm thử, Cổng 2 phân tích AST), nên chi phí trực tiếp của việc bật cổng chỉ là \textit{thời gian} chạy kiểm thử trên B và S: trung bình thêm khoảng 5--6 giây mỗi lượt (Bảng~\ref{tab:engine-cmp}). Vòng phản hồi mới là phần tốn token, và chỉ khi cổng từ chối. Bảng~\ref{tab:engine-cmp} gộp bốn benchmark theo lượt cho cả hai engine; số procedural không bị ảnh hưởng bởi lỗi chấm, số agentic là số đã chấm lại.
+Kiểm thử tái hiện do validator viết đã được sinh ở mọi chế độ (cả no-gate); Cổng~1 chỉ chạy chúng trên B và S, Cổng~2 phân tích AST và chỉ hỏi tầng LLM ở ca nghi ngờ. Vì vậy bật cổng gần như không đổi token (agentic 69k ở cả no-gate và gate), chi phí trực tiếp chủ yếu là \textit{thời gian} chạy kiểm thử trên B và S: trung bình thêm khoảng 5--6 giây mỗi lượt (Bảng~\ref{tab:engine-cmp}). Vòng phản hồi mới là phần tốn token, và chỉ khi cổng từ chối. Bảng~\ref{tab:engine-cmp} gộp bốn benchmark theo lượt cho cả hai engine; số procedural không bị ảnh hưởng bởi lỗi chấm, số agentic là số đã chấm lại.
 
 \begin{table}[H]\centering
 \caption{Agentic (đã chấm lại) và procedural, gộp bốn benchmark theo lượt (hai lượt lặp, 148 lượt/ô). Token và giây là \textit{trung bình} mỗi lượt. Đ.c.x., TCS như Bảng~\ref{tab:bench}.}\label{tab:engine-cmp}
