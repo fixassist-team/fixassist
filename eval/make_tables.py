@@ -9,7 +9,7 @@ Sinh MỌI bảng kết quả từ file JSON thô, không gõ tay số (theo gó
 
 Dùng chung công thức Wilson với eval/metrics.py.
 """
-import argparse, json, math
+import argparse, json, math, statistics
 from collections import defaultdict
 from pathlib import Path
 
@@ -81,6 +81,25 @@ def summary_table(rows):
     return "\n".join(out)
 
 
+def pooled_table(rows):
+    """Gộp bốn benchmark theo lượt (không phải trung bình bốn tỉ lệ) + chi phí: token và giây, trung bình và trung vị mỗi lượt."""
+    g = defaultdict(list)
+    for r in rows:
+        g[r["mode"]].append(r)
+    out = ["| mode | fix% [CI] | độ chính xác đề xuất | chấp nhận sai | từ chối sai | token TB / trung vị | giây TB / trung vị |",
+           "|---|---|---|---|---|---|---|"]
+    for mode, rs in sorted(g.items()):
+        n = len(rs); nf = sum(1 for r in rs if r["fixed"]); nw = n - nf
+        prop = [r for r in rs if r["proposed"]]
+        pf = sum(1 for r in prop if r["fixed"]); pw = len(prop) - pf
+        npf = sum(1 for r in rs if not r["proposed"] and r["fixed"])
+        tok = [((r.get("patch") or {}).get("tokens") or 0) for r in rs]
+        sec = [r.get("seconds") or 0 for r in rs]
+        out.append(f"| {mode} | {pct(nf, n)} | {pct(pf, len(prop))} | {pct(pw, nw)} | {pct(npf, nf)} | "
+                   f"{statistics.mean(tok)/1000:.0f}k / {statistics.median(tok)/1000:.1f}k | {statistics.mean(sec):.0f} / {statistics.median(sec):.0f} |")
+    return "\n".join(out)
+
+
 def paired_table(rows, comparisons):
     out = ["| benchmark | so sánh (A vs B) | A đúng/B sai | B đúng/A sai | p (McNemar) |",
            "|---|---|---|---|---|"]
@@ -122,6 +141,8 @@ def main():
     print(paired_table(rows, [("no-gate", "gate"),
                               ("gate", "gate+feedback"),
                               ("gate+resample", "gate+feedback")]))
+    print("\n## 3. Gộp bốn benchmark theo lượt + chi phí mỗi lượt\n")
+    print(pooled_table(rows))
 
 
 if __name__ == "__main__":
