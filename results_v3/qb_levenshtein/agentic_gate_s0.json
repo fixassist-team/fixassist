@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_levenshtein",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_levenshtein",
+    "diff": "diff --git a/qbugs/levenshtein.py b/qbugs/levenshtein.py\nindex ba5c682..bb9875e 100644\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,7 +3,7 @@ def levenshtein(source, target):\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n",
+    "test_code": "from qbugs.levenshtein import levenshtein\n\ndef test_repro():\n    assert levenshtein(\"electron\", \"neutron\") == 3\n    assert levenshtein(\"kitten\", \"sitting\") == 3\n",
+    "rationale": "```diff\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -1,13 +1,13 @@\n def levenshtein(source, target):\n     if source == '' or target == '':\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n             levenshtein(source,     target[1:]),\n             levenshtein(source[1:], target[1:]),\n             levenshtein(source[1:], target)\n         )\n```",
+    "attempt": 1,
+    "tokens": 28594,
+    "tool_calls": 8
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.92,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert levenshtein(\"electron\", \"neutron\") == 3\nE       AssertionError: assert 8 == 3\nE        +  where 8 = levenshtein('electron', 'neutron')\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 8 == 3\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.9,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 240.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.levenshtein import levenshtein\n\ndef test_repro():\n    assert levenshtein(\"electron\", \"neutron\") == 3\n    assert levenshtein(\"kitten\", \"sitting\") == 3\n",
+      "rationale": "Docstring example: electron->neutron is 3; original code returns 8 due to adding 1 on matching first chars.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.26,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert levenshtein(\"electron\", \"neutron\") == 3\nE       AssertionError: assert 8 == 3\nE        +  where 8 = levenshtein('electron', 'neutron')\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 8 == 3\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.96,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.levenshtein import levenshtein\nimport itertools, string\n\ndef _ref(s, t):\n    m, n = len(s), len(t)\n    dp = list(range(n + 1))\n    for i in range(1, m + 1):\n        prev = dp[0]\n        dp[0] = i\n        for j in range(1, n + 1):\n            cur = dp[j]\n            dp[j] = min(dp[j] + 1, dp[j-1] + 1, prev + (s[i-1] != t[j-1]))\n            prev = cur\n    return dp[n]\n\ndef test_generalize():\n    pairs = [(\"\", \"\"), (\"\", \"abc\"), (\"abc\", \"\"), (\"a\", \"a\"), (\"a\", \"b\"),\n             (\"ab\", \"ba\"), (\"aa\", \"aaa\"), (\"abcabc\", \"abc\"), (\"same\", \"same\"),\n             (\"flaw\", \"lawn\"), (\"gumbo\", \"gambol\"), (\"intention\", \"execution\")]\n    letters = string.ascii_lowercase[:3]\n    for L in range(0, 5):\n        for s in itertools.product(letters, repeat=L):\n            for t in itertools.product(letters, repeat=L):\n                s2, t2 = \"\".join(s), \"\".join(t)\n                assert levenshtein(s2, t2) == _ref(s2, t2), (s2, t2)\n    for s, t in pairs:\n        assert levenshtein(s, t) == _ref(s, t), (s, t)\n",
+      "rationale": "Differential check against an independent DP reference over all strings up to length 4 on alphabet {a,b,c} plus classic pairs; original code overcounts on any pair sharing a first char.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.97,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        pairs = [(\"\", \"\"), (\"\", \"abc\"), (\"abc\", \"\"), (\"a\", \"a\"), (\"a\", \"b\"),\n                 (\"ab\", \"ba\"), (\"aa\", \"aaa\"), (\"abcabc\", \"abc\"), (\"same\", \"same\"),\n                 (\"flaw\", \"lawn\"), (\"gumbo\", \"gambol\"), (\"intention\", \"execution\")]\n        letters = string.ascii_lowercase[:3]\n        for L in range(0, 5):\n            for s in itertools.product(letters, repeat=L):\n                for t in itertools.product(letters, repeat=L):\n                    s2, t2 = \"\".join(s), \"\".join(t)\n>                   assert levenshtein(s2, t2) == _ref(s2, t2), (s2, t2)\nE                   AssertionError: ('a', 'a')\nE                   assert 1 == 0\nE                    +  where 1 = levenshtein('a', 'a')\nE                    +  and   0 = _ref('a', 'a')\n\ntest_fa_check_1.py:25: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('a', 'a')\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.33,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.34s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.levenshtein import levenshtein\n\ndef test_preserve():\n    assert levenshtein(\"\", \"\") == 0\n    assert levenshtein(\"\", \"abc\") == 3\n    assert levenshtein(\"abc\", \"\") == 3\n    assert levenshtein(\"a\", \"b\") == 1\n    assert levenshtein(\"abc\", \"xyz\") == 3\n    assert levenshtein(\"ab\", \"ba\") == 2\n",
+      "rationale": "Edge cases and fully-differing strings (paths untouched by the patch) must keep their correct values.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.02,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.03,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

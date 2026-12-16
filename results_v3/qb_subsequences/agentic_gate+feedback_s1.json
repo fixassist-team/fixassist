@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_subsequences",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_subsequences",
+    "diff": "diff --git a/qbugs/subsequences.py b/qbugs/subsequences.py\nindex 53b119f..f74075d 100644\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,9 +1,9 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 2):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n",
+    "test_code": "from qbugs.subsequences import subsequences\n\ndef test_repro():\n    # k=1 must yield every single-element sequence; original returns [] (bad base case)\n    assert subsequences(1, 5, 1) == [[1], [2], [3], [4], [5]]\n    # (1,5,3) must yield all C(5,3)=10 ascending triples from 1..5\n    assert len(subsequences(1, 5, 3)) == 10\n",
+    "rationale": "```diff\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,11 +1,11 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 2):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n \n     return ret\n```\n\nThe two bugs: the base case returned `[]` instead of `[[]]` (so no sequence was ever built), and the loop upper bound `b + 1 - k` excluded valid starting values (it should be `b - k + 2`, i.e. `b + 1 - (k - 1)`).",
+    "attempt": 1,
+    "tokens": 42168,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.41,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # k=1 must yield every single-element sequence; original returns [] (bad base case)\n>       assert subsequences(1, 5, 1) == [[1], [2], [3], [4], [5]]\nE       assert [] == [[1], [2], [3], [4], [5]]\nE         \nE         Right contains 5 more items, first extra item: [1]\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert [] == [[1], [2], [3], [4]...\n1 failed in 0.07s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.95,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 251.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.subsequences import subsequences\n\ndef test_repro():\n    # k=1 must yield every single-element sequence; original returns [] (bad base case)\n    assert subsequences(1, 5, 1) == [[1], [2], [3], [4], [5]]\n    # (1,5,3) must yield all C(5,3)=10 ascending triples from 1..5\n    assert len(subsequences(1, 5, 3)) == 10\n",
+      "rationale": "Original returns [] for k=1 due to the k==0 base case returning [] instead of [[]], and misses sequences near b due to the off-by-one range bound.",
+      "target": "subsequences",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.97,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # k=1 must yield every single-element sequence; original returns [] (bad base case)\n>       assert subsequences(1, 5, 1) == [[1], [2], [3], [4], [5]]\nE       assert [] == [[1], [2], [3], [4], [5]]\nE         \nE         Right contains 5 more items, first extra item: [1]\nE         Use -v to get more diff\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [] == [[1], [2], [3], [4], [5]]\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.05,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from itertools import combinations\nfrom qbugs.subsequences import subsequences\n\ndef test_generalize_differential():\n    cases = [(1,5,1),(1,5,2),(1,5,3),(1,5,4),(1,5,5),(0,4,2),(-3,2,3),\n             (2,2,1),(5,3,1),(5,3,2),(-2,-1,1),(0,0,0),(3,7,0),(1,6,4)]\n    for a, b, k in cases:\n        expected = [list(c) for c in combinations(range(a, b+1), k)]\n        got = subsequences(a, b, k)\n        assert sorted(map(tuple, got)) == sorted(map(tuple, expected)), (a,b,k,got,expected)\n",
+      "rationale": "Differential oracle against itertools.combinations over range(a,b+1): the output must be exactly all length-k ascending sequences of ints in [a,b], for many inputs including negatives, empty ranges, and k=0.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.09,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        cases = [(1,5,1),(1,5,2),(1,5,3),(1,5,4),(1,5,5),(0,4,2),(-3,2,3),\n                 (2,2,1),(5,3,1),(5,3,2),(-2,-1,1),(0,0,0),(3,7,0),(1,6,4)]\n        for a, b, k in cases:\n            expected = [list(c) for c in combinations(range(a, b+1), k)]\n            got = subsequences(a, b, k)\n>           assert sorted(map(tuple, got)) == sorted(map(tuple, expected)), (a,b,k,got,expected)\nE           AssertionError: (1, 5, 1, [], [[1], [2], [3], [4], [5]])\nE           assert [] == [(1,), (2,), (3,), (4,), (5,)]\nE             \nE             Right contains 5 more items, first extra item: (1,)\nE             Use -v to get more diff\n\ntest_fa_check_1.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: (1,...\n1 failed in 0.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.28,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.subsequences import subsequences\n\ndef test_preserve_invariants():\n    for a, b, k in [(1,5,3),(1,5,2),(0,4,2),(-3,2,3),(5,3,1),(5,3,2),(2,2,1)]:\n        out = subsequences(a, b, k)\n        for seq in out:\n            assert len(seq) == k\n            assert all(x < y for x, y in zip(seq, seq[1:]))\n            assert all(a <= x <= b for x in seq)\n        assert len(set(map(tuple, out))) == len(out)\n        if b - a + 1 < k and k > 0:\n            assert out == []\n",
+      "rationale": "Behavior that already holds and must not regress: outputs are unique, strictly ascending, length-k, values within [a,b], and empty when the range has fewer than k values.",
+      "target": "subsequences",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.22,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.16,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

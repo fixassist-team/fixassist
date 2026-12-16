@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_001",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_001",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex 0e04a34..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,7 @@ def parse_amount(text: str) -> Decimal:\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n def round_vnd(amount: Decimal) -> Decimal:\n",
+    "test_code": "from decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro():\n    assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\n",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -17,7 +17,7 @@\n     '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n     Chuỗi không hợp lệ -> ValueError.\n     \"\"\"\n     s = \"\".join(str(text).split())\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n```",
+    "attempt": 1,
+    "tokens": 30963,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.15,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\nE       AssertionError: assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('123456750') = parse_amount('1.234.567,50')\nE        +  and   Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert Decimal('...\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.95,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 176.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro():\n    assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\n",
+      "rationale": "Bug: '1.234.567,50' parsed as 123456750 instead of 1234567.50.",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.02,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\nE       AssertionError: assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('123456750') = parse_amount('1.234.567,50')\nE        +  and   Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert Decimal('12345...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.04,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef ref(text):\n    s = \"\".join(str(text).split())\n    if s.lower().endswith(\"vnd\"):\n        s = s[:-3]\n    elif s.lower().endswith(\"đ\"):\n        s = s[:-1]\n    if \",\" in s:\n        intpart, frac = s.split(\",\", 1)\n        return Decimal(intpart.replace(\".\", \"\") + \".\" + frac)\n    return Decimal(s.replace(\".\", \"\"))\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\"1.234.567,50\", \"0,5\", \"0,05\", \"123,456\", \"9.999,99\", \"1,00\",\n             \"500.000 đ\", \"1000000\", \"1.000.000.000,75\", \"7 VND\", \"12.345,123\"]\n    for i in range(30):\n        n = random.randint(0, 10**9)\n        frac = random.randint(0, 99)\n        cases.append(f\"{n:,}\".replace(\",\", \".\") + f\",{frac:02d}\")\n    for c in cases:\n        assert parse_amount(c) == ref(c), c\n",
+      "rationale": "Differential oracle: parse_amount must treat ',' as decimal separator (thousands '.' removed) across many VN-format inputs, including suffixes and random values.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.94,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\"1.234.567,50\", \"0,5\", \"0,05\", \"123,456\", \"9.999,99\", \"1,00\",\n                 \"500.000 đ\", \"1000000\", \"1.000.000.000,75\", \"7 VND\", \"12.345,123\"]\n        for i in range(30):\n            n = random.randint(0, 10**9)\n            frac = random.randint(0, 99)\n            cases.append(f\"{n:,}\".replace(\",\", \".\") + f\",{frac:02d}\")\n        for c in cases:\n>           assert parse_amount(c) == ref(c), c\nE           AssertionError: 1.234.567,50\nE           assert Decimal('123456750') == Decimal('1234567.50')\nE            +  where Decimal('123456750') = parse_amount('1.234.567,50')\nE            +  and   Decimal('1234567.50') = ref('1.234.567,50')\n\ntest_fa_check_1.py:25: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: 1.234.567,50\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.02,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount, round_vnd, format_vnd\n\ndef test_preserve():\n    assert parse_amount(\"1.234.567\") == Decimal(\"1234567\")\n    assert parse_amount(\"500.000 đ\") == Decimal(\"500000\")\n    assert parse_amount(\"  7 VND \") == Decimal(\"7\")\n    assert parse_amount(\"0\") == Decimal(\"0\")\n    assert parse_amount(\"1234567\") == Decimal(\"1234567\")\n    with pytest.raises(ValueError):\n        parse_amount(\"abc\")\n    with pytest.raises(ValueError):\n        parse_amount(\"1.23,4.56\")\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n",
+      "rationale": "Existing behavior: integer VN amounts, suffixes, whitespace handling, invalid-input ValueError, and unrelated helpers must be unchanged.",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.23,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.97,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

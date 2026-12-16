@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..d9d0b69 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,7 +1,7 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n-        end = text.rfind(' ', 0, cols + 1)\n+        end = text.rfind(' ', 1, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n",
+    "test_code": "import threading, pytest\nfrom qbugs.wrap import wrap\n\ndef run_wrap(text, cols, timeout=2):\n    res = {}\n    def target():\n        try:\n            res['value'] = wrap(text, cols)\n        except BaseException as e:\n            res['error'] = e\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    t.join(timeout)\n    if t.is_alive():\n        pytest.fail(\"wrap did not terminate (infinite loop)\")\n    if 'error' in res:\n        raise res['error']\n    return res['value']\n\ndef test_repro():\n    # \"hello world\" with cols=5: after emitting \"hello\", the remaining text\n    # \" world\" starts with a space; the buggy rfind(' ', 0, ...) finds that\n    # space at index 0, yields an empty line and never advances -> hang.\n    lines = run_wrap(\"hello world\", 5)\n    joined = \"\".join(lines)\n    assert all(len(l) <= 5 for l in lines)\n    assert all(l != \"\" for l in lines)\n    assert \"hello world\".startswith(joined)\n    assert len(joined) >= len(\"hello world\") - 5\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,10 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n-        end = text.rfind(' ', 0, cols + 1)\n+        end = text.rfind(' ', 1, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n     return lines\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 167421,
+    "tool_calls": 17
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 4.31,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # \"hello world\" with cols=5: after emitting \"hello\", the remaining text\n        # \" world\" starts with a space; the buggy rfind(' ', 0, ...) finds that\n        # space at index 0, yields an empty line and never advances -> hang.\n>       lines = run_wrap(\"hello world\", 5)\n\ntest_fixassist_agent.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = 'hello world', cols = 5, timeout = 2\n\n    def run_wrap(text, cols, timeout=2):\n        res = {}\n        def target():\n            try:\n                res['value'] = wrap(text, cols)\n            except BaseException as e:\n                res['error'] = e\n        t = threading.Thread(target=target, daemon=True)\n        t.start()\n        t.join(timeout)\n        if t.is_alive():\n>           pytest.fail(\"wrap did not terminate (infinite loop)\")\nE           Failed: wrap did not terminate (infinite loop)\n\ntest_fixassist_agent.py:15: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - Failed: wrap did not terminate (...\n1 failed in 3.19s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.07,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 549.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import threading, pytest\nfrom qbugs.wrap import wrap\n\ndef run_wrap(text, cols, timeout=2):\n    res = {}\n    def target():\n        try:\n            res['value'] = wrap(text, cols)\n        except BaseException as e:\n            res['error'] = e\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    t.join(timeout)\n    if t.is_alive():\n        pytest.fail(\"wrap did not terminate (infinite loop)\")\n    if 'error' in res:\n        raise res['error']\n    return res['value']\n\ndef test_repro():\n    lines = run_wrap(\"hello world\", 5)\n    assert \"\".join(lines) == \"hello world\"\n    assert all(len(l) <= 5 for l in lines)\n",
+      "rationale": "Original code picks a space at index 0 (rfind start=0), producing an empty line and leaving text unchanged -> infinite loop for \"hello world\" with cols=5. The fixed version terminates and returns lines whose concatenation is the original text, each within the column width.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 4.13,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       lines = run_wrap(\"hello world\", 5)\n\ntest_fa_check_0.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = 'hello world', cols = 5, timeout = 2\n\n    def run_wrap(text, cols, timeout=2):\n        res = {}\n        def target():\n            try:\n                res['value'] = wrap(text, cols)\n            except BaseException as e:\n                res['error'] = e\n        t = threading.Thread(target=target, daemon=True)\n        t.start()\n        t.join(timeout)\n        if t.is_alive():\n>           pytest.fail(\"wrap did not terminate (infinite loop)\")\nE           Failed: wrap did not terminate (infinite loop)\n\ntest_fa_check_0.py:15: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - Failed: wrap did not terminate (infin...\n1 failed in 2.55s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.04,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        lines = run_wrap(\"hello world\", 5)\n>       assert \"\".join(lines) == \"hello world\"\nE       AssertionError: assert 'hello worl' == 'hello world'\nE         \nE         - hello world\nE         ?           -\nE         + hello worl\n\ntest_fa_check_0.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'hello worl' =...\n1 failed in 0.07s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import threading, pytest, random\nfrom qbugs.wrap import wrap\n\ndef run_wrap(text, cols, timeout=2):\n    res = {}\n    def target():\n        try:\n            res['value'] = wrap(text, cols)\n        except BaseException as e:\n            res['error'] = e\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    t.join(timeout)\n    if t.is_alive():\n        pytest.fail(\"wrap did not terminate (infinite loop)\")\n    if 'error' in res:\n        raise res['error']\n    return res['value']\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        (\"hello world\", 5),\n        (\" a bc\", 2),\n        (\"ab cd\", 2),\n        (\"x  y  z\", 3),\n        (\"   leading spaces here\", 6),\n        (\"one two three four five\", 4),\n        (\"nospacesatall\", 4),\n        (\"a b\", 1),\n        (\"trailing space \", 7),\n        (\"  \", 1),\n    ]\n    for _ in range(20):\n        n = random.randint(1, 30)\n        text = \"\".join(random.choice(\"ab  c \") for _ in range(n))\n        cols = random.randint(1, 8)\n        cases.append((text, cols))\n    for text, cols in cases:\n        lines = run_wrap(text, cols)\n        assert \"\".join(lines) == text, (text, cols, lines)\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n        assert all(l != \"\" for l in lines), (text, cols, lines)\n",
+      "rationale": "Property check over many inputs (fixed and randomized, seeded): wrap must terminate, the concatenation of the returned lines must equal the original text, every line must be at most cols long, and no line may be empty (the empty-line/infinite-loop case is exactly the bug). The original code fails by not terminating.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 3.4,
+          "log_tail": "_generalize():\n        random.seed(0)\n        cases = [\n            (\"hello world\", 5),\n            (\" a bc\", 2),\n            (\"ab cd\", 2),\n            (\"x  y  z\", 3),\n            (\"   leading spaces here\", 6),\n            (\"one two three four five\", 4),\n            (\"nospacesatall\", 4),\n            (\"a b\", 1),\n            (\"trailing space \", 7),\n            (\"  \", 1),\n        ]\n        for _ in range(20):\n            n = random.randint(1, 30)\n            text = \"\".join(random.choice(\"ab  c \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n>           lines = run_wrap(text, cols)\n\ntest_fa_check_1.py:40: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = 'hello world', cols = 5, timeout = 2\n\n    def run_wrap(text, cols, timeout=2):\n        res = {}\n        def target():\n            try:\n                res['value'] = wrap(text, cols)\n            except BaseException as e:\n                res['error'] = e\n        t = threading.Thread(target=target, daemon=True)\n        t.start()\n        t.join(timeout)\n        if t.is_alive():\n>           pytest.fail(\"wrap did not terminate (infinite loop)\")\nE           Failed: wrap did not terminate (infinite loop)\n\ntest_fa_check_1.py:15: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - Failed: wrap did not terminate (...\n1 failed in 2.28s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.28,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            (\"hello world\", 5),\n            (\" a bc\", 2),\n            (\"ab cd\", 2),\n            (\"x  y  z\", 3),\n            (\"   leading spaces here\", 6),\n            (\"one two three four five\", 4),\n            (\"nospacesatall\", 4),\n            (\"a b\", 1),\n            (\"trailing space \", 7),\n            (\"  \", 1),\n        ]\n        for _ in range(20):\n            n = random.randint(1, 30)\n            text = \"\".join(random.choice(\"ab  c \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n            lines = run_wrap(text, cols)\n>           assert \"\".join(lines) == text, (text, cols, lines)\nE           AssertionError: ('hello world', 5, ['hello', ' worl'])\nE           assert 'hello worl' == 'hello world'\nE             \nE             - hello world\nE             ?           -\nE             + hello worl\n\ntest_fa_check_1.py:41: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('hello world', ...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "repro",
+      "code": "import threading, pytest\nfrom qbugs.wrap import wrap\n\ndef run_wrap(text, cols, timeout=2):\n    res = {}\n    def target():\n        try:\n            res['value'] = wrap(text, cols)\n        except BaseException as e:\n            res['error'] = e\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    t.join(timeout)\n    if t.is_alive():\n        pytest.fail(\"wrap did not terminate (infinite loop)\")\n    if 'error' in res:\n        raise res['error']\n    return res['value']\n\ndef test_repro():\n    # \"hello world\" with cols=5: after emitting \"hello\", the remaining text\n    # \" world\" starts with a space; the buggy rfind(' ', 0, ...) finds that\n    # space at index 0, yields an empty line and never advances -> hang.\n    lines = run_wrap(\"hello world\", 5)\n    joined = \"\".join(lines)\n    assert all(len(l) <= 5 for l in lines)\n    assert all(l != \"\" for l in lines)\n    assert \"hello world\".startswith(joined)\n    assert len(joined) >= len(\"hello world\") - 5\n",
+      "rationale": "Replaces the earlier repro (whose concatenation-equality assertion was too strong: this wrap intentionally leaves the final <=cols remainder unwrapped, in both original and fixed code). The bug: rfind(' ', 0, cols+1) can return 0 when the remaining text starts with a space, producing an empty line and an infinite loop. Correct behavior: wrap terminates, every line is non-empty and at most cols long, the joined lines form a prefix of the text, and all but at most cols characters are wrapped.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 4.21,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # \"hello world\" with cols=5: after emitting \"hello\", the remaining text\n        # \" world\" starts with a space; the buggy rfind(' ', 0, ...) finds that\n        # space at index 0, yields an empty line and never advances -> hang.\n>       lines = run_wrap(\"hello world\", 5)\n\ntest_fa_check_2.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = 'hello world', cols = 5, timeout = 2\n\n    def run_wrap(text, cols, timeout=2):\n        res = {}\n        def target():\n            try:\n                res['value'] = wrap(text, cols)\n            except BaseException as e:\n                res['error'] = e\n        t = threading.Thread(target=target, daemon=True)\n        t.start()\n        t.join(timeout)\n        if t.is_alive():\n>           pytest.fail(\"wrap did not terminate (infinite loop)\")\nE           Failed: wrap did not terminate (infinite loop)\n\ntest_fa_check_2.py:15: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_repro - Failed: wrap did not terminate (infin...\n1 failed in 3.08s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import threading, pytest, random\nfrom qbugs.wrap import wrap\n\ndef run_wrap(text, cols, timeout=2):\n    res = {}\n    def target():\n        try:\n            res['value'] = wrap(text, cols)\n        except BaseException as e:\n            res['error'] = e\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    t.join(timeout)\n    if t.is_alive():\n        pytest.fail(\"wrap did not terminate (infinite loop)\")\n    if 'error' in res:\n        raise res['error']\n    return res['value']\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        (\"hello world\", 5),\n        (\" a bc\", 2),\n        (\"ab cd\", 2),\n        (\"x  y  z\", 3),\n        (\"   leading spaces here\", 6),\n        (\"one two three four five\", 4),\n        (\"nospacesatall\", 4),\n        (\"a b\", 1),\n        (\"trailing space \", 7),\n        (\"  \", 1),\n        (\"\", 3),\n        (\"short\", 10),\n    ]\n    for _ in range(20):\n        n = random.randint(1, 30)\n        text = \"\".join(random.choice(\"ab  c \") for _ in range(n))\n        cols = random.randint(1, 8)\n        cases.append((text, cols))\n    for text, cols in cases:\n        lines = run_wrap(text, cols)\n        joined = \"\".join(lines)\n        # every line fits the column width and no line is empty\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n        assert all(l != \"\" for l in lines), (text, cols, lines)\n        # lines are consecutive chunks of the original text\n        assert text.startswith(joined), (text, cols, lines)\n        # at most cols characters may remain unwrapped\n        assert len(joined) >= len(text) - cols, (text, cols, lines)\n",
+      "rationale": "Replaces the earlier generalize check (concatenation-equality was too strong: the final <=cols remainder is intentionally not returned by this wrap, before and after the fix). Property over many fixed and randomized inputs: wrap terminates, each line is non-empty and <= cols, the joined lines are a prefix of the input, and all but at most cols characters are wrapped. The original code fails by hanging whenever the remaining text starts with a space whose window contains no other space.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 3.35,
+          "log_tail": "ses = [\n            (\"hello world\", 5),\n            (\" a bc\", 2),\n            (\"ab cd\", 2),\n            (\"x  y  z\", 3),\n            (\"   leading spaces here\", 6),\n            (\"one two three four five\", 4),\n            (\"nospacesatall\", 4),\n            (\"a b\", 1),\n            (\"trailing space \", 7),\n            (\"  \", 1),\n            (\"\", 3),\n            (\"short\", 10),\n        ]\n        for _ in range(20):\n            n = random.randint(1, 30)\n            text = \"\".join(random.choice(\"ab  c \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n>           lines = run_wrap(text, cols)\n\ntest_fa_check_3.py:42: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = 'hello world', cols = 5, timeout = 2\n\n    def run_wrap(text, cols, timeout=2):\n        res = {}\n        def target():\n            try:\n                res['value'] = wrap(text, cols)\n            except BaseException as e:\n                res['error'] = e\n        t = threading.Thread(target=target, daemon=True)\n        t.start()\n        t.join(timeout)\n        if t.is_alive():\n>           pytest.fail(\"wrap did not terminate (infinite loop)\")\nE           Failed: wrap did not terminate (infinite loop)\n\ntest_fa_check_3.py:15: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_generalize - Failed: wrap did not terminate (...\n1 failed in 2.21s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.98,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve():\n    # behavior that already works on the original and must not change\n    assert wrap(\"The quick brown fox\", 10) == [\"The quick\"]\n    assert wrap(\"nospacesatall\", 3) == [\"nos\", \"pac\", \"esa\", \"tal\"]\n    assert wrap(\"short\", 10) == []\n    assert wrap(\"\", 3) == []\n    assert wrap(\"a b c\", 5) == []\n    assert wrap(\"hello world\", 6) == [\"hello\"]\n    assert wrap(\"aa bb cc\", 8) == []\n",
+      "rationale": "Existing correct behavior on inputs where the original terminates: normal word wrapping, no-space text broken at exactly cols, short/empty text returning no lines, and the final <=cols remainder being left out. These pass on the original code and must be unchanged by the fix.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.94,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.91,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

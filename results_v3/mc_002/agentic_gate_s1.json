@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_002",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_002",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c7e1f09..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -23,7 +23,7 @@ def parse_amount(text: str) -> Decimal:\n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n \n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n",
+    "test_code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_repro():\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -21,9 +21,9 @@ def parse_amount(text: str) -> Decimal:\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n \n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 36870,
+    "tool_calls": 11
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.41,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\nE       AssertionError: assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12344') = round_vnd(Decimal('12344.5'))\nE        +    where Decimal('12344.5') = Decimal('12344.5')\nE        +  and   Decimal('12345') = Decimal('12345')\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert Decimal('...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.02,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 179.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_repro():\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n",
+      "rationale": "Bug: 12344.5 must round half-up to 12345, but original code rounds to 12344.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.02,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\nE       AssertionError: assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12344') = round_vnd(Decimal('12344.5'))\nE        +    where Decimal('12344.5') = Decimal('12344.5')\nE        +  and   Decimal('12345') = Decimal('12345')\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert Decimal('12344...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.96,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from decimal import Decimal, ROUND_HALF_UP\nfrom mini_claim.money import round_vnd\n\ndef test_generalize():\n    cases = [\n        \"12344.5\", \"12345.5\", \"0.5\", \"1.5\", \"2.5\", \"-0.5\", \"-12344.5\",\n        \"0.4\", \"0.6\", \"12344.49\", \"999999999.5\", \"0\", \"12344\",\n    ]\n    for s in cases:\n        d = Decimal(s)\n        expected = d.quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n        assert round_vnd(d) == expected, (s, round_vnd(d), expected)\n",
+      "rationale": "Differential oracle: round_vnd must equal ROUND_HALF_UP quantization to integer across many inputs (halves, negatives, boundaries).",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.21,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            \"12344.5\", \"12345.5\", \"0.5\", \"1.5\", \"2.5\", \"-0.5\", \"-12344.5\",\n            \"0.4\", \"0.6\", \"12344.49\", \"999999999.5\", \"0\", \"12344\",\n        ]\n        for s in cases:\n            d = Decimal(s)\n            expected = d.quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n>           assert round_vnd(d) == expected, (s, round_vnd(d), expected)\nE           AssertionError: ('12344.5', Decimal('12344'), Decimal('12345'))\nE           assert Decimal('12344') == Decimal('12345')\nE            +  where Decimal('12344') = round_vnd(Decimal('12344.5'))\n\ntest_fa_check_1.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('12344.5', Deci...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.02,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd, format_vnd, parse_amount, apply_copay\n\ndef test_preserve():\n    for s in [\"12344.4\", \"12344.6\", \"0\", \"100\", \"-3.2\", \"12345.49\"]:\n        assert round_vnd(Decimal(s)) == Decimal(s).quantize(Decimal(\"1\"))\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"-12344.6\")) == \"-12.345 đ\"\n    assert parse_amount(\"12.344,5\") == Decimal(\"12344.5\")\n    assert apply_copay(Decimal(\"100\"), Decimal(\"20\")) == Decimal(\"80\")\n",
+      "rationale": "Non-half rounding, formatting, parsing, and copay behavior must be unchanged by the fix.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.5,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.09,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

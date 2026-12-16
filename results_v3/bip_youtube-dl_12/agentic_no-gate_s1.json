@@ -1,0 +1,105 @@
+{
+  "bug_id": "bip_youtube-dl_12",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_12",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex a827414dc..80ed8d7e5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@ class YoutubeDL(object):\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n",
+    "test_code": "from youtube_dl import YoutubeDL\n\ndef make():\n    return YoutubeDL({'quiet': True, 'skip_download': True})\n\ndef test_repro():\n    ydl = make()\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'xyz'}) is True\n    assert f({'format_id': 'abc-cba'}) is False\n",
+    "rationale": "The bug is on line 1081: `not str_op` negates the function object instead of calling it.\n\n```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -1078,7 +1078,7 @@\n             m = str_operator_rex.search(filter_spec)\n             if m:\n                 comparison_value = m.group('value')\n                 str_op = STR_OPERATORS[m.group('op')]\n                 if m.group('negation'):\n-                    op = lambda attr, value: not str_op\n+                    op = lambda attr, value: not str_op(attr, value)\n                 else:\n                     op = str_op\n \n         if not m:\n```",
+    "attempt": 1,
+    "tokens": 107433,
+    "tool_calls": 20
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 418.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl import YoutubeDL\n\ndef make():\n    return YoutubeDL({'quiet': True, 'skip_download': True})\n\ndef test_repro():\n    ydl = make()\n    f = ydl._build_format_filter('format_id!=abc-cba')\n    assert f({'format_id': 'xyz'}) is True\n    assert f({'format_id': 'abc-cba'}) is False\n",
+      "rationale": "Negated string format filter [format_id!=abc-cba] must exclude format_id 'abc-cba' and keep others; on original code the negation lambda ignores arguments so it filters everything out.",
+      "target": "YoutubeDL._build_format_filter",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.52,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        ydl = make()\n        f = ydl._build_format_filter('format_id!=abc-cba')\n>       assert f({'format_id': 'xyz'}) is True\nE       AssertionError: assert False is True\nE        +  where False = <function YoutubeDL._build_format_filter.<locals>._filter at 0x7ff084a6fe50>({'format_id': 'xyz'})\n\ntest_fa_check_0.py:9: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_z8u6d2bm/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_z8u6d2bm/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert False is True\n1 failed, 2 warnings in 1.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl import YoutubeDL\n\nydl = YoutubeDL({'quiet': True, 'skip_download': True})\n\ndef ref(key, neg, op, value, fmt):\n    # independent reference for string format filters\n    attr = fmt.get(key)\n    if attr is None:\n        return None\n    if op == '=':\n        r = attr == value\n    elif op == '^=':\n        r = attr.startswith(value)\n    elif op == '$=':\n        r = attr.endswith(value)\n    else:\n        r = value in attr\n    return (not r) if neg else r\n\ndef test_generalize():\n    specs = [\n        ('format_id', 'format_id!=abc', True, '=', 'abc'),\n        ('format_id', 'format_id!^=ab', True, '^=', 'ab'),\n        ('format_id', 'format_id!$=cd', True, '$=', 'cd'),\n        ('format_id', 'format_id!*=b', True, '*=', 'b'),\n        ('ext', 'ext!=mp4', True, '=', 'mp4'),\n        ('protocol', 'protocol!^=http', True, '^=', 'http'),\n        ('format_id', 'format_id=abc', False, '=', 'abc'),\n        ('format_id', 'format_id^=ab', False, '^=', 'ab'),\n        ('format_id', 'format_id$=cd', False, '$=', 'cd'),\n        ('format_id', 'format_id*=b', False, '*=', 'b'),\n    ]\n    fmts = [\n        {'format_id': 'abc-cd'},\n        {'format_id': 'abcd'},\n        {'format_id': 'xyz'},\n        {'format_id': 'ab'},\n        {'format_id': 'cd'},\n        {'format_id': 'b'},\n        {'format_id': 'mp4'},\n        {'ext': 'mp4', 'format_id': 'x'},\n        {'protocol': 'https', 'format_id': 'y'},\n    ]\n    for key, spec, neg, op, value in specs:\n        f = ydl._build_format_filter(spec)\n        for fmt in fmts:\n            if fmt.get(key) is None:\n                continue\n            expected = ref(key, neg, op, value, fmt)\n            got = f(fmt)\n            assert got == expected, (spec, fmt, got, expected)\n",
+      "rationale": "Differential check: for many string filter specs (all four operators, negated and non-negated, multiple keys) the built filter must match an independent reference implementation of the semantics. Fails on original code (negation always truthy lambda) and blocks overfit fixes.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.72,
+          "log_tail": "'cd'),\n            ('format_id', 'format_id!*=b', True, '*=', 'b'),\n            ('ext', 'ext!=mp4', True, '=', 'mp4'),\n            ('protocol', 'protocol!^=http', True, '^=', 'http'),\n            ('format_id', 'format_id=abc', False, '=', 'abc'),\n            ('format_id', 'format_id^=ab', False, '^=', 'ab'),\n            ('format_id', 'format_id$=cd', False, '$=', 'cd'),\n            ('format_id', 'format_id*=b', False, '*=', 'b'),\n        ]\n        fmts = [\n            {'format_id': 'abc-cd'},\n            {'format_id': 'abcd'},\n            {'format_id': 'xyz'},\n            {'format_id': 'ab'},\n            {'format_id': 'cd'},\n            {'format_id': 'b'},\n            {'format_id': 'mp4'},\n            {'ext': 'mp4', 'format_id': 'x'},\n            {'protocol': 'https', 'format_id': 'y'},\n        ]\n        for key, spec, neg, op, value in specs:\n            f = ydl._build_format_filter(spec)\n            for fmt in fmts:\n                if fmt.get(key) is None:\n                    continue\n                expected = ref(key, neg, op, value, fmt)\n                got = f(fmt)\n>               assert got == expected, (spec, fmt, got, expected)\nE               AssertionError: ('format_id!=abc', {'format_id': 'abc-cd'}, False, True)\nE               assert False == True\n\ntest_fa_check_1.py:51: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('format_id!=abc...\n1 failed in 0.29s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl import YoutubeDL\n\nydl = YoutubeDL({'quiet': True, 'skip_download': True})\n\ndef test_preserve():\n    # non-negated string filters unchanged\n    assert ydl._build_format_filter('format_id=abc')({'format_id': 'abc'}) is True\n    assert ydl._build_format_filter('format_id=abc')({'format_id': 'xyz'}) is False\n    assert ydl._build_format_filter('format_id^=ab')({'format_id': 'abcd'}) is True\n    assert ydl._build_format_filter('format_id$=cd')({'format_id': 'abcd'}) is True\n    assert ydl._build_format_filter('format_id*=bc')({'format_id': 'abcd'}) is True\n    # missing attribute -> falsy, none_inclusive '?' -> truthy\n    assert not ydl._build_format_filter('format_id!=abc')({})\n    assert ydl._build_format_filter('format_id!=?abc')({})\n    # numeric filters still work\n    assert ydl._build_format_filter('height>720')({'height': 1080}) is True\n    assert ydl._build_format_filter('height>720')({'height': 480}) is False\n    assert ydl._build_format_filter('filesize>=1M')({'filesize': 1000000}) is True\n    # invalid spec raises\n    import pytest\n    with pytest.raises(ValueError):\n        ydl._build_format_filter('bogus!spec')\n",
+      "rationale": "Existing correct behavior must not change: non-negated string operators, missing-attribute handling with none_inclusive '?', numeric operators, and ValueError on invalid specs.",
+      "target": "YoutubeDL._build_format_filter",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.69,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.34s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl import YoutubeDL\n\nydl = YoutubeDL({'quiet': True, 'skip_download': True})\n\ndef test_caller():\n    # caller path: build_format_selector uses _build_format_filter\n    sel = ydl.build_format_selector('best[format_id=xyz-1]')\n    fmts = [\n        {'format_id': 'abc-cba', 'ext': 'mp4'},\n        {'format_id': 'xyz-1', 'ext': 'mp4'},\n    ]\n    ctx = {'formats': fmts, 'extractor': 'test'}\n    picked = list(sel(ctx))\n    assert len(picked) == 1\n    assert picked[0]['format_id'] == 'xyz-1'\n",
+      "rationale": "The caller build_format_selector (which calls _build_format_filter) still works correctly for non-negated string filters; passes before and after the fix.",
+      "target": "YoutubeDL.build_format_selector",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.24s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

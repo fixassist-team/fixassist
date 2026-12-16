@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..e729474 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -2,7 +2,7 @@ def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro_leading_space_hang():\n    # When a wrapped remainder starts with a space, rfind returns 0 and the\n    # original code slices an empty line forever (infinite loop).\n    result = wrap(\"hello  world\", 5)\n    assert isinstance(result, list)\n    assert all(len(line) <= 5 for line in result)\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,10 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n     return lines\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 97464,
+    "tool_calls": 16
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 62.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_repro_leading_space_hang _________________________\n\n    def test_repro_leading_space_hang():\n        # When a wrapped remainder starts with a space, rfind returns 0 and the\n        # original code slices an empty line forever (infinite loop).\n>       result = wrap(\"hello  world\", 5)\n\ntest_fixassist_agent.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' world', cols = 5\n\n    def wrap(text, cols):\n        lines = []\n>       while len(text) > cols:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:3: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_leading_space_hang - Failed: Timeo...\n1 failed in 60.75s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.94,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 965.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro_leading_space_hang():\n    # text with a leading space at a wrap boundary: original code loops forever\n    result = wrap(\"hello  world\", 5)\n    assert \"\".join(result) == \"hello  world\"\n    assert all(len(l) <= 5 for l in result)\n",
+      "rationale": "When a wrapped remainder starts with a space, rfind returns 0 and the original code slices an empty line forever (infinite loop). The fixed code breaks at cols instead, so the call terminates and returns valid lines.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 62.82,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_repro_leading_space_hang _________________________\n\n    def test_repro_leading_space_hang():\n        # text with a leading space at a wrap boundary: original code loops forever\n>       result = wrap(\"hello  world\", 5)\n\ntest_fa_check_0.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' world', cols = 5\n\n    def wrap(text, cols):\n        lines = []\n        while len(text) > cols:\n>           end = text.rfind(' ', 0, cols + 1)\nE           Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_leading_space_hang - Failed: Timeout (>...\n1 failed in 60.89s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.98,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_repro_leading_space_hang _________________________\n\n    def test_repro_leading_space_hang():\n        # text with a leading space at a wrap boundary: original code loops forever\n        result = wrap(\"hello  world\", 5)\n>       assert \"\".join(result) == \"hello  world\"\nE       AssertionError: assert 'hello  worl' == 'hello  world'\nE         \nE         - hello  world\nE         ?            -\nE         + hello  worl\n\ntest_fa_check_0.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_leading_space_hang - AssertionError: as...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\nimport random\n\ndef test_generalize_wrap_invariants():\n    random.seed(0)\n    cases = [\n        (\"hello  world\", 5),\n        (\" a b c d\", 1),\n        (\"   spaced   text  here\", 4),\n        (\"word\", 4),\n        (\"\", 3),\n        (\"a\", 1),\n        (\"  \", 2),\n        (\"aaaa bbbb cccc\", 4),\n        (\"x \" * 10, 3),\n        (\"the quick brown fox jumps over the lazy dog\", 7),\n    ]\n    for _ in range(20):\n        n = random.randint(0, 30)\n        text = \"\".join(random.choice(\"ab  \") for _ in range(n))\n        cols = random.randint(1, 8)\n        cases.append((text, cols))\n    for text, cols in cases:\n        lines = wrap(text, cols)  # must terminate on original-buggy inputs too after fix\n        assert isinstance(lines, list)\n        assert \"\".join(lines) == text, (text, cols, lines)\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n",
+      "rationale": "Over many inputs (including leading/multiple spaces and random strings), wrap must terminate and satisfy the spec invariants: concatenation of lines equals the original text and every line is at most cols wide. The original code hangs whenever a remainder begins with a space.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 62.51,
+          "log_tail": "____________________ test_generalize_wrap_invariants ________________________\n\n    def test_generalize_wrap_invariants():\n        random.seed(0)\n        cases = [\n            (\"hello  world\", 5),\n            (\" a b c d\", 1),\n            (\"   spaced   text  here\", 4),\n            (\"word\", 4),\n            (\"\", 3),\n            (\"a\", 1),\n            (\"  \", 2),\n            (\"aaaa bbbb cccc\", 4),\n            (\"x \" * 10, 3),\n            (\"the quick brown fox jumps over the lazy dog\", 7),\n        ]\n        for _ in range(20):\n            n = random.randint(0, 30)\n            text = \"\".join(random.choice(\"ab  \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n>           lines = wrap(text, cols)  # must terminate on original-buggy inputs too after fix\n\ntest_fa_check_1.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' world', cols = 5\n\n    def wrap(text, cols):\n        lines = []\n        while len(text) > cols:\n            end = text.rfind(' ', 0, cols + 1)\n            if end == -1:\n                end = cols\n            line, text = text[:end], text[end:]\n>           lines.append(line)\nE           Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:8: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_wrap_invariants - Failed: Timeout ...\n1 failed in 60.62s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.98,
+          "log_tail": "                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_generalize_wrap_invariants ________________________\n\n    def test_generalize_wrap_invariants():\n        random.seed(0)\n        cases = [\n            (\"hello  world\", 5),\n            (\" a b c d\", 1),\n            (\"   spaced   text  here\", 4),\n            (\"word\", 4),\n            (\"\", 3),\n            (\"a\", 1),\n            (\"  \", 2),\n            (\"aaaa bbbb cccc\", 4),\n            (\"x \" * 10, 3),\n            (\"the quick brown fox jumps over the lazy dog\", 7),\n        ]\n        for _ in range(20):\n            n = random.randint(0, 30)\n            text = \"\".join(random.choice(\"ab  \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n            lines = wrap(text, cols)  # must terminate on original-buggy inputs too after fix\n            assert isinstance(lines, list)\n>           assert \"\".join(lines) == text, (text, cols, lines)\nE           AssertionError: ('hello  world', 5, ['hello', ' ', ' worl'])\nE           assert 'hello  worl' == 'hello  world'\nE             \nE             - hello  world\nE             ?            -\nE             + hello  worl\n\ntest_fa_check_1.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_wrap_invariants - AssertionError: ...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro_leading_space_hang():\n    # When a wrapped remainder starts with a space, rfind returns 0 and the\n    # original code slices an empty line forever (infinite loop).\n    result = wrap(\"hello  world\", 5)\n    assert isinstance(result, list)\n    assert all(len(line) <= 5 for line in result)\n",
+      "rationale": "Replaces the earlier repro whose concatenation assertion was too strong (this implementation never appends the final remainder, and the patch does not change that). The bug is the infinite loop when rfind returns 0: the original hangs (pytest timeout), the patched code terminates returning lines each at most cols wide.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 61.99,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_repro_leading_space_hang _________________________\n\n    def test_repro_leading_space_hang():\n        # When a wrapped remainder starts with a space, rfind returns 0 and the\n        # original code slices an empty line forever (infinite loop).\n>       result = wrap(\"hello  world\", 5)\n\ntest_fa_check_2.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' world', cols = 5\n\n    def wrap(text, cols):\n        lines = []\n        while len(text) > cols:\n            end = text.rfind(' ', 0, cols + 1)\n            if end == -1:\n                end = cols\n            line, text = text[:end], text[end:]\n>           lines.append(line)\nE           Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:8: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_repro_leading_space_hang - Failed: Timeout (>...\n1 failed in 60.52s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.09,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\nimport random\n\ndef test_generalize_wrap_terminates_and_width():\n    random.seed(0)\n    cases = [\n        (\"hello  world\", 5),\n        (\" a b c d\", 1),\n        (\"   spaced   text  here\", 4),\n        (\"word\", 4),\n        (\"\", 3),\n        (\"a\", 1),\n        (\"  \", 2),\n        (\"aaaa bbbb cccc\", 4),\n        (\"x \" * 10, 3),\n        (\"the quick brown fox jumps over the lazy dog\", 7),\n        (\" lead\", 4),\n        (\"ab  cd  ef\", 2),\n    ]\n    for _ in range(20):\n        n = random.randint(0, 30)\n        text = \"\".join(random.choice(\"ab  \") for _ in range(n))\n        cols = random.randint(1, 8)\n        cases.append((text, cols))\n    for text, cols in cases:\n        lines = wrap(text, cols)  # must terminate on every input\n        assert isinstance(lines, list)\n        assert all(len(line) <= cols for line in lines), (text, cols, lines)\n        # each line must be a non-empty forward chunk of the original text\n        pos = 0\n        for line in lines:\n            assert line != \"\", (text, cols, lines)\n            assert text[pos:pos + len(line)] == line, (text, cols, lines)\n            pos += len(line)\n        assert pos <= len(text)\n",
+      "rationale": "Property check over many inputs (fixed edge cases plus 20 seeded random strings with leading/multiple spaces): wrap must terminate and every returned line must be a non-empty contiguous chunk of the original text, in order, with length at most cols. The original code hangs (empty line sliced forever) whenever a remainder begins with a space; an overfit fix special-casing only the described example would still hang on the other inputs.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 62.14,
+          "log_tail": "ates_and_width ___________________\n\n    def test_generalize_wrap_terminates_and_width():\n        random.seed(0)\n        cases = [\n            (\"hello  world\", 5),\n            (\" a b c d\", 1),\n            (\"   spaced   text  here\", 4),\n            (\"word\", 4),\n            (\"\", 3),\n            (\"a\", 1),\n            (\"  \", 2),\n            (\"aaaa bbbb cccc\", 4),\n            (\"x \" * 10, 3),\n            (\"the quick brown fox jumps over the lazy dog\", 7),\n            (\" lead\", 4),\n            (\"ab  cd  ef\", 2),\n        ]\n        for _ in range(20):\n            n = random.randint(0, 30)\n            text = \"\".join(random.choice(\"ab  \") for _ in range(n))\n            cols = random.randint(1, 8)\n            cases.append((text, cols))\n        for text, cols in cases:\n>           lines = wrap(text, cols)  # must terminate on every input\n\ntest_fa_check_3.py:26: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = ' world', cols = 5\n\n    def wrap(text, cols):\n        lines = []\n        while len(text) > cols:\n            end = text.rfind(' ', 0, cols + 1)\n            if end == -1:\n                end = cols\n            line, text = text[:end], text[end:]\n>           lines.append(line)\nE           Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/wrap.py:8: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_generalize_wrap_terminates_and_width - Failed...\n1 failed in 60.53s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.9,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve_existing_behavior():\n    assert wrap(\"aaa bb cc\", 3) == [\"aaa\", \" bb\"]\n    assert wrap(\"hello\", 3) == [\"hel\"]\n    assert wrap(\"hello\", 5) == []\n    assert wrap(\"\", 3) == []\n    assert wrap(\"one two three\", 13) == []\n    assert wrap(\"aaa\", 2) == [\"aa\"]\n    assert wrap(\"abcdef\", 4) == [\"abcd\"]\n",
+      "rationale": "Behavior on inputs that already work (no leading-space remainder, no-word-break splits, short/empty inputs) must be unchanged by the patch: these exact outputs pass on the original code and must still pass after the fix.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.14,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.08,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

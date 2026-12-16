@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..873cd59 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -4,9 +4,14 @@ def wrap(text, cols):\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n+        elif end == cols:\n+            pass\n+        else:\n+            end = end + 1\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    lines = wrap(\"The starting text\", 10)\n    assert ''.join(lines) == \"The starting text\"\n    assert all(len(l) <= 10 for l in lines)\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,15 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n+        elif end == cols:\n+            pass\n+        else:\n+            end = end + 1\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 74609,
+    "tool_calls": 14
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.16,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        lines = wrap(\"The starting text\", 10)\n>       assert ''.join(lines) == \"The starting text\"\nE       AssertionError: assert 'The starting' == 'The starting text'\nE         \nE         - The starting text\nE         ?             -----\nE         + The starting\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 'The star...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.01,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 649.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    lines = wrap(\"The starting text\", 10)\n    assert ''.join(lines) == \"The starting text\"\n    assert all(len(l) <= 10 for l in lines)\n",
+      "rationale": "Original wrap drops the final segment (\" text\") and returns lines whose concatenation is not the original text.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.37,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        lines = wrap(\"The starting text\", 10)\n>       assert ''.join(lines) == \"The starting text\"\nE       AssertionError: assert 'The starting' == 'The starting text'\nE         \nE         - The starting text\nE         ?             -----\nE         + The starting\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'The starting'...\n1 failed in 0.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.42,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\n\ndef test_generalize():\n    # Core invariant: concatenation of lines returns the original text,\n    # and every line is at most cols long. Checked over many inputs.\n    for text in [\"\", \"z\", \"aaaa\", \"abcdefg\", \"abcdefghijklmnopqrstuvwxyz\", \"x\"*31]:\n        for cols in range(1, 9):\n            lines = wrap(text, cols)\n            assert ''.join(lines) == text, (text, cols, lines)\n            assert all(len(l) <= cols for l in lines), (text, cols, lines)\n    cases = [\n        (\"The starting text\", 10),\n        (\"The starting text\", 13),\n        (\"a b\", 3),\n        (\"ab cd\", 3),\n        (\"ab cd\", 4),\n        (\"hello world\", 6),\n        (\"one two three four\", 8),\n    ]\n    for text, cols in cases:\n        lines = wrap(text, cols)\n        assert ''.join(lines) == text, (text, cols, lines)\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n",
+      "rationale": "Property: for many inputs, ''.join(lines) == text and every line length <= cols. The original drops the final segment (and can loop forever on some inputs), so it fails; any correct fix satisfies the invariant.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.04,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        # Core invariant: concatenation of lines returns the original text,\n        # and every line is at most cols long. Checked over many inputs.\n        for text in [\"\", \"z\", \"aaaa\", \"abcdefg\", \"abcdefghijklmnopqrstuvwxyz\", \"x\"*31]:\n            for cols in range(1, 9):\n                lines = wrap(text, cols)\n>               assert ''.join(lines) == text, (text, cols, lines)\nE               AssertionError: ('z', 1, [])\nE               assert '' == 'z'\nE                 \nE                 - z\n\ntest_fa_check_1.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('z', 1, [])\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.27,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve():\n    # hard cut of spaceless text at cols is unchanged by the fix\n    assert wrap(\"abcdefgh\", 3)[:2] == [\"abc\", \"def\"]\n    assert wrap(\"abcdefghij\", 4)[:2] == [\"abcd\", \"efgh\"]\n    # empty text: concatenation of lines is empty either way\n    assert ''.join(wrap(\"\", 5)) == \"\"\n",
+      "rationale": "The hard-cutting behavior for spaceless text (lines of exactly cols chars) and the empty-text case must not be changed by the fix.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.9,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.99,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

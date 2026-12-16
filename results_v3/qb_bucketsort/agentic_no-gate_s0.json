@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_bucketsort",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_bucketsort",
+    "diff": "diff --git a/qbugs/bucketsort.py b/qbugs/bucketsort.py\nindex 620e64e..b3f453a 100644\n--- a/qbugs/bucketsort.py\n+++ b/qbugs/bucketsort.py\n@@ -4,7 +4,7 @@ def bucketsort(arr, k):\n         counts[x] += 1\n \n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n \n     return sorted_arr\n",
+    "test_code": "from qbugs.bucketsort import bucketsort\n\ndef test_repro():\n    assert bucketsort([2, 0, 1, 2], 3) == [0, 1, 2, 2]\n",
+    "rationale": "```diff\n--- a/qbugs/bucketsort.py\n+++ b/qbugs/bucketsort.py\n@@ -4,7 +4,7 @@ def bucketsort(arr, k):\n         counts[x] += 1\n \n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n \n     return sorted_arr\n```",
+    "attempt": 1,
+    "tokens": 30658,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 151.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.bucketsort import bucketsort\n\ndef test_repro():\n    assert bucketsort([2, 0, 1, 2], 3) == [0, 1, 2, 2]\n",
+      "rationale": "Reproduces the bug: bucketsort returns wrong output for a simple valid input.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.03,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert bucketsort([2, 0, 1, 2], 3) == [0, 1, 2, 2]\nE       assert [0, 0, 2, 3, 3] == [0, 1, 2, 2]\nE         \nE         At index 1 diff: 0 != 1\nE         Left contains one more item: 3\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [0, 0, 2, 3, 3] == [0, 1, 2, 2]\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.bucketsort import bucketsort\n\ndef test_generalize():\n    random.seed(0)\n    for _ in range(50):\n        k = random.randint(1, 10)\n        n = random.randint(0, 20)\n        arr = [random.randrange(k) for _ in range(n)]\n        out = bucketsort(arr, k)\n        assert sorted(arr) == out\n    assert bucketsort([], 5) == []\n    assert bucketsort([0, 0, 0], 1) == [0, 0, 0]\n    assert bucketsort([4, 3, 2, 1, 0], 5) == [0, 1, 2, 3, 4]\n",
+      "rationale": "Differential oracle: bucketsort output must equal sorted(arr) over many random and edge-case inputs.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.14,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        for _ in range(50):\n            k = random.randint(1, 10)\n            n = random.randint(0, 20)\n            arr = [random.randrange(k) for _ in range(n)]\n            out = bucketsort(arr, k)\n>           assert sorted(arr) == out\nE           assert [0, 1, 2, 2, 2, 3, ...] == [1, 1, 2, 2, 2, 2, ...]\nE             \nE             At index 0 diff: 0 != 1\nE             Right contains 27 more items, first extra item: 5\nE             Use -v to get more diff\n\ntest_fa_check_1.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - assert [0, 1, 2, 2, 2, 3, ...] =...\n1 failed in 0.11s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.bucketsort import bucketsort\n\ndef test_preserve():\n    assert bucketsort([], 0) == []\n    assert bucketsort([], 5) == []\n",
+      "rationale": "Empty input must return an empty list (already correct on original code).",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.19,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

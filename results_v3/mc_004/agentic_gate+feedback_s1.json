@@ -1,0 +1,154 @@
+{
+  "bug_id": "mc_004",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "from datetime import date\nfrom mini_claim.policy import is_within_coverage\n\ndef test_repro_end_date():\n    assert is_within_coverage(date(2026,1,1), date(2026,12,31), date(2026,12,31)) is True\n",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -15,7 +15,7 @@ def _norm_code(code: str) -> str:\n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n```",
+    "attempt": 1,
+    "tokens": 31030,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.36,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_repro_end_date ______________________________\n\n    def test_repro_end_date():\n>       assert is_within_coverage(date(2026,1,1), date(2026,12,31), date(2026,12,31)) is True\nE       assert False is True\nE        +  where False = is_within_coverage(datetime.date(2026, 1, 1), datetime.date(2026, 12, 31), datetime.date(2026, 12, 31))\nE        +    where datetime.date(2026, 1, 1) = date(2026, 1, 1)\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_end_date - assert False is True\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.56,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 181.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom mini_claim.policy import is_within_coverage\n\ndef test_repro_end_date():\n    assert is_within_coverage(date(2026,1,1), date(2026,12,31), date(2026,12,31)) is True\n",
+      "rationale": "Bug: service on the contract end date 31/12/2026 is rejected though coverage runs through 31/12/2026 inclusive.",
+      "target": "is_within_coverage",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.15,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_repro_end_date ______________________________\n\n    def test_repro_end_date():\n>       assert is_within_coverage(date(2026,1,1), date(2026,12,31), date(2026,12,31)) is True\nE       assert False is True\nE        +  where False = is_within_coverage(datetime.date(2026, 1, 1), datetime.date(2026, 12, 31), datetime.date(2026, 12, 31))\nE        +    where datetime.date(2026, 1, 1) = date(2026, 1, 1)\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_end_date - assert False is True\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.25,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from datetime import date, timedelta\nfrom mini_claim.policy import is_within_coverage\n\ndef test_property_inclusive_bounds():\n    start = date(2020,1,1)\n    end = date(2025,6,30)\n    d = start\n    while d <= end:\n        assert is_within_coverage(start, end, d) is True\n        d += timedelta(days=1)\n    assert is_within_coverage(start, end, start - timedelta(days=1)) is False\n    assert is_within_coverage(start, end, end + timedelta(days=1)) is False\n\ndef test_property_many_ranges():\n    for (s, e) in [(date(2026,1,1), date(2026,12,31)), (date(2000,2,28), date(2000,3,1)), (date(1999,12,31), date(2000,1,1))]:\n        assert is_within_coverage(s, e, e) is True\n        assert is_within_coverage(s, e, s) is True\n        assert is_within_coverage(s, e, e + timedelta(days=1)) is False\n        assert is_within_coverage(s, e, s - timedelta(days=1)) is False\n",
+      "rationale": "Property: coverage is inclusive of both endpoints for every date in the range and exclusive one day outside, over many ranges including leap-year and year boundaries.",
+      "target": "is_within_coverage",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.37,
+          "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n________________________ test_property_inclusive_bounds ________________________\n\n    def test_property_inclusive_bounds():\n        start = date(2020,1,1)\n        end = date(2025,6,30)\n        d = start\n        while d <= end:\n>           assert is_within_coverage(start, end, d) is True\nE           assert False is True\nE            +  where False = is_within_coverage(datetime.date(2020, 1, 1), datetime.date(2025, 6, 30), datetime.date(2025, 6, 30))\n\ntest_fa_check_1.py:9: AssertionError\n__________________________ test_property_many_ranges ___________________________\n\n    def test_property_many_ranges():\n        for (s, e) in [(date(2026,1,1), date(2026,12,31)), (date(2000,2,28), date(2000,3,1)), (date(1999,12,31), date(2000,1,1))]:\n>           assert is_within_coverage(s, e, e) is True\nE           assert False is True\nE            +  where False = is_within_coverage(datetime.date(2026, 1, 1), datetime.date(2026, 12, 31), datetime.date(2026, 12, 31))\n\ntest_fa_check_1.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_property_inclusive_bounds - assert False is True\nFAILED test_fa_check_1.py::test_property_many_ranges - assert False is True\n2 failed in 0.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.09,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_preserve_interior_and_outside():\n    p = Policy(\"P1\",\"H\",date(2026,1,1),date(2026,12,31),Decimal(\"1000\"),Decimal(\"20\"))\n    assert p.covers(date(2026,6,15)) is True\n    assert p.covers(date(2026,1,1)) is True\n    assert p.covers(date(2025,12,31)) is False\n    assert p.covers(date(2027,1,1)) is False\n",
+      "rationale": "Interior dates, start date, and dates outside the contract must keep existing coverage behavior.",
+      "target": "Policy.covers",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.9,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.13,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom mini_claim.policy import load_policy\n\ndef test_caller_load_policy_covers():\n    p = load_policy({\"policy_id\":\"P2\",\"holder\":\"H\",\"start\":\"2026-01-01\",\"end\":\"2026-12-31\",\"annual_limit\":\"5000\",\"copay_percent\":\"10\",\"excluded_services\":[\"x ray\"]})\n    assert p.covers(date(2026,3,1)) is True\n    assert p.covers(date(2025,3,1)) is False\n    assert p.is_service_excluded(\"X  RAY\") is True\n",
+      "rationale": "Callers (Policy.covers via load_policy) still work with unchanged behavior for non-end-date inputs.",
+      "target": "Policy.covers",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.22,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

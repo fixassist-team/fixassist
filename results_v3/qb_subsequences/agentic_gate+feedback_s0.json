@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_subsequences",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_subsequences",
+    "diff": "diff --git a/qbugs/subsequences.py b/qbugs/subsequences.py\nindex 53b119f..81f3d05 100644\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,6 +1,6 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n     for i in range(a, b + 1 - k):\n",
+    "test_code": "from qbugs.subsequences import subsequences\n\ndef test_repro():\n    assert subsequences(1, 5, 0) == [[]]\n",
+    "rationale": "```diff\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,11 +1,11 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 1):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n \n     return ret\n```\n\nWait — the two range expressions are equivalent (`b + 1 - k` == `b - k + 1`), so the real bug is only the base case. Corrected diff:\n\n```diff\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,11 +1,11 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n     for i in range(a, b + 1 - k):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n \n     return ret\n```",
+    "attempt": 1,
+    "tokens": 52363,
+    "tool_calls": 11
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.61,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert subsequences(1, 5, 0) == [[]]\nE       assert [] == [[]]\nE         \nE         Right contains one more item: []\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert [] == [[]]\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.07,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 244.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.subsequences import subsequences\n\ndef test_repro():\n    assert subsequences(1, 5, 0) == [[]]\n",
+      "rationale": "The empty-length case must yield exactly one empty sequence; original returns [].",
+      "target": "subsequences",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.21,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert subsequences(1, 5, 0) == [[]]\nE       assert [] == [[]]\nE         \nE         Right contains one more item: []\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [] == [[]]\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.15,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import math\nfrom qbugs.subsequences import subsequences\n\ndef test_generalize():\n    for a, b in [(0, 0), (1, 5), (-3, 4), (0, 1), (5, 5), (-2, -1), (10, 13)]:\n        for k in range(0, 4):\n            res = subsequences(a, b, k)\n            # count matches number of k-subsets of range(a, b)\n            assert len(res) == math.comb(max(0, b - a), k), (a, b, k, res)\n            # each sequence: length k, strictly ascending, elements in range(a,b)\n            for s in res:\n                assert len(s) == k\n                assert all(x in range(a, b) for x in s)\n                assert all(s[i] < s[i+1] for i in range(len(s) - 1))\n            # no duplicates\n            assert len({tuple(s) for s in res}) == len(res)\n    # k = 0 always yields exactly one empty sequence\n    for a, b in [(1, 5), (0, 0), (-7, 3)]:\n        assert subsequences(a, b, 0) == [[]]\n",
+      "rationale": "Property: output count equals C(b-a, k) and every sequence is a strictly ascending k-subset of range(a,b), with k=0 yielding exactly one empty sequence. Fails on original (k=0 case) and blocks overfit fixes.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.99,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for a, b in [(0, 0), (1, 5), (-3, 4), (0, 1), (5, 5), (-2, -1), (10, 13)]:\n            for k in range(0, 4):\n                res = subsequences(a, b, k)\n                # count matches number of k-subsets of range(a, b)\n>               assert len(res) == math.comb(max(0, b - a), k), (a, b, k, res)\nE               AssertionError: (0, 0, 0, [])\nE               assert 0 == 1\nE                +  where 0 = len([])\nE                +  and   1 = <built-in function comb>(0, 0)\nE                +    where <built-in function comb> = math.comb\nE                +    and   0 = max(0, (0 - 0))\n\ntest_fa_check_1.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (0, 0, 0, [])\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.17,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.subsequences import subsequences\n\ndef test_preserve_empty():\n    # k larger than available numbers -> no sequences\n    assert subsequences(3, 3, 1) == []\n    assert subsequences(1, 5, 5) == []\n    assert subsequences(0, 0, 1) == []\n    assert subsequences(-2, 2, 6) == []\n    assert subsequences(1, 3, 4) == []\n",
+      "rationale": "When k exceeds the number of available values in range(a,b), the result must stay empty; the fix must not change this.",
+      "target": "subsequences",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.12,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.03,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

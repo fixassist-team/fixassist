@@ -1,0 +1,121 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..01682c0 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\n@pytest.mark.timeout(10)\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert abs(r - math.sqrt(2)) <= 0.01, r\n",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n```\n\nThe loop condition compared `x` with the approximation itself instead of its square, so it terminated at the wrong point. Comparing `x` with `approx * approx` makes it a correct Newton–Raphson iteration that stops when the square of the approximation is within `epsilon` of `x`.",
+    "attempt": 1,
+    "tokens": 23607,
+    "tool_calls": 7
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 11.1,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    @pytest.mark.timeout(10)\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>10.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - Failed: Timeout (>10.0s) from py...\n1 failed in 10.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.02,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 313.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\n@pytest.mark.timeout(10)\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert abs(r - math.sqrt(2)) <= 0.01, r\n",
+      "rationale": "sqrt(2, 0.01) must return a value within epsilon of the true sqrt(2). On the original code the loop condition compares against approx instead of approx**2, so it never converges and hangs (timeout) — the described wrong behavior.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 11.2,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    @pytest.mark.timeout(10)\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fa_check_0.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>10.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - Failed: Timeout (>10.0s) from pytest-...\n1 failed in 10.10s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.92,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\n@pytest.mark.timeout(20)\n@pytest.mark.parametrize(\"x,eps\", [\n    (1.0, 0.01), (1.5, 0.001), (2.0, 0.01), (4.0, 1e-6),\n    (9.0, 0.1), (16.0, 1e-4), (100.0, 0.001), (1e6, 0.5),\n    (12345.0, 0.01), (2.25, 1e-3),\n])\ndef test_sqrt_within_epsilon(x, eps):\n    r = sqrt(x, eps)\n    assert abs(r - math.sqrt(x)) <= eps, (x, eps, r)\n",
+      "rationale": "Property: for many x >= 1 and epsilon > 0, sqrt(x, epsilon) must lie within epsilon of math.sqrt(x) (the spec's output interval). The original code hangs/returns wrong values on these inputs; any correct fix must satisfy this invariant.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 124,
+          "seconds": 180.11,
+          "log_tail": "TIMEOUT"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: could not run (rc=124)\nTIMEOUT",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import math\nimport pytest\nfrom qbugs.sqrt import sqrt\n\n@pytest.mark.timeout(10)\ndef test_x_one():\n    assert abs(sqrt(1, 0.01) - 1.0) <= 0.01\n\n@pytest.mark.timeout(10)\ndef test_near_one_large_epsilon():\n    r = sqrt(1.1, 0.1)\n    assert abs(r - math.sqrt(1.1)) <= 0.1\n",
+      "rationale": "Cases where the original code already terminates correctly (x=1, and x near 1 with a large epsilon) must keep working after the fix.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.08,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.22,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

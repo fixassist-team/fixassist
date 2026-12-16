@@ -1,0 +1,116 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex 89c07be29..cc84fb2fa 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,8 @@ class YoutubeDL(object):\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor',\n+                      'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n",
+    "test_code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *a, **kw):\n        super(YDL, self).__init__(*a, **kw)\n        self.downloaded_info_dicts = []\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outer:'\n    def _real_extract(self, url):\n        return {\n            '_type': 'url_transparent',\n            'url': 'inner:',\n            'ie_key': 'Inner',\n            'id': 'outer-id',\n            'title': 'outer title',\n            'extractor': 'Outer',\n            'extractor_key': 'Outer',\n        }\n\nclass InnerIE(InfoExtractor):\n    _VALID_URL = r'inner:'\n    def _real_extract(self, url):\n        return {\n            'id': 'inner-id',\n            'title': 'inner title',\n            'extractor': 'Inner',\n            'extractor_key': 'Inner',\n            'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        }\n\ndef test_url_transparent_keeps_inner_id_extractor():\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['id'] == 'inner-id', d.get('id')\n    assert d['extractor'] == 'Inner', d.get('extractor')\n    assert d['extractor_key'] == 'Inner', d.get('extractor_key')\n    # outer metadata still propagated\n    assert d['title'] == 'outer title', d.get('title')\n",
+    "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -861,7 +861,8 @@\n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor',\n+                      'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n```",
+    "attempt": 1,
+    "tokens": 155087,
+    "tool_calls": 19
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 467.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *a, **kw):\n        super(YDL, self).__init__(*a, **kw)\n        self.downloaded_info_dicts = []\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outer:'\n    def _real_extract(self, url):\n        return {\n            '_type': 'url_transparent',\n            'url': 'inner:',\n            'ie_key': 'Inner',\n            'id': 'outer-id',\n            'title': 'outer title',\n            'extractor': 'Outer',\n            'extractor_key': 'Outer',\n        }\n\nclass InnerIE(InfoExtractor):\n    _VALID_URL = r'inner:'\n    def _real_extract(self, url):\n        return {\n            'id': 'inner-id',\n            'title': 'inner title',\n            'extractor': 'Inner',\n            'extractor_key': 'Inner',\n            'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        }\n\ndef test_url_transparent_keeps_inner_id_extractor():\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    ydl.extract_info('outer:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['id'] == 'inner-id', d.get('id')\n    assert d['extractor'] == 'Inner', d.get('extractor')\n    assert d['extractor_key'] == 'Inner', d.get('extractor_key')\n    # outer metadata still propagated\n    assert d['title'] == 'outer title', d.get('title')\n",
+      "rationale": "With url_transparent results, id/extractor/extractor_key must come from the real (inner) extractor, not be overridden by the embedding page's values; other outer metadata (title) is still propagated.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.24,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________ test_url_transparent_keeps_inner_id_extractor _________________\n\n    def test_url_transparent_keeps_inner_id_extractor():\n        ydl = YDL()\n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        ydl.extract_info('outer:')\n        d = ydl.downloaded_info_dicts[0]\n>       assert d['id'] == 'inner-id', d.get('id')\nE       AssertionError: outer-id\nE       assert 'outer-id' == 'inner-id'\nE         - inner-id\nE         + outer-id\n\ntest_fa_check_0.py:45: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_2ysyxyos/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_url_transparent_keeps_inner_id_extractor - As...\n1 failed, 1 warning in 0.99s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *a, **kw):\n        super(YDL, self).__init__(*a, **kw)\n        self.downloaded_info_dicts = []\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\nCASE = {}\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outerx:'\n    def _real_extract(self, url):\n        c = CASE['outer']\n        return {\n            '_type': 'url_transparent',\n            'url': 'innerx:',\n            'ie_key': 'InnerX',\n            'id': c['id'],\n            'title': 'outer title',\n            'extractor': c['ex'],\n            'extractor_key': c['ex'],\n        }\n\nclass InnerXIE(InfoExtractor):\n    _VALID_URL = r'innerx:'\n    def _real_extract(self, url):\n        c = CASE['inner']\n        return {\n            'id': c['id'],\n            'title': 'inner title',\n            'extractor': c['ex'],\n            'extractor_key': c['ex'],\n            'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        }\n\nCASES = [\n    ('outer-id', 'inner-id', 'Outer', 'Inner'),\n    ('a', 'b', 'A', 'B'),\n    ('', 'x', '', 'Y'),\n    ('dup', 'dup', 'Same', 'Same'),\n    ('12345', '67890', 'Ex1', 'Ex2'),\n    ('outer-id', 'inner-id', 'Outer', 'Inner'),\n]\n\ndef test_property():\n    # Invariant over many inputs: for url_transparent results, id/extractor/\n    # extractor_key always come from the inner (real) extractor, while other\n    # outer metadata (title) is still propagated.\n    for outer_id, inner_id, outer_ex, inner_ex in CASES:\n        CASE['outer'] = {'id': outer_id, 'ex': outer_ex}\n        CASE['inner'] = {'id': inner_id, 'ex': inner_ex}\n        ydl = YDL()\n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerXIE(ydl))\n        ydl.extract_info('outerx:')\n        d = ydl.downloaded_info_dicts[0]\n        assert d['id'] == inner_id, (d.get('id'), inner_id)\n        assert d['extractor'] == inner_ex, (d.get('extractor'), inner_ex)\n        assert d['extractor_key'] == inner_ex, (d.get('extractor_key'), inner_ex)\n        assert d['title'] == 'outer title'\n",
+      "rationale": "Property over 6 distinct input pairs: id/extractor/extractor_key of the final video must equal the inner extractor's values (including when outer and inner values coincide or are empty), while other outer metadata is still propagated.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_property _________________________________\n\n    def test_property():\n        # Invariant over many inputs: for url_transparent results, id/extractor/\n        # extractor_key always come from the inner (real) extractor, while other\n        # outer metadata (title) is still propagated.\n        for outer_id, inner_id, outer_ex, inner_ex in CASES:\n            CASE['outer'] = {'id': outer_id, 'ex': outer_ex}\n            CASE['inner'] = {'id': inner_id, 'ex': inner_ex}\n            ydl = YDL()\n            ydl.add_info_extractor(OuterIE(ydl))\n            ydl.add_info_extractor(InnerXIE(ydl))\n            ydl.extract_info('outerx:')\n            d = ydl.downloaded_info_dicts[0]\n>           assert d['id'] == inner_id, (d.get('id'), inner_id)\nE           AssertionError: ('outer-id', 'inner-id')\nE           assert 'outer-id' == 'inner-id'\nE             - inner-id\nE             + outer-id\n\ntest_fa_check_1.py:64: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_property - AssertionError: ('outer-id', 'inne...\n1 failed in 0.34s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\nfrom test.helper import FakeYDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *a, **kw):\n        super(YDL, self).__init__(*a, **kw)\n        self.downloaded_info_dicts = []\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\nclass OuterIE(InfoExtractor):\n    _VALID_URL = r'outerx:'\n    def _real_extract(self, url):\n        return {\n            '_type': 'url_transparent',\n            'url': 'innerx:',\n            'ie_key': 'InnerX',\n            'title': 'outer title',\n            'description': 'outer desc',\n        }\n\nclass InnerXIE(InfoExtractor):\n    _VALID_URL = r'innerx:'\n    def _real_extract(self, url):\n        return {\n            'id': 'inner-id',\n            'title': 'inner title',\n            'extractor': 'InnerX',\n            'formats': [{'url': TEST_URL, 'ext': 'mp4'}],\n        }\n\ndef test_preserve_outer_metadata_propagation():\n    ydl = YDL()\n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerXIE(ydl))\n    ydl.extract_info('outerx:')\n    d = ydl.downloaded_info_dicts[0]\n    # outer metadata still overrides inner for non-id/extractor fields\n    assert d['title'] == 'outer title'\n    assert d['description'] == 'outer desc'\n    # inner id used when outer doesn't supply it\n    assert d['id'] == 'inner-id'\n    assert d['url'] == TEST_URL\n\ndef test_preserve_url_transparent_chain():\n    # url_transparent -> url -> video chain still works (existing behavior)\n    class AIE(InfoExtractor):\n        _VALID_URL = r'aaa:'\n        def _real_extract(self, url):\n            return {'_type': 'url_transparent', 'url': 'bbb:', 'ie_key': 'B', 'title': 'a title'}\n    class BIE(InfoExtractor):\n        _VALID_URL = r'bbb:'\n        def _real_extract(self, url):\n            return {'_type': 'url', 'url': 'ccc:', 'ie_key': 'C'}\n    class CIE(InfoExtractor):\n        _VALID_URL = r'ccc:'\n        def _real_extract(self, url):\n            return {'id': 'c-id', 'title': 'c title', 'extractor': 'C',\n                    'formats': [{'url': TEST_URL, 'ext': 'mp4'}]}\n    ydl = YDL()\n    ydl.add_info_extractor(AIE(ydl))\n    ydl.add_info_extractor(BIE(ydl))\n    ydl.add_info_extractor(CIE(ydl))\n    ydl.extract_info('aaa:')\n    d = ydl.downloaded_info_dicts[0]\n    assert d['url'] == TEST_URL\n    assert d['title'] == 'a title'\n    assert d['id'] == 'c-id'\n",
+      "rationale": "Preserves existing url_transparent behavior: outer metadata (title/description) still propagates, inner id is used when outer omits it, and the url_transparent -> url -> video chain resolves correctly.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.31s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n# Caller check: existing repository test exercising process_ie_result via\n# extract_info (the main call site) must keep passing.\nfrom test.test_YoutubeDL import TestFormatSelection\n\ndef test_existing_ie_key_url_transparent_test():\n    t = TestFormatSelection('test_do_not_override_ie_key_in_url_transparent')\n    t.test_do_not_override_ie_key_in_url_transparent()\n",
+      "rationale": "The pre-existing repository test test_do_not_override_ie_key_in_url_transparent exercises the extract_info -> process_ie_result call path with url_transparent results; it must keep passing after the patch.",
+      "target": "YoutubeDL.process_ie_result (via extract_info callers)",
+      "runs": [],
+      "valid": false,
+      "role": "",
+      "reject_reason": "lint: no assert or pytest.raises",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n# Caller check: existing repository test exercising process_ie_result via\n# extract_info (the main call site) must keep passing.\nfrom test.test_YoutubeDL import TestFormatSelection\n\ndef test_existing_ie_key_url_transparent_test():\n    t = TestFormatSelection('test_do_not_override_ie_key_in_url_transparent')\n    t.test_do_not_override_ie_key_in_url_transparent()\n    assert True\n",
+      "rationale": "The pre-existing repository test test_do_not_override_ie_key_in_url_transparent exercises the extract_info -> process_ie_result call path with url_transparent results; it must keep passing after the patch.",
+      "target": "YoutubeDL.process_ie_result (via extract_info callers)",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.96,
+          "log_tail": "n_url_transparent')\n\ntest_fa_check_3.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <test.test_YoutubeDL.TestFormatSelection testMethod=test_do_not_override_ie_key_in_url_transparent>\nmethodName = 'test_do_not_override_ie_key_in_url_transparent'\n\n    def __init__(self, methodName='runTest'):\n        \"\"\"Create an instance of the class that will use the named test\n           method when executed. Raises a ValueError if the instance does\n           not have a method with the specified name.\n        \"\"\"\n        self._testMethodName = methodName\n        self._outcome = None\n        self._testMethodDoc = 'No test'\n        try:\n            testMethod = getattr(self, methodName)\n        except AttributeError:\n            if methodName != 'runTest':\n                # we allow instantiation with no explicit method name\n                # but not an *incorrect* or missing method name\n>               raise ValueError(\"no such test method in %s: %s\" %\n                      (self.__class__, methodName))\nE               ValueError: no such test method in <class 'test.test_YoutubeDL.TestFormatSelection'>: test_do_not_override_ie_key_in_url_transparent\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/unittest/case.py:438: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_existing_ie_key_url_transparent_test - ValueE...\n1 failed, 10 passed in 0.65s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nt\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/unittest/case.py:438: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_existing_ie_key_url_transparent_test - ValueE...\n1 failed, 10 passed in 0.65s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

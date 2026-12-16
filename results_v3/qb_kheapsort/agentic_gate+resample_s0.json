@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_kheapsort",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_kheapsort",
+    "diff": "diff --git a/qbugs/kheapsort.py b/qbugs/kheapsort.py\nindex 967926d..5b252ac 100644\n--- a/qbugs/kheapsort.py\n+++ b/qbugs/kheapsort.py\n@@ -1,10 +1,10 @@\n def kheapsort(arr, k):\n     import heapq\n \n-    heap = arr[:k]\n+    heap = arr[:k + 1]\n     heapq.heapify(heap)\n \n-    for x in arr:\n+    for x in arr[k + 1:]:\n         yield heapq.heappushpop(heap, x)\n \n     while heap:\n",
+    "test_code": "from qbugs.kheapsort import kheapsort\n\ndef test_repro():\n    assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\n",
+    "rationale": "```diff\n--- a/qbugs/kheapsort.py\n+++ b/qbugs/kheapsort.py\n@@ -1,11 +1,11 @@\n def kheapsort(arr, k):\n     import heapq\n \n-    heap = arr[:k]\n+    heap = arr[:k + 1]\n     heapq.heapify(heap)\n \n-    for x in arr:\n+    for x in arr[k + 1:]:\n         yield heapq.heappushpop(heap, x)\n \n     while heap:\n         yield heapq.heappop(heap)\n```",
+    "attempt": 1,
+    "tokens": 29189,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.1,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\nE       assert [2, 2, 1, 3, 3, 4, ...] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: 2 != 1\nE         Left contains 2 more items, first extra item: 4\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert [2, 2, 1, 3, 3, 4, ...] =...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.91,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 175.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.kheapsort import kheapsort\n\ndef test_repro():\n    assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\n",
+      "rationale": "Docstring example: kheapsort on a k-displaced array must yield sorted order; original code yields wrong, duplicated output.",
+      "target": "kheapsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.26,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\nE       assert [2, 2, 1, 3, 3, 4, ...] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: 2 != 1\nE         Left contains 2 more items, first extra item: 4\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [2, 2, 1, 3, 3, 4, ...] == [1,...\n1 failed in 0.12s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.kheapsort import kheapsort\n\ndef make_k_displaced(n, k, rng):\n    a = list(range(n))\n    for i in range(n):\n        j = rng.randint(max(0, i - k), min(n - 1, i + k))\n        a[i], a[j] = a[j], a[i]\n    return a\n\ndef test_generalize():\n    rng = random.Random(0)\n    cases = [\n        ([], 0),\n        ([1], 0),\n        ([2, 1], 1),\n        ([1, 2, 3, 4, 5], 0),\n        ([5, 4, 3, 2, 1], 4),\n        ([3, 2, 1, 5, 4], 2),\n        ([-3, 0, -1, 2, 1], 2),\n    ]\n    for n, k in [(10, 3), (50, 5), (100, 10), (30, 1), (25, 24)]:\n        cases.append((make_k_displaced(n, k, rng), k))\n    for arr, k in cases:\n        out = list(kheapsort(arr, k))\n        assert sorted(out) == sorted(arr), f\"not a permutation: {arr} {k} -> {out}\"\n        assert out == sorted(arr), f\"not sorted: {arr} {k} -> {out}\"\n",
+      "rationale": "Over many k-displaced inputs (including empty, single, negatives, duplicates-free permutations), output must be a permutation of the input and in sorted order.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.0,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        rng = random.Random(0)\n        cases = [\n            ([], 0),\n            ([1], 0),\n            ([2, 1], 1),\n            ([1, 2, 3, 4, 5], 0),\n            ([5, 4, 3, 2, 1], 4),\n            ([3, 2, 1, 5, 4], 2),\n            ([-3, 0, -1, 2, 1], 2),\n        ]\n        for n, k in [(10, 3), (50, 5), (100, 10), (30, 1), (25, 24)]:\n            cases.append((make_k_displaced(n, k, rng), k))\n        for arr, k in cases:\n            out = list(kheapsort(arr, k))\n>           assert sorted(out) == sorted(arr), f\"not a permutation: {arr} {k} -> {out}\"\nE           AssertionError: not a permutation: [2, 1] 1 -> [2, 1, 2]\nE           assert [1, 2, 2] == [1, 2]\nE             \nE             Left contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: not a permutatio...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.1,
+          "log_tail": "ze ________________________________\n\n    def test_generalize():\n        rng = random.Random(0)\n        cases = [\n            ([], 0),\n            ([1], 0),\n            ([2, 1], 1),\n            ([1, 2, 3, 4, 5], 0),\n            ([5, 4, 3, 2, 1], 4),\n            ([3, 2, 1, 5, 4], 2),\n            ([-3, 0, -1, 2, 1], 2),\n        ]\n        for n, k in [(10, 3), (50, 5), (100, 10), (30, 1), (25, 24)]:\n            cases.append((make_k_displaced(n, k, rng), k))\n        for arr, k in cases:\n            out = list(kheapsort(arr, k))\n            assert sorted(out) == sorted(arr), f\"not a permutation: {arr} {k} -> {out}\"\n>           assert out == sorted(arr), f\"not sorted: {arr} {k} -> {out}\"\nE           AssertionError: not sorted: [4, 5, 3, 0, 2, 1, 7, 6, 12, 9, 8, 10, 11, 13, 16, 15, 18, 20, 19, 14, 21, 17, 24, 28, 26, 30, 25, 32, 27, 33, 23, 34, 37, 31, 35, 40, 41, 29, 42, 43, 22, 36, 44, 39, 46, 48, 38, 49, 45, 47] 5 -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 23, 26, 27, 28, 30, 31, 32, 29, 33, 34, 22, 35, 36, 37, 39, 40, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49]\nE           assert [0, 1, 2, 3, 4, 5, ...] == [0, 1, 2, 3, 4, 5, ...]\nE             \nE             At index 22 diff: 24 != 22\nE             Use -v to get more diff\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: not sorted: [4, ...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.kheapsort import kheapsort\n\ndef test_preserve():\n    # k=0 (already sorted) and trivial inputs must keep working\n    assert list(kheapsort([1, 2, 3, 4, 5], 0)) == [1, 2, 3, 4, 5]\n    assert list(kheapsort([], 0)) == []\n    assert list(kheapsort([7], 0)) == [7]\n    assert list(kheapsort([1, 2, 3], 0)) == [1, 2, 3]\n",
+      "rationale": "Already-correct behavior on sorted inputs with k=0 and trivial inputs must be unchanged by the fix.",
+      "target": "kheapsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

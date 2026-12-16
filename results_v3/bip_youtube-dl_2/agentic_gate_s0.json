@@ -1,0 +1,180 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "diff --git a/youtube_dl/extractor/common.py b/youtube_dl/extractor/common.py\nindex 3b79b8cb4..8984b5d72 100644\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1829,6 +1829,7 @@ class InfoExtractor(object):\n \n         mpd_duration = parse_duration(mpd_doc.get('mediaPresentationDuration'))\n         formats = []\n+        representation_id_counter = {}\n         for period in mpd_doc.findall(_add_ns('Period')):\n             period_duration = parse_duration(period.get('duration')) or mpd_duration\n             period_ms_info = extract_multisegment_info(period, {\n@@ -1863,12 +1864,18 @@ class InfoExtractor(object):\n                                 mpd_base_url += '/'\n                             base_url = mpd_base_url + base_url\n                         representation_id = representation_attrib.get('id')\n+                        format_id = representation_id\n+                        if format_id:\n+                            counter = representation_id_counter.get(format_id, 0)\n+                            representation_id_counter[format_id] = counter + 1\n+                            if counter:\n+                                format_id = '%s-%d' % (format_id, counter)\n                         lang = representation_attrib.get('lang')\n                         url_el = representation.find(_add_ns('BaseURL'))\n                         filesize = int_or_none(url_el.attrib.get('{http://youtube.com/yt/2012/10/10}contentLength') if url_el is not None else None)\n                         bandwidth = int_or_none(representation_attrib.get('bandwidth'))\n                         f = {\n-                            'format_id': '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id,\n+                            'format_id': '%s-%s' % (mpd_id, format_id) if mpd_id else format_id,\n                             'url': base_url,\n                             'manifest_url': mpd_url,\n                             'ext': mimetype2ext(mime_type),\n",
+    "test_code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nMPD = \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100\" height=\"720\"/>\n      <Representation id=\"vid\" bandwidth=\"200\" height=\"1080\"/>\n    </AdaptationSet>\n  </Period>\n</MPD>\n\"\"\"\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef get_formats(mpd=MPD, mpd_id='dash'):\n    ie = InfoExtractor(FakeDL())\n    doc = ET.fromstring(mpd)\n    return ie._parse_mpd_formats(doc, mpd_id=mpd_id)\n\ndef test_duplicate_representation_ids_not_merged():\n    formats = get_formats()\n    ids = [f['format_id'] for f in formats]\n    assert len(formats) == 2, ids\n    assert len(set(ids)) == 2, ids\n    heights = sorted(f['height'] for f in formats)\n    assert heights == [720, 1080]\n",
+    "rationale": "```diff\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1829,6 +1829,7 @@\n \n         mpd_duration = parse_duration(mpd_doc.get('mediaPresentationDuration'))\n         formats = []\n+        representation_id_counter = {}\n         for period in mpd_doc.findall(_add_ns('Period')):\n             period_duration = parse_duration(period.get('duration')) or mpd_duration\n             period_ms_info = extract_multisegment_info(period, {\n@@ -1862,13 +1863,20 @@\n                             if not mpd_base_url.endswith('/') and not base_url.startswith('/'):\n                                 mpd_base_url += '/'\n                             base_url = mpd_base_url + base_url\n                         representation_id = representation_attrib.get('id')\n+                        format_id = representation_id\n+                        if format_id:\n+                            counter = representation_id_counter.get(format_id, 0)\n+                            representation_id_counter[format_id] = counter + 1\n+                            if counter:\n+                                format_id = '%s-%d' % (format_id, counter)\n                         lang = representation_attrib.get('lang')\n                         url_el = representation.find(_add_ns('BaseURL'))\n                         filesize = int_or_none(url_el.attrib.get('{http://youtube.com/yt/2012/10/10}contentLength') if url_el is not None else None)\n                         bandwidth = int_or_none(representation_attrib.get('bandwidth'))\n                         f = {\n-                            'format_id': '%s-%s' % (mpd_id, representation_id) if mpd_id else representation_id,\n+                            'format_id': '%s-%s' % (mpd_id, format_id) if mpd_id else format_id,\n                             'url': base_url,\n                             'manifest_url': mpd_url,\n                             'ext': mimetype2ext(mime_type),\n```",
+    "attempt": 1,
+    "tokens": 223827,
+    "tool_calls": 26
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.32,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_duplicate_representation_ids_not_merged _________________\n\n    def test_duplicate_representation_ids_not_merged():\n        formats = get_formats()\n        ids = [f['format_id'] for f in formats]\n        assert len(formats) == 2, ids\n>       assert len(set(ids)) == 2, ids\nE       AssertionError: ['dash-vid', 'dash-vid']\nE       assert 1 == 2\nE        +  where 1 = len({'dash-vid'})\nE        +    where {'dash-vid'} = set(['dash-vid', 'dash-vid'])\n\ntest_fixassist_agent.py:29: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bbleckn4/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_duplicate_representation_ids_not_merged\n1 failed, 1 warning in 0.98s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.53,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_092cqywx/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 1.11s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 606.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nMPD = \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"vid\" bandwidth=\"100\" height=\"720\"/>\n      <Representation id=\"vid\" bandwidth=\"200\" height=\"1080\"/>\n    </AdaptationSet>\n  </Period>\n</MPD>\n\"\"\"\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef get_formats(mpd=MPD, mpd_id='dash'):\n    ie = InfoExtractor(FakeDL())\n    doc = ET.fromstring(mpd)\n    return ie._parse_mpd_formats(doc, mpd_id=mpd_id)\n\ndef test_duplicate_representation_ids_not_merged():\n    formats = get_formats()\n    ids = [f['format_id'] for f in formats]\n    assert len(formats) == 2, ids\n    assert len(set(ids)) == 2, ids\n    heights = sorted(f['height'] for f in formats)\n    assert heights == [720, 1080]\n",
+      "rationale": "Two Representations sharing the same @id in one MPD must produce two distinct formats with distinct format_ids, not merged/duplicated ids.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.41,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_duplicate_representation_ids_not_merged _________________\n\n    def test_duplicate_representation_ids_not_merged():\n        formats = get_formats()\n        ids = [f['format_id'] for f in formats]\n        assert len(formats) == 2, ids\n>       assert len(set(ids)) == 2, ids\nE       AssertionError: ['dash-vid', 'dash-vid']\nE       assert 1 == 2\nE        +  where 1 = len({'dash-vid'})\nE        +    where {'dash-vid'} = set(['dash-vid', 'dash-vid'])\n\ntest_fa_check_0.py:29: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_qu_s0kfy/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_duplicate_representation_ids_not_merged - Ass...\n1 failed, 1 warning in 1.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.53,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_km_7udfj/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 1.08s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import xml.etree.ElementTree as ET\nimport random\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef build_mpd(rep_specs):\n    reps = '\\n'.join(\n        '<Representation id=\"%s\" bandwidth=\"%d\" height=\"%d\"/>' % (rid, bw, h)\n        for rid, bw, h in rep_specs)\n    return \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n%s\n    </AdaptationSet>\n  </Period>\n</MPD>\"\"\" % reps\n\ndef get_formats(mpd, mpd_id):\n    ie = InfoExtractor(FakeDL())\n    return ie._parse_mpd_formats(ET.fromstring(mpd), mpd_id=mpd_id)\n\ndef test_format_count_and_uniqueness_property():\n    random.seed(0)\n    cases = [\n        [('a', 100, 720)],\n        [('a', 100, 720), ('b', 200, 1080)],\n        [('a', 100, 720), ('a', 200, 1080)],\n        [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n        [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n        [('x', 1, 1)] * 5,\n        [],\n    ]\n    for _ in range(10):\n        n = random.randint(1, 8)\n        cases.append([(random.choice('abc'), random.randint(1, 999), h)\n                      for h, in zip(range(360, 360 + 4 * n, 4), range(n))])\n    for mpd_id in (None, 'dash'):\n        for specs in cases:\n            formats = get_formats(build_mpd(specs), mpd_id)\n            # every video Representation yields exactly one format\n            assert len(formats) == len(specs), (specs, [f['format_id'] for f in formats])\n            # all format_ids are unique\n            ids = [f['format_id'] for f in formats]\n            assert len(set(ids)) == len(ids), (specs, ids)\n            # each representation's height appears exactly once among formats\n            heights = [f['height'] for f in formats]\n            assert sorted(heights) == sorted(h for _, _, h in specs), (specs, heights)\n",
+      "rationale": "Property over many inputs (unique and duplicated representation ids, varying counts, with and without mpd_id): the number of returned formats equals the number of video Representations, all format_ids are unique, and no representation's data is lost (heights preserved).",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.01,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_format_count_and_uniqueness_property ___________________\n\n    def test_format_count_and_uniqueness_property():\n        random.seed(0)\n        cases = [\n            [('a', 100, 720)],\n            [('a', 100, 720), ('b', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n            [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n            [('x', 1, 1)] * 5,\n            [],\n        ]\n        for _ in range(10):\n            n = random.randint(1, 8)\n>           cases.append([(random.choice('abc'), random.randint(1, 999), h)\n                          for h, in zip(range(360, 360 + 4 * n, 4), range(n))])\n\ntest_fa_check_1.py:40: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <zip object at 0x7f57add321c0>\n\n    cases.append([(random.choice('abc'), random.randint(1, 999), h)\n>                 for h, in zip(range(360, 360 + 4 * n, 4), range(n))])\nE   ValueError: too many values to unpack (expected 1)\n\ntest_fa_check_1.py:41: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_format_count_and_uniqueness_property - ValueE...\n1 failed in 0.29s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.87,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_format_count_and_uniqueness_property ___________________\n\n    def test_format_count_and_uniqueness_property():\n        random.seed(0)\n        cases = [\n            [('a', 100, 720)],\n            [('a', 100, 720), ('b', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n            [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n            [('x', 1, 1)] * 5,\n            [],\n        ]\n        for _ in range(10):\n            n = random.randint(1, 8)\n>           cases.append([(random.choice('abc'), random.randint(1, 999), h)\n                          for h, in zip(range(360, 360 + 4 * n, 4), range(n))])\n\ntest_fa_check_1.py:40: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <zip object at 0x7fe16a8bce80>\n\n    cases.append([(random.choice('abc'), random.randint(1, 999), h)\n>                 for h, in zip(range(360, 360 + 4 * n, 4), range(n))])\nE   ValueError: too many values to unpack (expected 1)\n\ntest_fa_check_1.py:41: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_format_count_and_uniqueness_property - ValueE...\n1 failed in 0.29s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "generalize",
+      "code": "import xml.etree.ElementTree as ET\nimport random\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\ndef build_mpd(rep_specs):\n    reps = '\\n'.join(\n        '<Representation id=\"%s\" bandwidth=\"%d\" height=\"%d\"/>' % (rid, bw, h)\n        for rid, bw, h in rep_specs)\n    return \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n%s\n    </AdaptationSet>\n  </Period>\n</MPD>\"\"\" % reps\n\ndef get_formats(mpd, mpd_id):\n    ie = InfoExtractor(FakeDL())\n    return ie._parse_mpd_formats(ET.fromstring(mpd), mpd_id=mpd_id)\n\ndef test_format_count_and_uniqueness_property():\n    random.seed(0)\n    cases = [\n        [('a', 100, 720)],\n        [('a', 100, 720), ('b', 200, 1080)],\n        [('a', 100, 720), ('a', 200, 1080)],\n        [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n        [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n        [('x', 1, 1)] * 5,\n        [],\n    ]\n    for _ in range(10):\n        n = random.randint(1, 8)\n        cases.append([(random.choice('abc'), random.randint(1, 999), 360 + 4 * i)\n                      for i in range(n)])\n    for mpd_id in (None, 'dash'):\n        for specs in cases:\n            formats = get_formats(build_mpd(specs), mpd_id)\n            # every video Representation yields exactly one format\n            assert len(formats) == len(specs), (specs, [f['format_id'] for f in formats])\n            # all format_ids are unique\n            ids = [f['format_id'] for f in formats]\n            assert len(set(ids)) == len(ids), (specs, ids)\n            # each representation's height appears exactly once among formats\n            heights = [f['height'] for f in formats]\n            assert sorted(heights) == sorted(h for _, _, h in specs), (specs, heights)\n",
+      "rationale": "Property over many inputs (unique and duplicated representation ids, varying counts, with and without mpd_id): the number of returned formats equals the number of video Representations, all format_ids are unique, and no representation's data is lost (heights preserved). This replaces the previously proposed generalize check whose random case generation had a bug.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "_____ test_format_count_and_uniqueness_property ___________________\n\n    def test_format_count_and_uniqueness_property():\n        random.seed(0)\n        cases = [\n            [('a', 100, 720)],\n            [('a', 100, 720), ('b', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n            [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n            [('x', 1, 1)] * 5,\n            [],\n        ]\n        for _ in range(10):\n            n = random.randint(1, 8)\n            cases.append([(random.choice('abc'), random.randint(1, 999), 360 + 4 * i)\n                          for i in range(n)])\n        for mpd_id in (None, 'dash'):\n            for specs in cases:\n                formats = get_formats(build_mpd(specs), mpd_id)\n                # every video Representation yields exactly one format\n>               assert len(formats) == len(specs), (specs, [f['format_id'] for f in formats])\nE               AssertionError: ([('a', 100, 720), ('a', 200, 1080)], ['a'])\nE               assert 1 == 2\nE                +  where 1 = len([{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'a', ...}])\nE                +  and   2 = len([('a', 100, 720), ('a', 200, 1080)])\n\ntest_fa_check_2.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_format_count_and_uniqueness_property - Assert...\n1 failed in 0.39s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.55,
+          "log_tail": "_ test_format_count_and_uniqueness_property ___________________\n\n    def test_format_count_and_uniqueness_property():\n        random.seed(0)\n        cases = [\n            [('a', 100, 720)],\n            [('a', 100, 720), ('b', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080)],\n            [('a', 100, 720), ('a', 200, 1080), ('a', 300, 1440)],\n            [('a', 100, 720), ('b', 200, 1080), ('a', 300, 1440), ('b', 400, 2160)],\n            [('x', 1, 1)] * 5,\n            [],\n        ]\n        for _ in range(10):\n            n = random.randint(1, 8)\n            cases.append([(random.choice('abc'), random.randint(1, 999), 360 + 4 * i)\n                          for i in range(n)])\n        for mpd_id in (None, 'dash'):\n            for specs in cases:\n                formats = get_formats(build_mpd(specs), mpd_id)\n                # every video Representation yields exactly one format\n>               assert len(formats) == len(specs), (specs, [f['format_id'] for f in formats])\nE               AssertionError: ([('a', 100, 720), ('a', 200, 1080)], ['a-1'])\nE               assert 1 == 2\nE                +  where 1 = len([{'asr': None, 'ext': 'mp4', 'filesize': None, 'format_id': 'a-1', ...}])\nE                +  and   2 = len([('a', 100, 720), ('a', 200, 1080)])\n\ntest_fa_check_2.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_format_count_and_uniqueness_property - Assert...\n1 failed in 0.27s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\nMPD = \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"318597\" bandwidth=\"318597\" width=\"340\" height=\"192\"/>\n      <Representation id=\"638590\" bandwidth=\"638590\" width=\"512\" height=\"288\"/>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"audio/mp4\">\n      <Representation id=\"audio1\" bandwidth=\"128000\"/>\n    </AdaptationSet>\n  </Period>\n</MPD>\"\"\"\n\ndef get_formats(mpd_id):\n    ie = InfoExtractor(FakeDL())\n    return ie._parse_mpd_formats(ET.fromstring(MPD), mpd_id=mpd_id)\n\ndef test_unique_ids_unchanged():\n    formats = get_formats('dash')\n    assert [f['format_id'] for f in formats] == ['dash-318597', 'dash-638590', 'dash-audio1']\n    formats = get_formats(None)\n    assert [f['format_id'] for f in formats] == ['318597', '638590', 'audio1']\n    assert [f['ext'] for f in formats] == ['mp4', 'mp4', 'm4a']\n    assert formats[0]['tbr'] == 318.597\n    assert formats[2]['format_note'] == 'DASH audio'\n",
+      "rationale": "With unique representation ids, format_id values and other fields must remain exactly as before the fix (no suffixing, mpd_id prefix preserved, audio/video handling unchanged).",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.26s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.55,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.26s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import xml.etree.ElementTree as ET\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass FakeDL(object):\n    params = {'no_color': True}\n    def to_screen(self, *a, **k):\n        pass\n\nMPD = \"\"\"<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" mediaPresentationDuration=\"PT10S\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <BaseURL>http://example.com/video/</BaseURL>\n      <Representation id=\"v1\" bandwidth=\"100\" height=\"720\"/>\n    </AdaptationSet>\n  </Period>\n</MPD>\"\"\"\n\ndef test_caller_style_invocation():\n    # mirrors how facebook/generic/odnoklassniki extractors invoke it\n    ie = InfoExtractor(FakeDL())\n    formats_dict = {'v1': {'vcodec': 'avc1.42E01E'}}\n    formats = ie._parse_mpd_formats(\n        ET.fromstring(MPD), mpd_id='dash',\n        mpd_base_url='http://example.com/', formats_dict=formats_dict,\n        mpd_url='http://example.com/manifest.mpd')\n    assert len(formats) == 1\n    f = formats[0]\n    assert f['format_id'] == 'dash-v1'\n    assert f['vcodec'] == 'avc1.42E01E'\n    assert f['url'] == 'http://example.com/video/'\n    assert f['manifest_url'] == 'http://example.com/manifest.mpd'\n",
+      "rationale": "Callers (facebook, generic, odnoklassniki extractors) invoke _parse_mpd_formats with mpd_id, mpd_base_url, formats_dict and mpd_url; that full-signature usage must keep working, including formats_dict merging into the format.",
+      "target": "InfoExtractor._parse_mpd_formats",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.34s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.49,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.23s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

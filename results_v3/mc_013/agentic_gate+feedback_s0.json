@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_013",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex 559015e..b70acec 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -21,7 +21,7 @@ def parse_amount(text: str) -> Decimal:\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n-def round_vnd(amount: Decimal, unit: int) -> Decimal:\n+def round_vnd(amount: Decimal, unit: int = 1) -> Decimal:\n     \"\"\"Làm tròn đến bội của `unit` đồng theo ROUND_HALF_UP: round_vnd(12344.5, 1) -> 12345, round_vnd(12344, 1000) -> 12000.\"\"\"\n     u = Decimal(unit)\n     return (Decimal(amount) / u).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP) * u\n",
+    "test_code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_repro():\n    # Bug: computing payout for any record crashes with TypeError because\n    # round_vnd requires `unit` but callers (and the API) call it with just the amount.\n    assert round_vnd(Decimal(\"12345\")) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -21,7 +21,7 @@ def parse_amount(text: str) -> Decimal:\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n-def round_vnd(amount: Decimal, unit: int) -> Decimal:\n+def round_vnd(amount: Decimal, unit: int = 1) -> Decimal:\n     \"\"\"Làm tròn đến bội của `unit` đồng theo ROUND_HALF_UP: round_vnd(12344.5, 1) -> 12345, round_vnd(12344, 1000) -> 12000.\"\"\"\n     u = Decimal(unit)\n     return (Decimal(amount) / u).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP) * u\n```",
+    "attempt": 1,
+    "tokens": 41210,
+    "tool_calls": 13
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.95,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: computing payout for any record crashes with TypeError because\n        # round_vnd requires `unit` but callers (and the API) call it with just the amount.\n>       assert round_vnd(Decimal(\"12345\")) == Decimal(\"12345\")\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\ntest_fixassist_agent.py:7: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - TypeError: round_vnd() missing 1...\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.9,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "REVIEW",
+    "items": [
+      {
+        "symbol": "round_vnd",
+        "change": "signature: (amount: Decimal, unit: int) -> (amount: Decimal, unit: int=1)",
+        "callers": [
+          "mini_claim/claims.py:58 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "mini_claim/eligibility.py:37 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "mini_claim/money.py:37 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:23 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:24 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:25 [REVIEW] lời gọi vẫn tương thích với signature mới"
+        ]
+      }
+    ],
+    "reasons": [
+      "REVIEW: round_vnd @ mini_claim/claims.py:58: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ mini_claim/eligibility.py:37: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ mini_claim/money.py:37: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:23: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:24: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:25: lời gọi vẫn tương thích với signature mới",
+      "LLM: LLM ra LOW, không cao hơn rule → giữ REVIEW – LOW (0.95): Bản vá chỉ thêm giá trị mặc định unit=1 cho tham số cuối, không đổi thứ tự, kiểu trả về hay ngữ nghĩa. Mọi lời gọi hiện có đều truyền đủ tham số hoặc dùng giá trị mặc định đúng như hành vi cũ. [tokens=1380]"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 346.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_repro():\n    # Bug: computing payout for any record crashes with TypeError because\n    # round_vnd requires `unit` but callers (and the API) call it with just the amount.\n    assert round_vnd(Decimal(\"12345\")) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344.5\")) == Decimal(\"12345\")\n",
+      "rationale": "round_vnd must be callable with only the amount (unit defaulting to 1 đồng); on the original code this raises TypeError, matching the reported bug that computing money for any record fails.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.06,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: computing payout for any record crashes with TypeError because\n        # round_vnd requires `unit` but callers (and the API) call it with just the amount.\n>       assert round_vnd(Decimal(\"12345\")) == Decimal(\"12345\")\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\ntest_fa_check_0.py:7: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - TypeError: round_vnd() missing 1 requ...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.04,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from decimal import Decimal, ROUND_HALF_UP\nfrom mini_claim.money import round_vnd\n\ndef ref_round(amount, unit):\n    u = Decimal(unit)\n    return (Decimal(amount) / u).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP) * u\n\ndef test_generalize_default_unit():\n    # Property: with default unit, round_vnd(x) must equal ROUND_HALF_UP to integer\n    # for many inputs (positive, negative, zero, fractional, large).\n    for s in [\"0\", \"1\", \"0.5\", \"1.5\", \"2.5\", \"-0.5\", \"-1.5\", \"-2.5\",\n              \"12344\", \"12344.5\", \"12345.4999\", \"999999999999.99\", \"-12344.5\",\n              \"0.005\", \"1000000.50\"]:\n        x = Decimal(s)\n        assert round_vnd(x) == ref_round(x, 1), s\n\ndef test_generalize_explicit_unit_unchanged():\n    # Differential: explicit unit behavior must match the reference oracle.\n    for s in [\"12344\", \"12344.5\", \"12350\", \"-12344.5\", \"0\", \"999999.99\"]:\n        for u in [1, 10, 100, 1000]:\n            x = Decimal(s)\n            assert round_vnd(x, u) == ref_round(x, u), (s, u)\n",
+      "rationale": "Over many inputs, round_vnd with default unit must equal ROUND_HALF_UP to the nearest đồng (differential oracle), and explicit-unit behavior must be unchanged. Original code fails the first part with TypeError.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.21,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_default_unit _________________________\n\n    def test_generalize_default_unit():\n        # Property: with default unit, round_vnd(x) must equal ROUND_HALF_UP to integer\n        # for many inputs (positive, negative, zero, fractional, large).\n        for s in [\"0\", \"1\", \"0.5\", \"1.5\", \"2.5\", \"-0.5\", \"-1.5\", \"-2.5\",\n                  \"12344\", \"12344.5\", \"12345.4999\", \"999999999999.99\", \"-12344.5\",\n                  \"0.005\", \"1000000.50\"]:\n            x = Decimal(s)\n>           assert round_vnd(x) == ref_round(x, 1), s\nE           TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\ntest_fa_check_1.py:15: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_default_unit - TypeError: round_vn...\n1 failed, 1 passed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.21,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_preserve_two_arg():\n    # Explicit-unit behavior (documented in the docstring) must not change.\n    assert round_vnd(Decimal(\"12344.5\"), 1) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344\"), 1000) == Decimal(\"12000\")\n    assert round_vnd(Decimal(\"12500\"), 1000) == Decimal(\"13000\")\n    assert round_vnd(Decimal(\"-12344.5\"), 1) == Decimal(\"-12345\")\n    assert round_vnd(Decimal(\"0\"), 100) == Decimal(\"0\")\n",
+      "rationale": "Existing two-argument ROUND_HALF_UP rounding behavior, including negatives and zero, must be preserved by the default-value patch.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.05,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.04,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_caller_format():\n    # format_vnd calls round_vnd(amount, unit=1); it must keep working.\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"1234567.6\")) == \"1.234.568 đ\"\n    assert format_vnd(Decimal(\"-500\")) == \"-500 đ\"\n",
+      "rationale": "The caller format_vnd (which invokes round_vnd with unit=1) must continue to format amounts correctly before and after the patch.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.04,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.0,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

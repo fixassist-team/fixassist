@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_kth",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_kth",
+    "diff": "diff --git a/qbugs/kth.py b/qbugs/kth.py\nindex 6105365..f70b142 100644\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -9,7 +9,7 @@ def kth(arr, k):\n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n \n",
+    "test_code": "from qbugs.kth import kth\n\ndef test_repro():\n    assert kth([1, 5, 2, 3, 4], 4) == 5\n",
+    "rationale": "```diff\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -1,14 +1,14 @@\n def kth(arr, k):\n     pivot = arr[0]\n     below = [x for x in arr if x < pivot]\n     above = [x for x in arr if x > pivot]\n \n     num_less = len(below)\n     num_lessoreq = len(arr) - len(above)\n \n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n```\n\nThe bug: when recursing into `above`, `k` must be adjusted by subtracting the number of elements ≤ pivot (`num_lessoreq`), otherwise the function returns the wrong element whenever `k` falls in the \"above\" partition.",
+    "attempt": 1,
+    "tokens": 35103,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.98,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert kth([1, 5, 2, 3, 4], 4) == 5\n\ntest_fixassist_agent.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [], k = 4\n\n    def kth(arr, k):\n>       pivot = arr[0]\nE       IndexError: list index out of range\n\nqbugs/kth.py:2: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - IndexError: list index out of range\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.89,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 232.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.kth import kth\n\ndef test_repro():\n    assert kth([1, 5, 2, 3, 4], 4) == 5\n",
+      "rationale": "Reproduces the wrong-index bug when recursing into `above`: original code crashes/returns wrong result; fixed code returns the kth-lowest element.",
+      "target": "kth",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.93,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert kth([1, 5, 2, 3, 4], 4) == 5\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [], k = 4\n\n    def kth(arr, k):\n>       pivot = arr[0]\nE       IndexError: list index out of range\n\nqbugs/kth.py:2: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - IndexError: list index out of range\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.26,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.kth import kth\n\ndef test_kth_matches_sorted():\n    random.seed(0)\n    for _ in range(200):\n        n = random.randint(1, 12)\n        arr = [random.randint(-10, 10) for _ in range(n)]\n        k = random.randrange(n)\n        assert kth(arr, k) == sorted(arr)[k]\n",
+      "rationale": "Differential oracle: kth must equal sorted(arr)[k] over many random arrays with duplicates and negatives; fails on original code, passes on any correct fix.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.08,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_kth_matches_sorted ____________________________\n\n    def test_kth_matches_sorted():\n        random.seed(0)\n        for _ in range(200):\n            n = random.randint(1, 12)\n            arr = [random.randint(-10, 10) for _ in range(n)]\n            k = random.randrange(n)\n>           assert kth(arr, k) == sorted(arr)[k]\n\ntest_fa_check_1.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/kth.py:10: in kth\n    return kth(below, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\nqbugs/kth.py:12: in kth\n    return kth(above, k)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [], k = 3\n\n    def kth(arr, k):\n>       pivot = arr[0]\nE       IndexError: list index out of range\n\nqbugs/kth.py:2: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_kth_matches_sorted - IndexError: list index o...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.89,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.kth import kth\n\ndef test_preserve():\n    assert kth([3, 1, 2], 0) == 1\n    assert kth([7], 0) == 7\n    assert kth([5, 5, 5], 1) == 5\n    assert kth([2, 2, 1, 3], 2) == 2\n    assert kth([4, 1, 3, 2], 3) == 4\n    assert kth([1, 2, 3], 0) == 1\n",
+      "rationale": "Cases not touching the buggy `above` recursion (pivot branch, below recursion, duplicates, single element) must keep working.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.1,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.95,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

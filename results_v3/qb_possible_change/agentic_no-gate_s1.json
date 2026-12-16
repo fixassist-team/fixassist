@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_possible_change",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_possible_change",
+    "diff": "diff --git a/qbugs/possible_change.py b/qbugs/possible_change.py\nindex d99752a..956a201 100644\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -4,6 +4,8 @@ def possible_change(coins, total):\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n",
+    "test_code": "from qbugs.possible_change import possible_change\n\ndef test_repro_empty_coins():\n    assert possible_change([], 5) == 0\n",
+    "rationale": "```diff\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,9 +1,10 @@\n # Python 3\n def possible_change(coins, total):\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n```",
+    "attempt": 1,
+    "tokens": 49687,
+    "tool_calls": 12
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 292.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.possible_change import possible_change\n\ndef test_repro_empty_coins():\n    assert possible_change([], 5) == 0\n",
+      "rationale": "With empty coins and a positive total, there are zero ways to make change; the original code crashes with ValueError instead of returning 0.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.94,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_repro_empty_coins ____________________________\n\n    def test_repro_empty_coins():\n>       assert possible_change([], 5) == 0\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_empty_coins - ValueError: not enough va...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.possible_change import possible_change\nfrom itertools import combinations_with_replacement\n\ndef ref(coins, total):\n    count = 0\n    for n in range(total + 1):\n        for combo in combinations_with_replacement(coins, n):\n            if sum(combo) == total:\n                count += 1\n    return count\n\ndef test_generalize():\n    cases = [\n        ([], 0), ([], 1), ([], 7),\n        ([1], 0), ([1], 3), ([2], 5), ([2], 6),\n        ([1, 2], 4), ([1, 2, 3], 6), ([1, 5, 10, 25], 11),\n        ([3, 5], 7), ([3, 5], 8), ([4, 7], 10), ([2, 4], 9),\n        ([1, 3, 5], 9), ([2, 5, 10], 11), ([6, 9], 20),\n    ]\n    for coins, total in cases:\n        assert possible_change(coins, total) == ref(coins, total), (coins, total)\n",
+      "rationale": "Differential check against an independent brute-force multiset counter over many inputs, including empty coin lists, single coins, and totals unreachable by the coins. Fails on original (crash on empty coins) and passes on any correct fix.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.95,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            ([], 0), ([], 1), ([], 7),\n            ([1], 0), ([1], 3), ([2], 5), ([2], 6),\n            ([1, 2], 4), ([1, 2, 3], 6), ([1, 5, 10, 25], 11),\n            ([3, 5], 7), ([3, 5], 8), ([4, 7], 10), ([2, 4], 9),\n            ([1, 3, 5], 9), ([2, 5, 10], 11), ([6, 9], 20),\n        ]\n        for coins, total in cases:\n>           assert possible_change(coins, total) == ref(coins, total), (coins, total)\n\ntest_fa_check_1.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 1\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - ValueError: not enough values to...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.possible_change import possible_change\n\ndef test_preserve_zero_and_negative():\n    assert possible_change([1, 5, 10, 25], 0) == 1\n    assert possible_change([], 0) == 1\n    assert possible_change([1, 5], -3) == 0\n    assert possible_change([], -1) == 0\n",
+      "rationale": "Base cases that already work: total==0 returns 1 (even with empty coins) and negative totals return 0; the fix must not change these.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.02,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

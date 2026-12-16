@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_003",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_003",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c214e40..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -36,6 +36,6 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n",
+    "test_code": "from decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -36,7 +36,7 @@ def format_vnd(amount: Decimal) -> str:\n     \"\"\"Định dạng tiền: 1234567 -> '1.234.567 đ', 500 -> '500 đ', 123456 -> '123.456 đ'. Làm tròn đến đồng trước.\"\"\"\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n```\n\nThe bug: `range(len(digits), -1, -3)` includes `i == 0`, producing an empty leading group when the digit count is a multiple of 3 (e.g. 123456 → `['', '123', '456']` → `.123.456`). Stopping at `i > 0` fixes it.",
+    "attempt": 1,
+    "tokens": 34337,
+    "tool_calls": 11
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.91,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert '.123.456...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.96,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 242.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n",
+      "rationale": "Bug: 123456 formats as '.123.456 đ' and 500 as '.500 đ' due to leading empty group.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.98,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert '.123.456 đ' =...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.0,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import format_vnd, round_vnd\n\ndef test_generalize():\n    for v in [\"0\",\"1\",\"12\",\"123\",\"1234\",\"12345\",\"123456\",\"1234567\",\"12345678\",\n              \"999\",\"1000\",\"1000000\",\"-123456\",\"-500\",\"-1234567\",\n              \"12344.5\",\"123456.789\",\"-0.4\",\"0.5\"]:\n        d = Decimal(v)\n        n = int(round_vnd(d))\n        out = format_vnd(d)\n        assert out.endswith(\" đ\"), out\n        body = out[:-2]\n        assert body.lstrip(\"-\") != \"\" and not body.lstrip(\"-\").startswith(\".\"), out\n        assert body.replace(\".\", \"\").lstrip(\"-\") == str(abs(n)), out\n",
+      "rationale": "Property over many inputs: the formatted body must contain exactly the digits of the rounded integer (no leading empty group), for positive/negative/zero/rounding cases.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.05,
+          "log_tail": "======== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for v in [\"0\",\"1\",\"12\",\"123\",\"1234\",\"12345\",\"123456\",\"1234567\",\"12345678\",\n                  \"999\",\"1000\",\"1000000\",\"-123456\",\"-500\",\"-1234567\",\n                  \"12344.5\",\"123456.789\",\"-0.4\",\"0.5\"]:\n            d = Decimal(v)\n            n = int(round_vnd(d))\n            out = format_vnd(d)\n            assert out.endswith(\" đ\"), out\n            body = out[:-2]\n>           assert body.lstrip(\"-\") != \"\" and not body.lstrip(\"-\").startswith(\".\"), out\nE           AssertionError: .123 đ\nE           assert ('.123' != '' and not True)\nE            +  where '.123' = <built-in method lstrip of str object at 0x7fe410f96db0>('-')\nE            +    where <built-in method lstrip of str object at 0x7fe410f96db0> = '.123'.lstrip\nE            +  and   True = <built-in method startswith of str object at 0x7fe410f96db0>('.')\nE            +    where <built-in method startswith of str object at 0x7fe410f96db0> = '.123'.startswith\nE            +      where '.123' = <built-in method lstrip of str object at 0x7fe410f96db0>('-')\nE            +        where <built-in method lstrip of str object at 0x7fe410f96db0> = '.123'.lstrip\n\ntest_fa_check_1.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: .123 đ\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.95,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_preserve():\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"0\")) == \"0 đ\"\n    assert format_vnd(Decimal(\"-1234567\")) == \"-1.234.567 đ\"\n    assert format_vnd(Decimal(\"12344.5\")) == \"12.345 đ\"\n",
+      "rationale": "Cases already correct before the patch (3-digit groups, zero, negative, rounding) must stay unchanged.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.94,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

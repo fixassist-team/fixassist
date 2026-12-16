@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_knapsack",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_knapsack",
+    "diff": "diff --git a/qbugs/knapsack.py b/qbugs/knapsack.py\nindex 493c2d3..9bbe72e 100644\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -9,7 +9,7 @@ def knapsack(capacity, items):\n         for j in range(1, capacity + 1):\n             memo[i, j] = memo[i - 1, j]\n \n-            if weight < j:\n+            if weight <= j:\n                 memo[i, j] = max(\n                     memo[i, j],\n                     value + memo[i - 1, j - weight]\n",
+    "test_code": "from qbugs.knapsack import knapsack\n\ndef test_repro():\n    # an item whose weight exactly equals capacity must be usable\n    assert knapsack(10, [(10, 5)]) == 5\n    assert knapsack(100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)]) == 19\n",
+    "rationale": "```diff\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -9,13 +9,13 @@\n         for j in range(1, capacity + 1):\n             memo[i, j] = memo[i - 1, j]\n \n-            if weight < j:\n+            if weight <= j:\n                 memo[i, j] = max(\n                     memo[i, j],\n                     value + memo[i - 1, j - weight]\n                 )\n \n     return memo[len(items), capacity]\n \n \"\"\"\n Knapsack\n```\n\nThe bug is the condition `weight < j`: an item whose weight exactly equals the remaining capacity `j` should be includable, so it must be `weight <= j`.",
+    "attempt": 1,
+    "tokens": 49146,
+    "tool_calls": 11
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.26,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # an item whose weight exactly equals capacity must be usable\n>       assert knapsack(10, [(10, 5)]) == 5\nE       assert 0 == 5\nE        +  where 0 = knapsack(10, [(10, 5)])\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert 0 == 5\n1 failed in 0.07s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.1,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 239.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.knapsack import knapsack\n\ndef test_repro():\n    # an item whose weight exactly equals capacity must be usable\n    assert knapsack(10, [(10, 5)]) == 5\n    assert knapsack(100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)]) == 19\n",
+      "rationale": "Original code uses `weight < j`, so items with weight exactly equal to remaining capacity are never taken; knapsack(10, [(10,5)]) returns 0 instead of 5, and the docstring example returns a wrong value.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.19,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # an item whose weight exactly equals capacity must be usable\n>       assert knapsack(10, [(10, 5)]) == 5\nE       assert 0 == 5\nE        +  where 0 = knapsack(10, [(10, 5)])\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert 0 == 5\n1 failed in 0.09s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.41,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.knapsack import knapsack\nfrom itertools import combinations\n\ndef ref(capacity, items):\n    best = 0\n    for r in range(len(items) + 1):\n        for c in combinations(items, r):\n            if sum(x[0] for x in c) <= capacity:\n                best = max(best, sum(x[1] for x in c))\n    return best\n\ndef test_generalize():\n    cases = [\n        (0, []),\n        (0, [(1, 1)]),\n        (5, []),\n        (5, [(5, 3)]),\n        (5, [(6, 10)]),\n        (10, [(10, 5), (10, 7)]),\n        (7, [(3, 4), (4, 5), (7, 9), (2, 2)]),\n        (10, [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)]),\n        (6, [(3, 2), (3, 2), (3, 2)]),\n        (12, [(5, 8), (4, 7), (7, 10), (2, 3), (12, 20)]),\n        (3, [(1, 6), (2, 10), (3, 12)]),\n        (8, [(8, 1), (4, 1), (4, 1), (8, 2)]),\n    ]\n    for cap, items in cases:\n        assert knapsack(cap, items) == ref(cap, items), (cap, items)\n",
+      "rationale": "Differential check against a brute-force reference over many inputs (empty, zero capacity, overweight items, exact-fit items, duplicates) — catches the weight<j off-by-one for any correct fix, not just the described example.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.95,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            (0, []),\n            (0, [(1, 1)]),\n            (5, []),\n            (5, [(5, 3)]),\n            (5, [(6, 10)]),\n            (10, [(10, 5), (10, 7)]),\n            (7, [(3, 4), (4, 5), (7, 9), (2, 2)]),\n            (10, [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)]),\n            (6, [(3, 2), (3, 2), (3, 2)]),\n            (12, [(5, 8), (4, 7), (7, 10), (2, 3), (12, 20)]),\n            (3, [(1, 6), (2, 10), (3, 12)]),\n            (8, [(8, 1), (4, 1), (4, 1), (8, 2)]),\n        ]\n        for cap, items in cases:\n>           assert knapsack(cap, items) == ref(cap, items), (cap, items)\nE           AssertionError: (5, [(5, 3)])\nE           assert 0 == 3\nE            +  where 0 = knapsack(5, [(5, 3)])\nE            +  and   3 = ref(5, [(5, 3)])\n\ntest_fa_check_1.py:28: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (5, [(5, 3)])\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.09,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.knapsack import knapsack\n\ndef test_preserve():\n    assert knapsack(0, []) == 0\n    assert knapsack(5, []) == 0\n    assert knapsack(5, [(6, 10)]) == 0\n    assert knapsack(10, [(3, 4), (4, 5)]) == 9\n    assert knapsack(10, [(3, 4), (4, 5), (9, 100)]) == 100\n    assert knapsack(10, [(1, 2), (2, 3), (5, 7)]) == 12\n",
+      "rationale": "Existing correct behavior on inputs not involving exact-capacity fits (empty items, zero capacity, overweight items, standard cases) must be unchanged by the fix.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.1,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.89,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

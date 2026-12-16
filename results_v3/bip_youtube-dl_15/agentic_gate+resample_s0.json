@@ -1,0 +1,128 @@
+{
+  "bug_id": "bip_youtube-dl_15",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_15",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 386897a85..1f194525e 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2255,6 +2255,10 @@ def js_to_json(code):\n                 '\\\\x': '\\\\u00',\n             }.get(m.group(0), m.group(0)), v[1:-1])\n \n+        if re.match(r'-?(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?$', v) or \\\n+                re.match(r'-?\\d+[eE][-+]?\\d+$', v):\n+            return v\n+\n         for regex, base in INTEGER_TABLE:\n             im = re.match(regex, v)\n             if im:\n@@ -2267,6 +2271,7 @@ def js_to_json(code):\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n         {comment}|,(?={skip}[\\]}}])|\n+        -?(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?|-?\\d+[eE][-+]?\\d+|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n         [0-9]+(?={skip}:)\n",
+    "test_code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_repro():\n    out = js_to_json('{\"a\": -3.885780586188048e-16}')\n    assert json.loads(out) == {\"a\": -3.885780586188048e-16}\n    out2 = js_to_json('{\"b\": 4.2e1}')\n    assert json.loads(out2) == {\"b\": 42.0}\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2255,6 +2255,10 @@ def js_to_json(code):\n                 '\\\\x': '\\\\u00',\n             }.get(m.group(0), m.group(0)), v[1:-1])\n \n+        if re.match(r'-?(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?$', v) or \\\n+                re.match(r'-?\\d+[eE][-+]?\\d+$', v):\n+            return v\n+\n         for regex, base in INTEGER_TABLE:\n             im = re.match(regex, v)\n             if im:\n@@ -2266,7 +2270,8 @@ def js_to_json(code):\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n         {comment}|,(?={skip}[\\]}}])|\n-        [a-zA-Z_][.a-zA-Z_0-9]*|\n+        -?(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?|-?\\d+[eE][-+]?\\d+|\n+        [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n         [0-9]+(?={skip}:)\n         '''.format(comment=COMMENT_RE, skip=SKIP_RE), fix_kv, code)\n```",
+    "attempt": 1,
+    "tokens": 61715,
+    "tool_calls": 14
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.39,
+        "log_tail": "\nself = <json.decoder.JSONDecoder object at 0x7f50877fef40>\ns = '{\"a\": -3.885780586188048\"e\"-16}', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n>           obj, end = self.scan_once(s, idx)\nE           json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 25 (char 24)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:353: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_22md22ho/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_22md22ho/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - json.decoder.JSONDecodeError: Ex...\n1 failed, 2 warnings in 1.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.23,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_uzcv3j0p/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_uzcv3j0p/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.97s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 422.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_repro():\n    out = js_to_json('{\"a\": -3.885780586188048e-16}')\n    assert json.loads(out) == {\"a\": -3.885780586188048e-16}\n    out2 = js_to_json('{\"b\": 4.2e1}')\n    assert json.loads(out2) == {\"b\": 42.0}\n",
+      "rationale": "Scientific-notation floats must survive js_to_json as valid JSON numbers with the same value; original code mangles them (e.g. 'e-16' becomes a quoted string), producing invalid JSON.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.37,
+          "log_tail": "\nself = <json.decoder.JSONDecoder object at 0x7fde39915f40>\ns = '{\"a\": -3.885780586188048\"e\"-16}', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n>           obj, end = self.scan_once(s, idx)\nE           json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 25 (char 24)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:353: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_rdqj_hcn/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_rdqj_hcn/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - json.decoder.JSONDecodeError: Expecti...\n1 failed, 2 warnings in 1.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.33,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_jzeilna7/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_jzeilna7/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 1.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_generalize():\n    nums = ['-3.885780586188048e-16', '4.2e1', '1e10', '-1E-10', '2.5e+3',\n            '0.5e0', '.5e2', '-.5e-2', '1.0E+7', '3e-1', '1e0', '9.999e99']\n    for n in nums:\n        out = js_to_json('{\"x\": %s}' % n)\n        d = json.loads(out)\n        assert d == {\"x\": float(n)}, (n, out, d)\n",
+      "rationale": "Property: for many scientific-notation literals of varied shapes (negative, leading dot, uppercase E, plus/minus exponents), js_to_json output must be valid JSON whose parsed value equals the original JS numeric value.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "n nums:\n            out = js_to_json('{\"x\": %s}' % n)\n>           d = json.loads(out)\n\ntest_fa_check_1.py:9: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/__init__.py:357: in loads\n    return _default_decoder.decode(s)\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:337: in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <json.decoder.JSONDecoder object at 0x7fdf5a2dff40>\ns = '{\"x\": -3.885780586188048\"e\"-16}', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n>           obj, end = self.scan_once(s, idx)\nE           json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 25 (char 24)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:353: JSONDecodeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - json.decoder.JSONDecodeError: Ex...\n1 failed in 0.28s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.92,
+          "log_tail": ")\n\ntest_fa_check_1.py:9: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/__init__.py:357: in loads\n    return _default_decoder.decode(s)\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:337: in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <json.decoder.JSONDecoder object at 0x7f396cb93f40>, s = '{\"x\": .5e2}'\nidx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 7 (char 6)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - json.decoder.JSONDecodeError: Ex...\n1 failed in 0.66s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_preserve():\n    assert js_to_json('{\"a\": 1}') == '{\"a\": 1}'\n    assert json.loads(js_to_json('{\"a\": 0x10}')) == {\"a\": 16}\n    assert js_to_json('{\"a\": true, \"b\": null}') == '{\"a\": true, \"b\": null}'\n    assert json.loads(js_to_json(\"{'a': 'b'}\")) == {\"a\": \"b\"}\n    assert json.loads(js_to_json('{\"a\": 1, }')) == {\"a\": 1}\n    assert json.loads(js_to_json('{\"a\": 1.5}')) == {\"a\": 1.5}\n    assert json.loads(js_to_json('{\"a\": 42}')) == {\"a\": 42}\n    assert json.loads(js_to_json('{\"a\": 07}')) == {\"a\": 7}\n    assert json.loads(js_to_json('{\"a\": \"b\"}')) == {\"a\": \"b\"}\n",
+      "rationale": "Existing correct behavior: plain integers, hex/octal ints, booleans/null, single/double-quoted strings, trailing commas, and plain decimals must be unchanged by the fix.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.51,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.23s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.75,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.35s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

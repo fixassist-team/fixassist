@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_get_factors",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_get_factors",
+    "diff": "diff --git a/qbugs/get_factors.py b/qbugs/get_factors.py\nindex 882bacb..fd2beea 100644\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -7,7 +7,7 @@ def get_factors(n):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \n \"\"\"\n",
+    "test_code": "from qbugs.get_factors import get_factors\n\ndef test_repro():\n    assert get_factors(101) == [101]\n",
+    "rationale": "```diff\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -1,10 +1,10 @@\n \n def get_factors(n):\n     if n == 1:\n         return []\n \n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 37888,
+    "tool_calls": 11
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.02,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert get_factors(101) == [101]\nE       assert [] == [101]\nE         \nE         Right contains one more item: 101\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert [] == [101]\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.94,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 185.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.get_factors import get_factors\n\ndef test_repro():\n    assert get_factors(101) == [101]\n",
+      "rationale": "Prime 101 has no divisor ≤ sqrt, so original returns [] instead of [101].",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.48,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert get_factors(101) == [101]\nE       assert [] == [101]\nE         \nE         Right contains one more item: 101\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [] == [101]\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.9,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.get_factors import get_factors\nimport math\n\ndef ref(n):\n    out = []\n    d = 2\n    while d * d <= n:\n        while n % d == 0:\n            out.append(d)\n            n //= d\n        d += 1\n    if n > 1:\n        out.append(n)\n    return out\n\ndef test_generalize():\n    for n in [2, 3, 4, 7, 9, 12, 16, 25, 30, 97, 100, 101, 997, 1024, 3600, 7919, 10007, 2**13, 3**5 * 7 * 13]:\n        got = get_factors(n)\n        assert got == ref(n), (n, got, ref(n))\n        assert math.prod(got) == n\n",
+      "rationale": "Differential against an independent trial-division reference over many inputs, plus product invariant.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.24,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for n in [2, 3, 4, 7, 9, 12, 16, 25, 30, 97, 100, 101, 997, 1024, 3600, 7919, 10007, 2**13, 3**5 * 7 * 13]:\n            got = get_factors(n)\n>           assert got == ref(n), (n, got, ref(n))\nE           AssertionError: (2, [], [2])\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (2, [], [2])\n1 failed in 0.08s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.94,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.get_factors import get_factors\n\ndef test_preserve():\n    # n=1 must still yield the empty factorization\n    assert get_factors(1) == []\n",
+      "rationale": "The base case n=1 returning [] is correct behavior that the fix must not change.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.26,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.22,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

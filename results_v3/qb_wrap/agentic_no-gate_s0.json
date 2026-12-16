@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..92c0d14 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -7,6 +7,7 @@ def wrap(text, cols):\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world foo\", 10) == [\"hello\", \" world foo\"]\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,11 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 38248,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 295.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world foo\", 10) == [\"hello\", \" world foo\"]\n",
+      "rationale": "Original code drops the final remaining text after the loop; the last line is missing.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.21,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert wrap(\"hello world foo\", 10) == [\"hello\", \" world foo\"]\nE       AssertionError: assert ['hello'] == ['hello', ' world foo']\nE         \nE         Right contains one more item: ' world foo'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert ['hello'] == [...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\nimport random\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        (\"\", 5),\n        (\"a\", 3),\n        (\"hello\", 10),\n        (\"hello world\", 5),\n        (\"aaa bbb ccc ddd\", 7),\n        (\"one two three four five\", 4),\n        (\"  leading spaces here\", 6),\n        (\"wordwithoutspace\", 4),\n        (\"a  double  spaces  text\", 5),\n        (\" \".join(\"abcdefghij\"), 3),\n    ]\n    for _ in range(20):\n        n = random.randint(0, 40)\n        text = \" \".join(\"w\" * random.randint(1, 6) for _ in range(n))\n        cases.append((text, random.randint(1, 12)))\n    for text, cols in cases:\n        lines = wrap(text, cols)\n        assert \"\".join(lines) == text, (text, cols, lines)\n        assert all(len(l) <= cols for l in lines), (text, cols, lines)\n",
+      "rationale": "Core invariants of wrap over many inputs: concatenation of lines reconstructs the original text and every line is at most cols long. Original code loses the trailing remainder, so \"\".join(lines) != text whenever the last chunk is dropped.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.06,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            (\"\", 5),\n            (\"a\", 3),\n            (\"hello\", 10),\n            (\"hello world\", 5),\n            (\"aaa bbb ccc ddd\", 7),\n            (\"one two three four five\", 4),\n            (\"  leading spaces here\", 6),\n            (\"wordwithoutspace\", 4),\n            (\"a  double  spaces  text\", 5),\n            (\" \".join(\"abcdefghij\"), 3),\n        ]\n        for _ in range(20):\n            n = random.randint(0, 40)\n            text = \" \".join(\"w\" * random.randint(1, 6) for _ in range(n))\n            cases.append((text, random.randint(1, 12)))\n        for text, cols in cases:\n            lines = wrap(text, cols)\n>           assert \"\".join(lines) == text, (text, cols, lines)\nE           AssertionError: ('a', 3, [])\nE           assert '' == 'a'\nE             \nE             - a\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('a', 3, [])\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve():\n    assert wrap(\"\", 5) == []\n    assert wrap(\"\", 1) == []\n",
+      "rationale": "Empty text must still yield an empty list of lines (unchanged by the fix).",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.22,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

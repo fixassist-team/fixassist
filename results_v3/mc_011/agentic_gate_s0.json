@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_011",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c321b99..247b267 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    after_copay = apply_copay(covered, policy.copay_percent)\n+    return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef _claim(amount):\n    return Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-OK\",\n        items=[LineItem(code=\"S1\", description=\"x\", amount=Decimal(amount), service_date=date(2024, 6, 1))],\n    )\n\n\ndef _policy(limit, copay):\n    return Policy(\n        policy_id=\"P1\",\n        holder=\"H\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(limit),\n        copay_percent=Decimal(copay),\n    )\n\n\ndef test_repro():\n    # hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr -> phải chi 5tr\n    payout = compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"20\"), Decimal(\"5000000\"))\n    assert payout == Decimal(\"5000000\"), payout\n",
+    "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,8 +31,9 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) ->\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    after_copay = apply_copay(covered, policy.copay_percent)\n+    return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 69919,
+    "tool_calls": 14
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.02,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr -> phải chi 5tr\n        payout = compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"20\"), Decimal(\"5000000\"))\n>       assert payout == Decimal(\"5000000\"), payout\nE       AssertionError: Decimal('4000000')\nE       assert Decimal('4000000') == Decimal('5000000')\nE        +  where Decimal('5000000') = Decimal('5000000')\n\ntest_fixassist_agent.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Decimal('4000000')\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.12,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 303.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef _claim(amount):\n    return Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-OK\",\n        items=[LineItem(code=\"S1\", description=\"x\", amount=Decimal(amount), service_date=date(2024, 6, 1))],\n    )\n\n\ndef _policy(limit, copay):\n    return Policy(\n        policy_id=\"P1\",\n        holder=\"H\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(limit),\n        copay_percent=Decimal(copay),\n    )\n\n\ndef test_repro():\n    # hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr -> phải chi 5tr\n    payout = compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"20\"), Decimal(\"5000000\"))\n    assert payout == Decimal(\"5000000\"), payout\n",
+      "rationale": "Reproduces the described bug: with covered 10M, copay 20%, remaining limit 5M, the payout must be 5M (capped by remaining limit), not 4M (copay applied to the capped amount).",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.08,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr -> phải chi 5tr\n        payout = compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"20\"), Decimal(\"5000000\"))\n>       assert payout == Decimal(\"5000000\"), payout\nE       AssertionError: Decimal('4000000')\nE       assert Decimal('4000000') == Decimal('5000000')\nE        +  where Decimal('5000000') = Decimal('5000000')\n\ntest_fa_check_0.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Decimal('4000000')\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.98,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from datetime import date\nfrom decimal import Decimal, ROUND_HALF_UP\n\nfrom mini_claim.claims import Claim, LineItem, dedupe_items, total_cost\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy, is_within_coverage\n\n\ndef _claim(amounts):\n    return Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-OK\",\n        items=[LineItem(code=\"S1\", description=\"x\", amount=Decimal(a), service_date=date(2024, 6, 1)) for a in amounts],\n    )\n\n\ndef _policy(limit, copay):\n    return Policy(\n        policy_id=\"P1\",\n        holder=\"H\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(limit),\n        copay_percent=Decimal(copay),\n    )\n\n\ndef _reference(claim, policy, used):\n    # Independent oracle per the documented spec:\n    # payout = round_vnd(min(apply_copay(covered, copay), remaining_limit))\n    items = [\n        it for it in dedupe_items(claim.items)\n        if is_within_coverage(policy.start, policy.end, it.service_date)\n        and not policy.is_service_excluded(it.code)\n    ]\n    covered = total_cost(items)\n    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n    after_copay = covered * (Decimal(\"100\") - policy.copay_percent) / Decimal(\"100\")\n    return Decimal(min(after_copay, remaining)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n\n\ndef test_generalize_differential():\n    cases = [\n        ([\"10000000\"], \"10000000\", \"20\", \"5000000\"),\n        ([\"10000000\"], \"10000000\", \"20\", \"0\"),\n        ([\"10000000\"], \"10000000\", \"0\", \"5000000\"),\n        ([\"10000000\"], \"10000000\", \"100\", \"5000000\"),\n        ([\"10000000\"], \"10000000\", \"20\", \"10000000\"),\n        ([\"10000000\"], \"10000000\", \"20\", \"12000000\"),\n        ([\"10000000\"], \"10000000\", \"20\", \"8000000\"),\n        ([\"3333333\", \"2222222\"], \"10000000\", \"15\", \"3000000\"),\n        ([\"1000000\", \"1000000\", \"1000000\"], \"10000000\", \"10\", \"2500000\"),\n        ([\"1234567,89\"], \"10000000\", \"20\", \"1000000\"),\n        ([\"500000\"], \"1000000\", \"20\", \"0\"),\n        ([\"0\"], \"1000000\", \"20\", \"0\"),\n        ([\"10000000\"], \"10000000\", \"20\", \"999999\"),\n        ([\"10000000\"], \"10000000\", \"33\", \"4000000\"),\n    ]\n    for amounts, limit, copay, used in cases:\n        claim = _claim(amounts)\n        policy = _policy(limit, copay)\n        got = compute_payout(claim, policy, Decimal(used))\n        exp = _reference(claim, policy, Decimal(used))\n        assert got == exp, (amounts, limit, copay, used, got, exp)\n",
+      "rationale": "Differential oracle over many inputs: payout must equal round_vnd(min(copay-adjusted covered amount, remaining annual limit)), per the documented spec. Fails on original code whenever the copay-adjusted amount exceeds the remaining limit.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.14,
+          "log_tail": " \"10000000\", \"20\", \"5000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"0\"),\n            ([\"10000000\"], \"10000000\", \"0\", \"5000000\"),\n            ([\"10000000\"], \"10000000\", \"100\", \"5000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"10000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"12000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"8000000\"),\n            ([\"3333333\", \"2222222\"], \"10000000\", \"15\", \"3000000\"),\n            ([\"1000000\", \"1000000\", \"1000000\"], \"10000000\", \"10\", \"2500000\"),\n            ([\"1234567,89\"], \"10000000\", \"20\", \"1000000\"),\n            ([\"500000\"], \"1000000\", \"20\", \"0\"),\n            ([\"0\"], \"1000000\", \"20\", \"0\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"999999\"),\n            ([\"10000000\"], \"10000000\", \"33\", \"4000000\"),\n        ]\n        for amounts, limit, copay, used in cases:\n            claim = _claim(amounts)\n            policy = _policy(limit, copay)\n            got = compute_payout(claim, policy, Decimal(used))\n            exp = _reference(claim, policy, Decimal(used))\n>           assert got == exp, (amounts, limit, copay, used, got, exp)\nE           AssertionError: (['10000000'], '10000000', '20', '5000000', Decimal('4000000'), Decimal('5000000'))\nE           assert Decimal('4000000') == Decimal('5000000')\n\ntest_fa_check_1.py:65: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: (['...\n1 failed in 0.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.99,
+          "log_tail": "0\", \"100\", \"5000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"10000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"12000000\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"8000000\"),\n            ([\"3333333\", \"2222222\"], \"10000000\", \"15\", \"3000000\"),\n            ([\"1000000\", \"1000000\", \"1000000\"], \"10000000\", \"10\", \"2500000\"),\n            ([\"1234567,89\"], \"10000000\", \"20\", \"1000000\"),\n            ([\"500000\"], \"1000000\", \"20\", \"0\"),\n            ([\"0\"], \"1000000\", \"20\", \"0\"),\n            ([\"10000000\"], \"10000000\", \"20\", \"999999\"),\n            ([\"10000000\"], \"10000000\", \"33\", \"4000000\"),\n        ]\n        for amounts, limit, copay, used in cases:\n>           claim = _claim(amounts)\n\ntest_fa_check_1.py:61: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntest_fa_check_1.py:14: in _claim\n    items=[LineItem(code=\"S1\", description=\"x\", amount=Decimal(a), service_date=date(2024, 6, 1)) for a in amounts],\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <list_iterator object at 0x7f4820bb63e0>\n\n>       items=[LineItem(code=\"S1\", description=\"x\", amount=Decimal(a), service_date=date(2024, 6, 1)) for a in amounts],\n    )\nE   decimal.InvalidOperation: [<class 'decimal.ConversionSyntax'>]\n\ntest_fa_check_1.py:14: InvalidOperation\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - decimal.InvalidOper...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import parse_amount\nfrom mini_claim.policy import Policy\n\n\ndef _claim(amount, facility=\"BV-OK\", code=\"S1\", d=date(2024, 6, 1)):\n    return Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=facility,\n        items=[LineItem(code=code, description=\"x\", amount=parse_amount(amount), service_date=d)],\n    )\n\n\ndef _policy(limit, copay, excluded=None):\n    return Policy(\n        policy_id=\"P1\",\n        holder=\"H\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(limit),\n        copay_percent=Decimal(copay),\n        excluded_services=list(excluded or []),\n    )\n\n\ndef test_preserve_normal_copay():\n    # covered 10tr, copay 20%, hạn mức còn 20tr -> chi 8tr (không đổi)\n    assert compute_payout(_claim(\"10000000\"), _policy(\"20000000\", \"20\"), Decimal(\"0\")) == Decimal(\"8000000\")\n\n\ndef test_preserve_zero_copay():\n    assert compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"0\"), Decimal(\"0\")) == Decimal(\"10000000\")\n\n\ndef test_preserve_exhausted_limit():\n    assert compute_payout(_claim(\"10000000\"), _policy(\"10000000\", \"20\"), Decimal(\"10000000\")) == Decimal(\"0\")\n\n\ndef test_preserve_excluded_facility():\n    assert compute_payout(_claim(\"10000000\", facility=\"BV-X01\"), _policy(\"10000000\", \"20\"), Decimal(\"0\")) == Decimal(\"0\")\n\n\ndef test_preserve_excluded_service_and_dates():\n    assert compute_payout(_claim(\"10000000\", code=\"X\"), _policy(\"10000000\", \"20\", excluded=[\"x\"]), Decimal(\"0\")) == Decimal(\"0\")\n    assert compute_payout(_claim(\"10000000\", d=date(2025, 1, 1)), _policy(\"10000000\", \"20\"), Decimal(\"0\")) == Decimal(\"0\")\n\n\ndef test_preserve_rounding():\n    # 12344.5 * 0.8 = 9875.6 -> 9876\n    assert compute_payout(_claim(\"12344,5\"), _policy(\"1000000\", \"20\"), Decimal(\"0\")) == Decimal(\"9876\")\n",
+      "rationale": "Existing correct behavior that the fix must not change: normal copay case (copay-adjusted amount below remaining limit), zero copay, exhausted limit, excluded facility/service, out-of-coverage dates, and ROUND_HALF_UP rounding.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.97,
+          "log_tail": "......                                                                   [100%]\n6 passed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.05,
+          "log_tail": "......                                                                   [100%]\n6 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}
