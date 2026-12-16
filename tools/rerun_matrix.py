@@ -17,6 +17,7 @@ def main():
     ap.add_argument("--modes", required=True)
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--reverse", action="store_true", help="chạy từ cuối danh sách (chạy song song với một driver chạy xuôi)")
     a = ap.parse_args()
     cfg = Config.load(a.config)
     bugs = sorted(p.name for p in Path(cfg.bugs_dir).iterdir() if p.name.startswith(a.prefix))
@@ -25,11 +26,15 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
     tasks = [(b, m, s) for b in bugs for m in a.modes.split(",") for s in range(a.seeds)
              if not (res / b / f"{a.engine}_{m}_s{s}.json").exists()]
+    if a.reverse:
+        tasks.reverse()
     print(f"{len(bugs)} lỗi, {len(tasks)} ô cần chạy, {a.workers} luồng", flush=True)
 
     def one(t):
         b, m, s = t
         log = logs / f"{b}_{a.engine}_{m}_s{s}.log"
+        if (res / b / f"{a.engine}_{m}_s{s}.json").exists() or log.exists():
+            return f"SKIP {b} {m} s{s} (đã có / đang chạy)"
         for k in range(2):
             with log.open("a") as f:
                 r = subprocess.run([sys.executable, "run.py", "--config", a.config, "--bug", b, "--engine", a.engine,

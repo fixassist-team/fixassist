@@ -1,0 +1,76 @@
+{
+  "bug_id": "bip_youtube-dl_23",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_23",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex cf46711b9..80dd420c0 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2107,7 +2107,7 @@ def js_to_json(code):\n         v = m.group(0)\n         if v in ('true', 'false', 'null'):\n             return v\n-        elif v.startswith('/*') or v == ',':\n+        elif v.startswith('/*') or v.startswith('//') or v == ',':\n             return \"\"\n \n         if v[0] in (\"'\", '\"'):\n@@ -2135,6 +2135,7 @@ def js_to_json(code):\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n         /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        //[^\\n]*|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n",
+    "test_code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_repro():\n    out = js_to_json('{ 0: // comment\\n1 }')\n    assert json.loads(out) == {0: 1}\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2107,7 +2107,7 @@ def js_to_json(code):\n     def fix_kv(m):\n         v = m.group(0)\n         if v in ('true', 'false', 'null'):\n             return v\n-        elif v.startswith('/*') or v == ',':\n+        elif v.startswith('/*') or v.startswith('//') or v == ',':\n             return \"\"\n \n         if v[0] in (\"'\", '\"'):\n@@ -2134,7 +2134,8 @@ def js_to_json(code):\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n         /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        //[^\\n]*|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n```",
+    "attempt": 3,
+    "tokens": 180404,
+    "tool_calls": 12
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.14,
+        "log_tail": "cf40>\ns = '{ \"0\": // \"comment\"\\n1 }', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_8a894dqz/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_8a894dqz/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - json.decoder.JSONDecodeError: Ex...\n1 failed, 2 warnings in 0.87s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.14,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        out = js_to_json('{ 0: // comment\\n1 }')\n>       assert json.loads(out) == {0: 1}\nE       AssertionError: assert {'0': 1} == {0: 1}\nE         Left contains 1 more item:\nE         {'0': 1}\nE         Right contains 1 more item:\nE         {0: 1}\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:6: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_5or4g5xc/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_5or4g5xc/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert {'0': 1} ...\n1 failed, 2 warnings in 0.85s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport json\nfrom youtube_dl.utils import js_to_json\n\ndef test_repro():\n    out = js_to_json('{ 0: // comment\\n1 }')\n    assert json.loads(out) == {0: 1}\n\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        out = js_to_json('{ 0: // comment\\n1 }')\n>       assert json.loads(out) == {0: 1}\nE       AssertionError: assert {'0': 1} == {0: 1}\nE         Left contains 1 more item:\nE         {'0': 1}\nE         Right contains 1 more item:\nE         {0: 1}\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:6: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_5or4g5xc/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_5or4g5xc/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert {'0': 1} ...\n1 failed, 2 warnings in 0.85s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 669.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import json\nfrom youtube_dl.utils import js_to_json\n\ndef test_repro():\n    out = js_to_json('{ 0: // comment\\n1 }')\n    assert json.loads(out) == {0: 1}\n",
+      "rationale": "js_to_json must strip // line comments so the result is valid JSON equal to {0: 1}.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.35,
+          "log_tail": "9f40>\ns = '{ \"0\": // \"comment\"\\n1 }', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_l6v7hs0n/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_l6v7hs0n/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - json.decoder.JSONDecodeError: Expecti...\n1 failed, 2 warnings in 1.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.54,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        out = js_to_json('{ 0: // comment\\n1 }')\n>       assert json.loads(out) == {0: 1}\nE       AssertionError: assert {'0': 1} == {0: 1}\nE         Left contains 1 more item:\nE         {'0': 1}\nE         Right contains 1 more item:\nE         {0: 1}\nE         Use -v to get more diff\n\ntest_fa_check_0.py:6: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_12c_7gh3/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_12c_7gh3/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert {'0': 1} == {0...\n1 failed, 2 warnings in 1.25s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

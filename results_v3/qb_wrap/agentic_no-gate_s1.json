@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..f96ea37 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -2,11 +2,13 @@ def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end < 1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n+\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro_final_line_dropped():\n    # \"hello\" fits within cols=10, so the single line \"hello\" must be returned.\n    assert wrap(\"hello\", 10) == [\"hello\"]\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,12 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end < 1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n+\n     return lines\n \n \"\"\"\n```\n\nThe bug: the remaining tail of `text` (the last line, length ≤ `cols`) was never appended to the result, so the output was missing the final line (and its concatenation didn't restore the original text). Additionally, when the only space within the window was at index 0 (e.g. `\" \" + long_word`), `end == 0` produced an empty line and left `text` unchanged, causing an infinite loop; treating `end < 1` like the no-space case (`end = cols`) breaks the word at the column width instead.",
+    "attempt": 1,
+    "tokens": 43601,
+    "tool_calls": 10
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 291.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro_final_line_dropped():\n    # \"hello\" fits within cols=10, so the single line \"hello\" must be returned.\n    assert wrap(\"hello\", 10) == [\"hello\"]\n",
+      "rationale": "Original code never appends the final remaining chunk, so text that fits within cols returns [] instead of [text].",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.03,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_repro_final_line_dropped _________________________\n\n    def test_repro_final_line_dropped():\n        # \"hello\" fits within cols=10, so the single line \"hello\" must be returned.\n>       assert wrap(\"hello\", 10) == [\"hello\"]\nE       AssertionError: assert [] == ['hello']\nE         \nE         Right contains one more item: 'hello'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_final_line_dropped - AssertionError: as...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\n\ndef test_generalize_join_and_width_property():\n    # texts without spaces (deterministic set), various cols > 0\n    texts = [\"\", \"a\", \"abcdef\", \"abcdefghij\", \"x\" * 37, \"Thestartingtext\", \"Thestartingtextandmore\"]\n    cases = [(t, c) for t in texts for c in (1, 2, 3, 5, 10, 40)]\n    for t, c in cases:\n        lines = wrap(t, c)\n        assert \"\".join(lines) == t, (t, c, lines)\n        assert all(len(l) <= c for l in lines), (t, c, lines)\n        assert isinstance(lines, list)\n",
+      "rationale": "Core invariant of wrapping: concatenating the returned lines reconstructs the original text and every line is at most cols wide. The original drops the final chunk, violating this on many inputs.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.19,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_generalize_join_and_width_property ____________________\n\n    def test_generalize_join_and_width_property():\n        # texts without spaces (deterministic set), various cols > 0\n        texts = [\"\", \"a\", \"abcdef\", \"abcdefghij\", \"x\" * 37, \"Thestartingtext\", \"Thestartingtextandmore\"]\n        cases = [(t, c) for t in texts for c in (1, 2, 3, 5, 10, 40)]\n        for t, c in cases:\n            lines = wrap(t, c)\n>           assert \"\".join(lines) == t, (t, c, lines)\nE           AssertionError: ('a', 1, [])\nE           assert '' == 'a'\nE             \nE             - a\n\ntest_fa_check_1.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_join_and_width_property - Assertio...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve_greedy_prefix_lines():\n    # hard-splitting of long space-free runs must be preserved\n    assert wrap(\"abcdefgh\", 3)[:2] == [\"abc\", \"def\"]\n    assert wrap(\"aaaaaaaa\", 2)[:3] == [\"aa\", \"aa\", \"aa\"]\n    assert wrap(\"abcdef\", 4)[:1] == [\"abcd\"]\n",
+      "rationale": "The greedy hard-split behavior for space-free text longer than cols is unchanged by the fix; only the previously-dropped tail is added.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.06,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

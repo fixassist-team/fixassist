@@ -1,0 +1,105 @@
+{
+  "bug_id": "bip_youtube-dl_13",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_13",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex d2d3c1a9f..0517af0db 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1868,7 +1868,9 @@ def urljoin(base, path):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//', path):\n+        return path\n+    if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n",
+    "test_code": "from youtube_dl.utils import urljoin\n\n\ndef test_repro():\n    # The described example: an absolute URL with a non-http(s) scheme must be\n    # returned as-is.\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n    # Same failure mode: urljoin must recognize an absolute URL with a\n    # non-http(s) scheme regardless of the base URL's scheme.\n    assert urljoin('rtmp://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1866,11 +1866,12 @@ def base_url(url):\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^(?:[a-zA-Z][a-zA-Z0-9+-.]*:)?//', path):\n+        return path\n+    if re.match(r'^[a-zA-Z][a-zA-Z0-9+-.]*:', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n     if not isinstance(base, compat_str) or not re.match(\n             r'^(?:https?:)?//', base):\n```\n\nWait — the second check `^[a-zA-Z][a-zA-Z0-9+-.]*:` would also match relative paths like `foo:bar` (a valid relative path per RFC 3986). To be safe, require `://` for non-http schemes:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1866,11 +1866,12 @@ def base_url(url):\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//', path):\n+        return path\n+    if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n     if not isinstance(base, compat_str) or not re.match(\n             r'^(?:https?:)?//', base):\n```\n\nVerify hunk: old lines 1866–1878 (13 lines): context 5 + 1 removed + 7 after = 13 ✓. New: 5 + 2 added + 7 = 14 ✓.",
+    "attempt": 1,
+    "tokens": 196520,
+    "tool_calls": 22
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 537.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import urljoin\n\n\ndef test_repro():\n    # The described example: an absolute URL with a non-http(s) scheme must be\n    # returned as-is.\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n    # Same failure mode: urljoin must recognize an absolute URL with a\n    # non-http(s) scheme regardless of the base URL's scheme.\n    assert urljoin('rtmp://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n",
+      "rationale": "urljoin fails to recognize absolute URLs whose scheme is not http(s): with a non-http base it returns None instead of the absolute URL. The described http-base example is also asserted.",
+      "target": "urljoin",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.33,
+          "log_tail": "                                          [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # The described example: an absolute URL with a non-http(s) scheme must be\n        # returned as-is.\n        assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n        # Same failure mode: urljoin must recognize an absolute URL with a\n        # non-http(s) scheme regardless of the base URL's scheme.\n>       assert urljoin('rtmp://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\nE       AssertionError: assert None == 'rtmp://foo.de'\nE        +  where None = urljoin('rtmp://foo.de/a/b/c.txt', 'rtmp://foo.de')\n\ntest_fa_check_0.py:10: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_k2svd3lb/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_k2svd3lb/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert None == 'rtmp:...\n1 failed, 2 warnings in 1.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl.utils import urljoin\n\n\ndef test_generalize_absolute_non_http_scheme():\n    # Property: whenever `path` is an absolute URL with \"scheme://\" (any valid\n    # RFC 3986 scheme, not just http/https), urljoin must return it unchanged,\n    # whatever the base is (http, https, other scheme, bytes, None, invalid).\n    paths = [\n        'rtmp://foo.de', 'rtmp://foo.de:1935/live/x', 'mms://a.de/y',\n        'rtsp://a.de', 'ftp://ftp.de/pub/f', 'gopher://x.de/1',\n        'ws://x.de/ch', 'wss://x.de/ch', 'foo+bar://host/p',\n        'a-b1+c://host/p', 'HTTPS://host/p', 'RtMp://host',\n        'rtmp://host/a/../b', 'rtmp://host?q=1#f',\n    ]\n    bases = [\n        'http://foo.de/a/b/c.txt', 'https://foo.de/a', 'rtmp://foo.de/a',\n        'ftp://foo.de/a', b'http://foo.de/a', None, '', 'not-a-url',\n    ]\n    for p in paths:\n        for b in bases:\n            assert urljoin(b, p) == p, (b, p)\n    # bytes path with a non-http scheme is decoded and returned as-is\n    assert urljoin('http://foo.de/a', b'rtmp://foo.de') == 'rtmp://foo.de'\n    assert urljoin(b'http://foo.de/a', b'rtmp://foo.de') == 'rtmp://foo.de'\n",
+      "rationale": "Property over many inputs: any absolute URL of the form scheme://... (any valid scheme) must be returned unchanged by urljoin, independent of the base URL. The original code only special-cases http(s) and returns None for non-http bases.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.77,
+          "log_tail": "========================= FAILURES ===================================\n___________________ test_generalize_absolute_non_http_scheme ___________________\n\n    def test_generalize_absolute_non_http_scheme():\n        # Property: whenever `path` is an absolute URL with \"scheme://\" (any valid\n        # RFC 3986 scheme, not just http/https), urljoin must return it unchanged,\n        # whatever the base is (http, https, other scheme, bytes, None, invalid).\n        paths = [\n            'rtmp://foo.de', 'rtmp://foo.de:1935/live/x', 'mms://a.de/y',\n            'rtsp://a.de', 'ftp://ftp.de/pub/f', 'gopher://x.de/1',\n            'ws://x.de/ch', 'wss://x.de/ch', 'foo+bar://host/p',\n            'a-b1+c://host/p', 'HTTPS://host/p', 'RtMp://host',\n            'rtmp://host/a/../b', 'rtmp://host?q=1#f',\n        ]\n        bases = [\n            'http://foo.de/a/b/c.txt', 'https://foo.de/a', 'rtmp://foo.de/a',\n            'ftp://foo.de/a', b'http://foo.de/a', None, '', 'not-a-url',\n        ]\n        for p in paths:\n            for b in bases:\n>               assert urljoin(b, p) == p, (b, p)\nE               AssertionError: ('rtmp://foo.de/a', 'rtmp://foo.de')\nE               assert None == 'rtmp://foo.de'\nE                +  where None = urljoin('rtmp://foo.de/a', 'rtmp://foo.de')\n\ntest_fa_check_1.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_absolute_non_http_scheme - Asserti...\n1 failed in 0.35s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import urljoin\n\n\ndef test_preserve():\n    assert urljoin('http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(b'http://foo.de/', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(b'http://foo.de/', b'/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('//foo.de/', '/a/b/c.txt') == '//foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de', '/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de', 'a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', '//foo.de/a/b/c.txt') == '//foo.de/a/b/c.txt'\n    assert urljoin(None, 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(None, '//foo.de/a/b/c.txt') == '//foo.de/a/b/c.txt'\n    assert urljoin('', 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin(['foobar'], 'http://foo.de/a/b/c.txt') == 'http://foo.de/a/b/c.txt'\n    assert urljoin('http://foo.de/', None) is None\n    assert urljoin('http://foo.de/', '') is None\n    assert urljoin('http://foo.de/', ['foobar']) is None\n    assert urljoin('http://foo.de/a/b/c.txt', '.././../d.txt') == 'http://foo.de/d.txt'\n    # a scheme without '//' is not treated as an absolute URL by the fast path\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp:foo') == 'rtmp:foo'\n",
+      "rationale": "Existing correct urljoin behavior (relative joins, bytes decoding, protocol-relative URLs, None/empty/invalid inputs, dot-segment resolution) must be unchanged by the fix; mirrors the existing test_utils.py test_urljoin.",
+      "target": "urljoin",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.86,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.29s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl.utils import urljoin\n\n\ndef test_callers():\n    # youtube_dl/downloader/dash.py: urljoin(fragment_base_url, fragment['path'])\n    assert urljoin('http://example.com/video/frag/', 'fragment_1.mp4') == \\\n        'http://example.com/video/frag/fragment_1.mp4'\n    assert urljoin('http://example.com/video/', 'http://cdn.example.com/f/1') == \\\n        'http://cdn.example.com/f/1'\n    # youtube_dl/extractor/common.py: urljoin(base_url, item_url) /\n    # urljoin(xspf_base_url, location.text)\n    assert urljoin('http://example.com/x/', 'y/z.m3u8') == 'http://example.com/x/y/z.m3u8'\n    assert urljoin('http://example.com/x/', None) is None\n    # youtube_dl/extractor/adn.py: urljoin(self._BASE_URL, sub_path)\n    assert urljoin('https://www.adn.de/', '/api/x') == 'https://www.adn.de/api/x'\n    # youtube_dl/extractor/mediasite.py: urljoin(redirect_url, thumbnail_url)\n    assert urljoin('http://s.example.com/a/b', 'thumb.png') == 'http://s.example.com/a/thumb.png'\n    # youtube_dl/extractor/beampro.py: urljoin(vod['baseUrl'], filename)\n    assert urljoin('http://vod.example.com/a/', 'seg_0.ts') == 'http://vod.example.com/a/seg_0.ts'\n",
+      "rationale": "Representative call sites of urljoin (dash.py, common.py, adn.py, mediasite.py, beampro.py) keep working with relative paths, absolute http URLs and None paths.",
+      "target": "urljoin",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.23s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

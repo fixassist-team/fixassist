@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..67f5865 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -8,8 +8,8 @@ def find_first_in_sorted(arr, x):\n         if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n             return mid\n \n-        elif x <= arr[mid]:\n-            hi = mid\n+        elif x < arr[mid]:\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n",
+    "test_code": "from qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_repro():\n    assert find_first_in_sorted([1, 2, 3], 4) == -1\n",
+    "rationale": "```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -8,13 +8,13 @@ def find_first_in_sorted(arr, x):\n     while lo <= hi:\n         mid = (lo + hi) // 2\n \n         if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n             return mid\n \n-        elif x <= arr[mid]:\n-            hi = mid\n+        elif x < arr[mid]:\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n \n     return -1\n```",
+    "attempt": 1,
+    "tokens": 55593,
+    "tool_calls": 12
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 349.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_repro():\n    assert find_first_in_sorted([1, 2, 3], 4) == -1\n",
+      "rationale": "Searching for a value greater than all elements causes an IndexError (mid == len(arr)) on the original code; correct behavior returns -1.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.95,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert find_first_in_sorted([1, 2, 3], 4) == -1\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3], x = 4\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - IndexError: list index out of range\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef ref(arr, x):\n    for i, v in enumerate(arr):\n        if v == x:\n            return i\n    return -1\n\ndef test_generalize():\n    random.seed(0)\n    cases = []\n    for _ in range(200):\n        n = random.randint(0, 12)\n        arr = sorted(random.randint(-5, 5) for _ in range(n))\n        x = random.randint(-7, 7)\n        cases.append((arr, x))\n    cases += [([], 1), ([0], 0), ([0], 1), ([0], -1),\n              ([3,4,5,5,5,5,6], 5), ([5,5,5], 5), ([1,1,1,1], 1),\n              ([-3,-1,-1,0,2], -1), ([1,2,3], 4), ([1,2,3], 0)]\n    for arr, x in cases:\n        assert find_first_in_sorted(arr, x) == ref(arr, x), (arr, x)\n",
+      "rationale": "Differential oracle: result must equal a brute-force first-index search over many random sorted arrays (with duplicates, negatives, empty) and fixed edge cases.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.17,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = []\n        for _ in range(200):\n            n = random.randint(0, 12)\n            arr = sorted(random.randint(-5, 5) for _ in range(n))\n            x = random.randint(-7, 7)\n            cases.append((arr, x))\n        cases += [([], 1), ([0], 0), ([0], 1), ([0], -1),\n                  ([3,4,5,5,5,5,6], 5), ([5,5,5], 5), ([1,1,1,1], 1),\n                  ([-3,-1,-1,0,2], -1), ([1,2,3], 4), ([1,2,3], 0)]\n        for arr, x in cases:\n>           assert find_first_in_sorted(arr, x) == ref(arr, x), (arr, x)\n\ntest_fa_check_1.py:22: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [-5, -1, 1, 1, 2, 3], x = 7\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - IndexError: list index out of range\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_preserve():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n    assert find_first_in_sorted([1, 2, 3], 1) == 0\n    assert find_first_in_sorted([1, 2, 3], 3) == 2\n    assert find_first_in_sorted([7], 7) == 0\n    assert find_first_in_sorted([-3, -1, -1, 0, 2], -1) == 1\n    assert find_first_in_sorted([1, 1, 2, 2, 2, 3], 2) == 2\n    assert find_first_in_sorted([1, 2, 3, 4, 5], 4) == 3\n",
+      "rationale": "Correct behavior on inputs where the original already works (docstring example, duplicates, negatives, single element) must be preserved by the fix.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.39,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

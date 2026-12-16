@@ -1,0 +1,86 @@
+{
+  "bug_id": "bip_youtube-dl_5",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_5",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex f5cd6819b..5330f6bb9 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -115,6 +115,8 @@ DATE_FORMATS = (\n     '%d %b %Y',\n     '%B %d %Y',\n     '%b %d %Y',\n+    '%B %d %Y %I:%M',\n+    '%b %d %Y %I:%M',\n     '%b %dst %Y %I:%M',\n     '%b %dnd %Y %I:%M',\n     '%b %dth %Y %I:%M',\n",
+    "test_code": "from youtube_dl.utils import unified_timestamp\n\ndef test_repro():\n    assert unified_timestamp('May 16, 2016 11:15 PM') == 1463440500\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -114,6 +114,8 @@ DATE_FORMATS = (\n     '%d %B %Y',\n     '%d %b %Y',\n     '%B %d %Y',\n     '%b %d %Y',\n+    '%B %d %Y %I:%M',\n+    '%b %d %Y %I:%M',\n     '%b %dst %Y %I:%M',\n     '%b %dnd %Y %I:%M',\n     '%b %dth %Y %I:%M',\n```",
+    "attempt": 1,
+    "tokens": 76750,
+    "tool_calls": 18
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 235.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import unified_timestamp\n\ndef test_repro():\n    assert unified_timestamp('May 16, 2016 11:15 PM') == 1463440500\n",
+      "rationale": "unified_timestamp on 'May 16, 2016 11:15 PM' should return 1463440500; on original code it crashes (AttributeError from parsedate_tz tuple) or returns wrong value.",
+      "target": "unified_timestamp",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.3,
+          "log_tail": "r/youporn.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/youporn.py:46\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:71\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/extractor/zingmp3.py:71: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zippcast.py:23\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/extractor/zippcast.py:23: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/YoutubeDL.py:1328\n  /tmp/fa_wt_y8qgo4mo/youtube_dl/YoutubeDL.py:1328: DeprecationWarning: invalid escape sequence \\s\n    format['format_id'] = re.sub('[\\s,/+\\[\\]()]', '_', format['format_id'])\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AttributeError: 'tuple' object has no...\n1 failed, 513 warnings in 0.99s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import calendar\nimport datetime\nfrom youtube_dl.utils import unified_timestamp\n\ndef test_generalize_ampm_month_day_year():\n    cases = [\n        'May 16, 2016 11:15 PM',\n        'May 16, 2016 11:15 AM',\n        'Jan 1, 2017 12:30 AM',\n        'Dec 31, 2015 11:59 PM',\n        'Feb 29, 2016 6:45 PM',\n        'Jul 4, 2000 1:05 AM',\n        'Nov 11, 2011 3:00 PM',\n        'Sep 3, 1999 12:00 PM',\n    ]\n    for s in cases:\n        expected = calendar.timegm(\n            datetime.datetime.strptime(s, '%B %d, %Y %I:%M %p').timetuple())\n        got = unified_timestamp(s)\n        assert got == expected, (s, got, expected)\n",
+      "rationale": "Differential oracle: for many 'Month d, YYYY H:MM AM/PM' strings, unified_timestamp must equal the UTC timestamp of the same instant parsed independently via strptime '%B %d, %Y %I:%M %p'. Original code fails (crashes/None) on all of these.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.08,
+          "log_tail": "  'Sep 3, 1999 12:00 PM',\n        ]\n        for s in cases:\n            expected = calendar.timegm(\n                datetime.datetime.strptime(s, '%B %d, %Y %I:%M %p').timetuple())\n>           got = unified_timestamp(s)\n\ntest_fa_check_1.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ndate_str = 'May 16  2016 11:15', day_first = True\n\n    def unified_timestamp(date_str, day_first=True):\n        if date_str is None:\n            return None\n    \n        date_str = date_str.replace(',', ' ')\n    \n        pm_delta = datetime.timedelta(hours=12 if re.search(r'(?i)PM', date_str) else 0)\n        timezone, date_str = extract_timezone(date_str)\n    \n        # Remove AM/PM + timezone\n        date_str = re.sub(r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?', '', date_str)\n    \n        for expression in date_formats(day_first):\n            try:\n                dt = datetime.datetime.strptime(date_str, expression) - timezone + pm_delta\n                return calendar.timegm(dt.timetuple())\n            except ValueError:\n                pass\n        timetuple = email.utils.parsedate_tz(date_str)\n        if timetuple:\n>           return calendar.timegm(timetuple.timetuple())\nE           AttributeError: 'tuple' object has no attribute 'timetuple'\n\nyoutube_dl/utils.py:1118: AttributeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_ampm_month_day_year - AttributeErr...\n1 failed in 0.56s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import calendar\nimport datetime\nfrom youtube_dl.utils import unified_timestamp\n\ndef test_preserve_existing_formats():\n    assert unified_timestamp('May 16, 2016') == calendar.timegm(datetime.datetime(2016, 5, 16).timetuple())\n    assert unified_timestamp('2016-05-16') == calendar.timegm(datetime.datetime(2016, 5, 16).timetuple())\n    assert unified_timestamp('May 16th 2016 11:15 PM') == 1463440500\n    assert unified_timestamp('May 16 2016') == calendar.timegm(datetime.datetime(2016, 5, 16).timetuple())\n    assert unified_timestamp(None) is None\n",
+      "rationale": "Existing date formats (date-only, ISO, ordinal-suffix AM/PM) and None handling must keep working after the patch.",
+      "target": "unified_timestamp",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.7,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.21s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,116 @@
+{
+  "bug_id": "mc_005",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_005",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 2dc3879..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,5 +46,5 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n",
+    "test_code": "from mini_claim.policy import load_policy\n\ndef test_missing_excluded_services():\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"An\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"100000000\",\n    })\n    assert p.excluded_services == []\n",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,7 +46,7 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n```\n",
+    "attempt": 1,
+    "tokens": 41269,
+    "tool_calls": 12
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 177.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from mini_claim.policy import load_policy\n\ndef test_missing_excluded_services():\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"An\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"100000000\",\n    })\n    assert p.excluded_services == []\n",
+      "rationale": "Loading a policy dict without excluded_services must not crash; it should yield an empty exclusion list.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.97,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_missing_excluded_services ________________________\n\n    def test_missing_excluded_services():\n>       p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"An\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"100000000\",\n        })\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'An', 'start': '2024-01-01', 'end': '2024-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_missing_excluded_services - KeyError: 'exclud...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from mini_claim.policy import load_policy\n\ndef test_missing_or_various_excluded_services():\n    base = {\n        \"policy_id\": \"P1\",\n        \"holder\": \"An\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"100000000\",\n    }\n    # Missing key -> empty list, no crash\n    p = load_policy(dict(base))\n    assert list(p.excluded_services) == []\n    # Present key -> equals input list (any list, incl. empty/dupes)\n    for svc in ([], [\"X1\"], [\"x1\", \"X1\", \"y2\"], [\"a\", \"b\", \"c\"]):\n        d = dict(base)\n        d[\"excluded_services\"] = svc\n        q = load_policy(d)\n        assert list(q.excluded_services) == list(svc)\n        # exclusion semantics preserved\n        for code in svc:\n            assert q.is_service_excluded(code)\n        assert not q.is_service_excluded(\"ZZZ9\")\n",
+      "rationale": "Property: load_policy must accept dicts lacking excluded_services (yielding []) and must preserve provided lists, over several input shapes.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.06,
+          "log_tail": "                [100%]\n=================================== FAILURES ===================================\n__________________ test_missing_or_various_excluded_services ___________________\n\n    def test_missing_or_various_excluded_services():\n        base = {\n            \"policy_id\": \"P1\",\n            \"holder\": \"An\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"100000000\",\n        }\n        # Missing key -> empty list, no crash\n>       p = load_policy(dict(base))\n\ntest_fa_check_1.py:12: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'An', 'start': '2024-01-01', 'end': '2024-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_missing_or_various_excluded_services - KeyErr...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.policy import load_policy\n\ndef test_existing_behavior_with_excluded_services():\n    p = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"Binh\",\n        \"start\": \"2024-02-01\",\n        \"end\": \"2024-06-30\",\n        \"annual_limit\": \"50,000,000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"cosmetic\", \" dental \"],\n    })\n    assert p.policy_id == \"P2\"\n    assert p.holder == \"Binh\"\n    assert p.covers(\"2024-03-15\" and __import__(\"datetime\").date(2024, 3, 15))\n    assert not p.is_service_excluded(\"checkup\")\n    assert p.is_service_excluded(\"COSMETIC\")\n    assert p.is_service_excluded(\"dental\")\n    assert p.copay_percent == Decimal(\"20\")\n",
+      "rationale": "Normal loading with excluded_services present keeps working: fields parsed, exclusion matching case/space-insensitive.",
+      "target": "load_policy",
+      "runs": [],
+      "valid": false,
+      "role": "",
+      "reject_reason": "lint: calling __import__ is not allowed",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import load_policy\n\ndef test_existing_behavior_with_excluded_services():\n    p = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"Binh\",\n        \"start\": \"2024-02-01\",\n        \"end\": \"2024-06-30\",\n        \"annual_limit\": \"50,000,000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"cosmetic\", \" dental \"],\n    })\n    assert p.policy_id == \"P2\"\n    assert p.holder == \"Binh\"\n    assert p.covers(date(2024, 3, 15))\n    assert not p.covers(date(2025, 1, 1))\n    assert not p.is_service_excluded(\"checkup\")\n    assert p.is_service_excluded(\"COSMETIC\")\n    assert p.is_service_excluded(\"dental\")\n    assert p.copay_percent == Decimal(\"20\")\n",
+      "rationale": "Normal loading with excluded_services present keeps working: fields parsed, coverage and case/space-insensitive exclusion matching unchanged.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.57,
+          "log_tail": "========\n________________ test_existing_behavior_with_excluded_services _________________\n\n    def test_existing_behavior_with_excluded_services():\n>       p = load_policy({\n            \"policy_id\": \"P2\",\n            \"holder\": \"Binh\",\n            \"start\": \"2024-02-01\",\n            \"end\": \"2024-06-30\",\n            \"annual_limit\": \"50,000,000\",\n            \"copay_percent\": \"20\",\n            \"excluded_services\": [\"cosmetic\", \" dental \"],\n        })\n\ntest_fa_check_2.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nmini_claim/policy.py:47: in load_policy\n    annual_limit=parse_amount(d[\"annual_limit\"]),\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '50,000,000'\n\n    def parse_amount(text: str) -> Decimal:\n        \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n    \n        '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n        Chuỗi không hợp lệ -> ValueError.\n        \"\"\"\n        s = \"\".join(str(text).split())\n        s = _SUFFIX.sub(\"\", s)\n        if not _VN_NUMBER.fullmatch(s):\n>           raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\nE           ValueError: số tiền không hợp lệ: '50,000,000'\n\nmini_claim/money.py:20: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_existing_behavior_with_excluded_services - Va...\n1 failed in 0.12s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nkhông hợp lệ: {text!r}\")\nE           ValueError: số tiền không hợp lệ: '50,000,000'\n\nmini_claim/money.py:20: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_existing_behavior_with_excluded_services - Va...\n1 failed in 0.12s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import load_policy\n\ndef test_existing_behavior_with_excluded_services():\n    p = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"Binh\",\n        \"start\": \"2024-02-01\",\n        \"end\": \"2024-06-30\",\n        \"annual_limit\": \"50.000.000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"cosmetic\", \" dental \"],\n    })\n    assert p.policy_id == \"P2\"\n    assert p.holder == \"Binh\"\n    assert p.covers(date(2024, 3, 15))\n    assert not p.covers(date(2025, 1, 1))\n    assert not p.is_service_excluded(\"checkup\")\n    assert p.is_service_excluded(\"COSMETIC\")\n    assert p.is_service_excluded(\"dental\")\n    assert p.copay_percent == Decimal(\"20\")\n    assert p.annual_limit == Decimal(\"50000000\")\n",
+      "rationale": "Normal loading with excluded_services present keeps working: fields parsed, coverage and case/space-insensitive exclusion matching unchanged.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.17,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

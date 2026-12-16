@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_gcd",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_gcd",
+    "diff": "diff --git a/qbugs/gcd.py b/qbugs/gcd.py\nindex d0a6618..c1cebd7 100644\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -2,7 +2,7 @@ def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n \n \n \"\"\"\n",
+    "test_code": "from qbugs.gcd import gcd\n\ndef test_repro():\n    assert gcd(35, 21) == 7\n",
+    "rationale": "```diff\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -1,6 +1,6 @@\n def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n```\n",
+    "attempt": 1,
+    "tokens": 33029,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.22,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert gcd(35, 21) == 7\n\ntest_fixassist_agent.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - RecursionError: maximum recursio...\n1 failed in 0.08s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.18,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 181.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.gcd import gcd\n\ndef test_repro():\n    assert gcd(35, 21) == 7\n",
+      "rationale": "Docstring example: gcd(35,21) should be 7; original code recurses infinitely.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.29,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert gcd(35, 21) == 7\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - RecursionError: maximum recursion dep...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.93,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.gcd import gcd\nimport math\n\ndef test_generalize():\n    for a in range(0, 30):\n        for b in range(0, 30):\n            assert gcd(a, b) == math.gcd(a, b), (a, b)\n    for a, b in [(0, 0), (0, 5), (5, 0), (1, 1), (270, 192), (10**6, 10**4), (17, 17), (13, 7)]:\n        assert gcd(a, b) == math.gcd(a, b), (a, b)\n",
+      "rationale": "Differential check against math.gcd over many inputs including zero, boundary, equal, coprime, and large values.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.0,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for a in range(0, 30):\n            for b in range(0, 30):\n>               assert gcd(a, b) == math.gcd(a, b), (a, b)\n\ntest_fa_check_1.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - RecursionError: maximum recursio...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.14,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.gcd import gcd\n\ndef test_preserve():\n    assert gcd(10, 0) == 10\n    assert gcd(0, 0) == 0\n    assert gcd(7, 0) == 7\n",
+      "rationale": "Base cases where b == 0 already work and must remain unchanged.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.13,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.13,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

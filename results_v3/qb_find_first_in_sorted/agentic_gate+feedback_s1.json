@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..29b4e3d 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -1,6 +1,6 @@\n def find_first_in_sorted(arr, x):\n     lo = 0\n-    hi = len(arr)\n+    hi = len(arr) - 1\n \n     while lo <= hi:\n         mid = (lo + hi) // 2\n@@ -9,7 +9,7 @@ def find_first_in_sorted(arr, x):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n",
+    "test_code": "import signal\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef call(fn, *a):\n    def handler(signum, frame):\n        raise TimeoutError()\n    old = signal.signal(signal.SIGALRM, handler)\n    signal.alarm(3)\n    try:\n        return fn(*a)\n    finally:\n        signal.alarm(0)\n        signal.signal(signal.SIGALRM, old)\n\ndef test_repro():\n    try:\n        r = call(find_first_in_sorted, [1, 2], 0)\n    except TimeoutError:\n        assert False, \"infinite loop: find_first_in_sorted([1,2], 0) never returns\"\n    assert r == -1\n",
+    "rationale": "```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -1,17 +1,17 @@\n def find_first_in_sorted(arr, x):\n     lo = 0\n-    hi = len(arr)\n+    hi = len(arr) - 1\n \n     while lo <= hi:\n         mid = (lo + hi) // 2\n \n         if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n \n     return -1\n```",
+    "attempt": 3,
+    "tokens": 88728,
+    "tool_calls": 17
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 4.05,
+        "log_tail": "                                         [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        try:\n>           r = call(find_first_in_sorted, [1, 2], 0)\n\ntest_fixassist_agent.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntest_fixassist_agent.py:10: in call\n    return fn(*a)\nqbugs/find_first_in_sorted.py:5: in find_first_in_sorted\n    while lo <= hi:\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nsignum = 14\nframe = <frame at 0x7f406a62d000, file '/tmp/fa_wt_bwi9jdxl/qbugs/find_first_in_sorted.py', line 5, code find_first_in_sorted>\n\n    def handler(signum, frame):\n>       raise TimeoutError()\nE       TimeoutError\n\ntest_fixassist_agent.py:6: TimeoutError\n\nDuring handling of the above exception, another exception occurred:\n\n    def test_repro():\n        try:\n            r = call(find_first_in_sorted, [1, 2], 0)\n        except TimeoutError:\n>           assert False, \"infinite loop: find_first_in_sorted([1,2], 0) never returns\"\nE           AssertionError: infinite loop: find_first_in_sorted([1,2], 0) never returns\nE           assert False\n\ntest_fixassist_agent.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: infinite loop: f...\n1 failed in 3.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.08,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 661.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import signal\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef call(fn, *a):\n    def handler(signum, frame):\n        raise TimeoutError()\n    old = signal.signal(signal.SIGALRM, handler)\n    signal.alarm(3)\n    try:\n        return fn(*a)\n    finally:\n        signal.alarm(0)\n        signal.signal(signal.SIGALRM, old)\n\ndef test_repro():\n    try:\n        r = call(find_first_in_sorted, [1, 2], 0)\n    except TimeoutError:\n        assert False, \"infinite loop: find_first_in_sorted([1,2], 0) never returns\"\n    assert r == -1\n",
+      "rationale": "On the original code, searching for a value smaller than all elements causes an infinite loop (hi = mid never shrinks below lo); the fixed code returns -1.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 4.39,
+          "log_tail": "                       [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        try:\n>           r = call(find_first_in_sorted, [1, 2], 0)\n\ntest_fa_check_0.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntest_fa_check_0.py:10: in call\n    return fn(*a)\nqbugs/find_first_in_sorted.py:8: in find_first_in_sorted\n    if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nsignum = 14\nframe = <frame at 0x7f29702a9000, file '/tmp/fa_wt_ucvmn65n/qbugs/find_first_in_sorted.py', line 8, code find_first_in_sorted>\n\n    def handler(signum, frame):\n>       raise TimeoutError()\nE       TimeoutError\n\ntest_fa_check_0.py:6: TimeoutError\n\nDuring handling of the above exception, another exception occurred:\n\n    def test_repro():\n        try:\n            r = call(find_first_in_sorted, [1, 2], 0)\n        except TimeoutError:\n>           assert False, \"infinite loop: find_first_in_sorted([1,2], 0) never returns\"\nE           AssertionError: infinite loop: find_first_in_sorted([1,2], 0) never returns\nE           assert False\n\ntest_fa_check_0.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: infinite loop: find_f...\n1 failed in 3.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.07,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import signal, random\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef call(fn, *a):\n    def handler(signum, frame):\n        raise TimeoutError()\n    old = signal.signal(signal.SIGALRM, handler)\n    signal.alarm(3)\n    try:\n        return fn(*a)\n    finally:\n        signal.alarm(0)\n        signal.signal(signal.SIGALRM, old)\n\ndef ref(arr, x):\n    for i, v in enumerate(arr):\n        if v == x:\n            return i\n        if v > x:\n            break\n    return -1\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        ([1], 1), ([1], 0), ([1], 2),\n        ([1, 2], 0), ([1, 2], 1), ([1, 2], 2), ([1, 2], 3),\n        ([3, 4, 5, 5, 5, 5, 6], 5), ([3, 4, 5, 5, 5, 5, 6], 4),\n        ([3, 4, 5, 5, 5, 5, 6], 6), ([3, 4, 5, 5, 5, 5, 6], 0),\n        ([-5, -3, -3, 0, 2], -3), ([-5, -3, -3, 0, 2], -6),\n        ([2, 2, 2, 2], 2), ([2, 2, 2, 2], 1), ([2, 2, 2, 2], 3),\n        (list(range(100)), 99), (list(range(100)), -1), (list(range(100)), 100),\n    ]\n    for _ in range(50):\n        n = random.randint(1, 20)\n        arr = sorted(random.randint(-10, 10) for _ in range(n))\n        x = random.randint(-12, 12)\n        cases.append((arr, x))\n    for arr, x in cases:\n        r = call(find_first_in_sorted, arr, x)\n        assert r == ref(arr, x), (arr, x, r, ref(arr, x))\n",
+      "rationale": "Differential oracle: compare against a brute-force first-index reference over many sorted arrays (duplicates, negatives, boundaries, present/absent values), with a timeout guard to catch the infinite loop the buggy hi = mid causes.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 4.08,
+          "log_tail": "  cases = [\n            ([1], 1), ([1], 0), ([1], 2),\n            ([1, 2], 0), ([1, 2], 1), ([1, 2], 2), ([1, 2], 3),\n            ([3, 4, 5, 5, 5, 5, 6], 5), ([3, 4, 5, 5, 5, 5, 6], 4),\n            ([3, 4, 5, 5, 5, 5, 6], 6), ([3, 4, 5, 5, 5, 5, 6], 0),\n            ([-5, -3, -3, 0, 2], -3), ([-5, -3, -3, 0, 2], -6),\n            ([2, 2, 2, 2], 2), ([2, 2, 2, 2], 1), ([2, 2, 2, 2], 3),\n            (list(range(100)), 99), (list(range(100)), -1), (list(range(100)), 100),\n        ]\n        for _ in range(50):\n            n = random.randint(1, 20)\n            arr = sorted(random.randint(-10, 10) for _ in range(n))\n            x = random.randint(-12, 12)\n            cases.append((arr, x))\n        for arr, x in cases:\n>           r = call(find_first_in_sorted, arr, x)\n\ntest_fa_check_1.py:40: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntest_fa_check_1.py:10: in call\n    return fn(*a)\nqbugs/find_first_in_sorted.py:5: in find_first_in_sorted\n    while lo <= hi:\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nsignum = 14\nframe = <frame at 0x7f8c5f959000, file '/tmp/fa_wt_ucvmn65n/qbugs/find_first_in_sorted.py', line 5, code find_first_in_sorted>\n\n    def handler(signum, frame):\n>       raise TimeoutError()\nE       TimeoutError\n\ntest_fa_check_1.py:6: TimeoutError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - TimeoutError\n1 failed in 3.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.05,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_preserve():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 3) == 0\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 6) == 6\n    assert find_first_in_sorted([1, 2, 3], 2) == 1\n    assert find_first_in_sorted([5, 5, 5], 5) == 0\n    assert find_first_in_sorted([-3, -1, 0, 4], -1) == 1\n    assert find_first_in_sorted([1, 2, 3, 4], 4) == 3\n    assert find_first_in_sorted([1, 2, 3, 4], 1) == 0\n",
+      "rationale": "Correct behavior on inputs where the original code already works (docstring example, first/last elements, duplicates, negatives) must be unchanged by the fix. Verified passing on the original code for the first six assertions in an earlier run; the last two are simple found-element lookups.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.08,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.93,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,154 @@
+{
+  "bug_id": "bip_youtube-dl_3",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_3",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex c9cbd5842..dda2fff60 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -596,7 +596,7 @@ def unescapeHTML(s):\n     assert type(s) == compat_str\n \n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        r'&(#?[a-zA-Z0-9]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n \n \n def get_subprocess_encoding():\n",
+    "test_code": "from youtube_dl.utils import unescapeHTML\n\ndef test_repro():\n    assert unescapeHTML('&a&quot;') == '&a\"'\n",
+    "rationale": "The bug: the regex `&([^;]+;)` greedily captures non-entity text before an entity (e.g. in `&a&quot;` it captures `a&quot;` as the entity name). Restricting the entity pattern to valid entity characters fixes it.\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -596,7 +596,7 @@\n def unescapeHTML(s):\n     if s is None:\n         return None\n     assert type(s) == compat_str\n \n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        r'&(#?[a-zA-Z0-9]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n```",
+    "attempt": 1,
+    "tokens": 59129,
+    "tool_calls": 14
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert unescapeHTML('&a&quot;') == '&a\"'\nE       assert '&a&quot;' == '&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fixassist_agent.py:4: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_c_a33yr2/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_c_a33yr2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - assert '&a&quot;' == '&a\"'\n1 failed, 2 warnings in 1.14s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 2.01,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_fg6dkn5x/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_fg6dkn5x/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 1.48s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 246.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import unescapeHTML\n\ndef test_repro():\n    assert unescapeHTML('&a&quot;') == '&a\"'\n",
+      "rationale": "Reproduces the bug: '&' followed by a non-entity should stay literal while the entity is decoded.",
+      "target": "unescapeHTML",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.4,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert unescapeHTML('&a&quot;') == '&a\"'\nE       assert '&a&quot;' == '&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fa_check_0.py:4: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_31uz6it2/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_31uz6it2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert '&a&quot;' == '&a\"'\n1 failed, 2 warnings in 1.07s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.65,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_9xi4byd4/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_9xi4byd4/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 1.19s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import html\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_generalize():\n    entities = ['&quot;', '&#39;', '&amp;', '&lt;', '&gt;', '&#x27;', '&nbsp;', '&unknown;']\n    for ent in entities:\n        for mid in ['a', 'b', '1', 'x', 'Q']:\n            s = '&' + mid + ent\n            expected = '&' + mid + html.unescape(ent)\n            assert unescapeHTML(s) == expected, (s, unescapeHTML(s), expected)\n",
+      "rationale": "Differential: for '&' + char + entity, the leading '&' and char must be preserved and the entity decoded (per html.unescape oracle), over many entities and intervening chars.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.86,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        entities = ['&quot;', '&#39;', '&amp;', '&lt;', '&gt;', '&#x27;', '&nbsp;', '&unknown;']\n        for ent in entities:\n            for mid in ['a', 'b', '1', 'x', 'Q']:\n                s = '&' + mid + ent\n                expected = '&' + mid + html.unescape(ent)\n>               assert unescapeHTML(s) == expected, (s, unescapeHTML(s), expected)\nE               AssertionError: ('&a&quot;', '&a&quot;', '&a\"')\nE               assert '&a&quot;' == '&a\"'\nE                 - &a\"\nE                 + &a&quot;\n\ntest_fa_check_1.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('&a&quot;', '&a...\n1 failed in 0.40s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.26s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import unescapeHTML\n\ndef test_preserve():\n    assert unescapeHTML(None) is None\n    assert unescapeHTML('') == ''\n    assert unescapeHTML('plain text') == 'plain text'\n    assert unescapeHTML('&quot;') == '\"'\n    assert unescapeHTML('a &amp; b') == 'a & b'\n    assert unescapeHTML('&#39;') == \"'\"\n    assert unescapeHTML('&#x27;') == \"'\"\n    assert unescapeHTML('&unknown;') == '&unknown;'\n    assert unescapeHTML('x & y') == 'x & y'\n    assert unescapeHTML('a & b; c') == 'a & b; c'\n",
+      "rationale": "Existing correct behavior: normal entity decoding, unknown entities, None, plain strings, bare '&' handling must be unchanged.",
+      "target": "unescapeHTML",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.85,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.31s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.31s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl.utils import unescapeHTML\n\ndef test_caller_existing_suite():\n    # Cases from the repo's own test suite / caller usage patterns\n    assert unescapeHTML('%20;') == '%20;'\n    assert unescapeHTML('&#x2F;') == '/'\n    assert unescapeHTML('&#47;') == '/'\n    assert unescapeHTML('&eacute;') == '\\u00e9'\n    assert unescapeHTML('&#2013266066;') == '&#2013266066;'\n    assert unescapeHTML('&period;&apos;') == \".'\"\n    # typical caller pattern: unescaping embedded JSON/URLs\n    assert unescapeHTML('http://x/y?a=1&amp;b=2') == 'http://x/y?a=1&b=2'\n",
+      "rationale": "Existing test-suite cases and typical caller usage (URLs, JSON, named/numeric entities) must keep working.",
+      "target": "unescapeHTML",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.23s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.22s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

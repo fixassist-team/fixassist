@@ -1,0 +1,86 @@
+{
+  "bug_id": "bip_youtube-dl_17",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_17",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex fdf5e29e7..c9cbd5842 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2733,6 +2733,8 @@ def cli_option(params, command_option, param):\n \n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n+    if param is None:\n+        return []\n     assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n",
+    "test_code": "from youtube_dl.utils import cli_bool_option\n\ndef test_missing_param_returns_empty():\n    assert cli_bool_option({}, '--flag', 'use_flag') == []\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2731,13 +2731,14 @@ def cli_option(params, command_option, param):\n     return [command_option, param] if param is not None else []\n \n \n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n+    if param is None:\n+        return []\n     assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n \n \n def cli_valueless_option(params, command_option, param, expected_value=True):\n     param = params.get(param)\n     return [command_option] if param == expected_value else []\n```",
+    "attempt": 1,
+    "tokens": 31901,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 235.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_missing_param_returns_empty():\n    assert cli_bool_option({}, '--flag', 'use_flag') == []\n",
+      "rationale": "Bug: cli_bool_option raises AssertionError when the param key is absent; it should return [].",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.22,
+          "log_tail": "                                          [100%]\n=================================== FAILURES ===================================\n_______________________ test_missing_param_returns_empty _______________________\n\n    def test_missing_param_returns_empty():\n>       assert cli_bool_option({}, '--flag', 'use_flag') == []\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '--flag', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_iozyryvz/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_iozyryvz/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_missing_param_returns_empty - AssertionError\n1 failed, 2 warnings in 0.95s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_property():\n    # For any params dict where the key is absent (or maps to None), result must be [];\n    # for bool values, result must be a non-empty list of strings.\n    for params, key in [({}, 'k'), ({'other': 1}, 'k'), ({'k': None}, 'k')]:\n        assert cli_bool_option(params, '--opt', key) == []\n    for params in [{'k': True}, {'k': False}]:\n        r = cli_bool_option(params, '--opt', 'k')\n        assert isinstance(r, list) and len(r) > 0\n        assert all(isinstance(x, str) for x in r)\n    # separator variant\n    assert cli_bool_option({'k': True}, '--opt', 'k', separator='=') == ['--opt=true']\n    assert cli_bool_option({'k': False}, '--opt', 'k', separator='=') == ['--opt=false']\n    assert cli_bool_option({'k': True}, '--opt', 'k') == ['--opt', 'true']\n    assert cli_bool_option({'k': False}, '--opt', 'k') == ['--opt', 'false']\n",
+      "rationale": "Property: missing/None param yields an empty list; present bool params still yield the documented option lists (both separator and non-separator forms).",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.58,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_property _________________________________\n\n    def test_property():\n        # For any params dict where the key is absent (or maps to None), result must be [];\n        # for bool values, result must be a non-empty list of strings.\n        for params, key in [({}, 'k'), ({'other': 1}, 'k'), ({'k': None}, 'k')]:\n>           assert cli_bool_option(params, '--opt', key) == []\n\ntest_fa_check_1.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '--opt', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_property - AssertionError\n1 failed in 0.33s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_preserve():\n    assert cli_bool_option({'k': True}, '--x', 'k') == ['--x', 'true']\n    assert cli_bool_option({'k': False}, '--x', 'k') == ['--x', 'false']\n    assert cli_bool_option({'k': True}, '--x', 'k', true_value='yes', false_value='no') == ['--x', 'yes']\n    assert cli_bool_option({'k': False}, '--x', 'k', true_value='yes', false_value='no') == ['--x', 'no']\n    assert cli_bool_option({'k': True}, '--x', 'k', separator='=') == ['--x=true']\n    assert cli_bool_option({'k': False}, '--x', 'k', separator='=') == ['--x=false']\n    assert cli_bool_option({'k': True}, '--x', 'k', 'Y', 'N', ':') == ['--x:Y']\n",
+      "rationale": "Existing behavior for present bool params (default/custom values, separator and non-separator forms) must not change.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.71,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.23s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

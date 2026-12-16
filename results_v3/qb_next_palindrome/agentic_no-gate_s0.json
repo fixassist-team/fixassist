@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_next_palindrome",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_next_palindrome",
+    "diff": "diff --git a/qbugs/next_palindrome.py b/qbugs/next_palindrome.py\nindex ad7c11c..da6b4bb 100644\n--- a/qbugs/next_palindrome.py\n+++ b/qbugs/next_palindrome.py\n@@ -12,7 +12,7 @@ def next_palindrome(digit_list):\n             if low_mid != high_mid:\n                 digit_list[low_mid] += 1\n             return digit_list\n-    return [1] + (len(digit_list)) * [0] + [1]\n+    return [1] + (len(digit_list) - 1) * [0] + [1]\n \n \"\"\"\n Finds the next palindromic integer when given the current integer\n",
+    "test_code": "from qbugs.next_palindrome import next_palindrome\n\ndef test_repro():\n    # All-9s palindrome must roll over to a palindrome one digit longer.\n    assert next_palindrome([9, 9, 9]) == [1, 0, 0, 1]\n",
+    "rationale": "The bug is in the all-nines fallback: for input like `[9,9]` (99), the next palindrome is 101 = `[1,0,1]`, but the code returns `[1,0,0,1]` (1001). The zero-padding must be `len(digit_list) - 1`, not `len(digit_list)` (this also makes `[9]` → `[1,1]` = 11 correct).\n\n```diff\n--- a/qbugs/next_palindrome.py\n+++ b/qbugs/next_palindrome.py\n@@ -12,7 +12,7 @@ def next_palindrome(digit_list):\n         else:\n             digit_list[high_mid] += 1\n             if low_mid != high_mid:\n                 digit_list[low_mid] += 1\n             return digit_list\n-    return [1] + (len(digit_list)) * [0] + [1]\n+    return [1] + (len(digit_list) - 1) * [0] + [1]\n \n \"\"\"\n Finds the next palindromic integer when given the current integer\n```",
+    "attempt": 1,
+    "tokens": 46030,
+    "tool_calls": 13
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 289.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.next_palindrome import next_palindrome\n\ndef test_repro():\n    # All-9s palindrome must roll over to a palindrome one digit longer.\n    assert next_palindrome([9, 9, 9]) == [1, 0, 0, 1]\n",
+      "rationale": "For an all-9s palindrome the next palindrome is 1 followed by len zeros and a trailing 1 (length+1). Original code returns length+2 digits.",
+      "target": "next_palindrome",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.12,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # All-9s palindrome must roll over to a palindrome one digit longer.\n>       assert next_palindrome([9, 9, 9]) == [1, 0, 0, 1]\nE       assert [1, 0, 0, 0, 1] == [1, 0, 0, 1]\nE         \nE         At index 3 diff: 0 != 1\nE         Left contains one more item: 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [1, 0, 0, 0, 1] == [1, 0, 0, 1]\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.next_palindrome import next_palindrome\n\ndef to_digits(n):\n    return [int(c) for c in str(n)]\n\ndef is_pal(lst):\n    return lst == lst[::-1]\n\ndef brute(n):\n    n += 1\n    while not is_pal(to_digits(n)):\n        n += 1\n    return to_digits(n)\n\ndef test_generalize():\n    import random\n    random.seed(0)\n    cases = [[9], [9,9], [9,9,9], [9,9,9,9], [1,4,9,4,1], [1,9,1], [2,0,0,0,0,0,2], [9,9,9,9,9,9,9,9,9]]\n    for _ in range(30):\n        d = random.randint(1, 8)\n        half = [random.randint(0, 9) for _ in range((d + 1) // 2)]\n        lst = half + half[::-1][d % 2:]\n        cases.append(lst)\n    for lst in cases:\n        n = int(\"\".join(map(str, lst)))\n        expected = brute(n)\n        got = next_palindrome(list(lst))\n        assert got == expected, (lst, got, expected)\n",
+      "rationale": "Differential oracle: compare next_palindrome against a brute-force search for the next palindromic integer, over all-9s inputs, doc example, and many random palindromes. The buggy rollover length (len zeros instead of len-1) fails on all-9s inputs.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.93,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        import random\n        random.seed(0)\n        cases = [[9], [9,9], [9,9,9], [9,9,9,9], [1,4,9,4,1], [1,9,1], [2,0,0,0,0,0,2], [9,9,9,9,9,9,9,9,9]]\n        for _ in range(30):\n            d = random.randint(1, 8)\n            half = [random.randint(0, 9) for _ in range((d + 1) // 2)]\n            lst = half + half[::-1][d % 2:]\n            cases.append(lst)\n        for lst in cases:\n            n = int(\"\".join(map(str, lst)))\n            expected = brute(n)\n            got = next_palindrome(list(lst))\n>           assert got == expected, (lst, got, expected)\nE           AssertionError: ([9], [1, 0, 1], [1, 1])\nE           assert [1, 0, 1] == [1, 1]\nE             \nE             At index 1 diff: 0 != 1\nE             Left contains one more item: 1\nE             Use -v to get more diff\n\ntest_fa_check_1.py:28: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ([9], [1, 0, 1],...\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.next_palindrome import next_palindrome\n\ndef test_preserve():\n    # Non-rollover cases: middle digits incremented, length unchanged.\n    assert next_palindrome([1,4,9,4,1]) == [1,5,0,5,1]  # docstring example\n    assert next_palindrome([9,9,8,9,9]) == [9,9,9,9,9]\n    assert next_palindrome([0]) == [1]\n    assert next_palindrome([1,1]) == [2,2]\n    assert next_palindrome([1,2,1]) == [1,3,1]\n    assert next_palindrome([1,2,2,1]) == [1,3,3,1]\n",
+      "rationale": "Preserves correct behavior for palindromes that do not roll over (increment middle digits in place, same length), including the docstring example.",
+      "target": "next_palindrome",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.26,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

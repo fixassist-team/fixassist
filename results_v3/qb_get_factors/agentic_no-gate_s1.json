@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_get_factors",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_get_factors",
+    "diff": "diff --git a/qbugs/get_factors.py b/qbugs/get_factors.py\nindex 882bacb..fd2beea 100644\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -7,7 +7,7 @@ def get_factors(n):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \n \"\"\"\n",
+    "test_code": "from qbugs.get_factors import get_factors\n\ndef test_repro():\n    assert get_factors(101) == [101]\n    assert get_factors(7) == [7]\n",
+    "rationale": "```diff\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -1,11 +1,11 @@\n \n def get_factors(n):\n     if n == 1:\n         return []\n \n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \n \"\"\"\n Prime Factorization\n```",
+    "attempt": 1,
+    "tokens": 25206,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 112.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.get_factors import get_factors\n\ndef test_repro():\n    assert get_factors(101) == [101]\n    assert get_factors(7) == [7]\n",
+      "rationale": "Prime inputs must return [n]; original returns [].",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.96,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert get_factors(101) == [101]\nE       assert [] == [101]\nE         \nE         Right contains one more item: 101\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [] == [101]\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.get_factors import get_factors\nimport math\n\ndef ref_factors(n):\n    out = []\n    d = 2\n    while d * d <= n:\n        while n % d == 0:\n            out.append(d)\n            n //= d\n        d += 1\n    if n > 1:\n        out.append(n)\n    return out\n\ndef test_generalize():\n    for n in list(range(1, 200)) + [360, 1024, 9973, 10007, 2**20, 3**7 * 5**3]:\n        assert get_factors(n) == ref_factors(n), n\n",
+      "rationale": "Differential oracle: get_factors must equal independent trial-division factorization over many inputs, including primes, composites, powers of two, and 1.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.03,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for n in list(range(1, 200)) + [360, 1024, 9973, 10007, 2**20, 3**7 * 5**3]:\n>           assert get_factors(n) == ref_factors(n), n\nE           AssertionError: 2\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: 2\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.get_factors import get_factors\n\ndef test_preserve():\n    assert get_factors(1) == []\n",
+      "rationale": "n=1 must still return [] (docstring example); fix must not change this.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.21,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

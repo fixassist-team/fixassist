@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..208cbe9 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx * approx - x) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import math\nfrom qbugs.sqrt import sqrt\n\ndef test_repro():\n    # sqrt(2, 0.01) should be ~1.4142; original code loops forever (or returns wrong value)\n    r = sqrt(2, 0.01)\n    assert math.isclose(r, math.sqrt(2), abs_tol=0.01), r\n",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx * approx - x) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n```\n\nThe bug: the loop compared `abs(x - approx)` instead of `abs(approx*approx - x)`, so it stopped when `approx` was near `x` (not near `sqrt(x)`), returning wrong results.",
+    "attempt": 1,
+    "tokens": 27987,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 265.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import math\nfrom qbugs.sqrt import sqrt\n\ndef test_repro():\n    # sqrt(2, 0.01) should be ~1.4142; original code loops forever (or returns wrong value)\n    r = sqrt(2, 0.01)\n    assert math.isclose(r, math.sqrt(2), abs_tol=0.01), r\n",
+      "rationale": "sqrt(2, 0.01) must return a value within epsilon of the true square root; the original buggy loop condition never terminates correctly for x > 1.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 61.14,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # sqrt(2, 0.01) should be ~1.4142; original code loops forever (or returns wrong value)\n>       r = sqrt(2, 0.01)\n\ntest_fa_check_0.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - Failed: Timeout (>60.0s) from pytest-...\n1 failed in 60.09s (0:01:00)\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import math, random\nfrom qbugs.sqrt import sqrt\n\ndef test_generalize():\n    random.seed(0)\n    xs = [1.0, 1.5, 2.0, 4.0, 9.0, 16.0, 100.0, 12345.0, 1e6]\n    xs += [random.uniform(1, 1000) for _ in range(5)]\n    for x in xs:\n        for eps in [1e-1, 1e-3, 1e-6]:\n            r = sqrt(x, eps)\n            assert abs(r - math.sqrt(x)) <= eps, (x, eps, r)\n",
+      "rationale": "Property: for many x >= 1 and epsilon > 0, sqrt(x, epsilon) must lie within epsilon of math.sqrt(x). Original code fails (infinite loop / wrong value) for x > 1.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 61.1,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        xs = [1.0, 1.5, 2.0, 4.0, 9.0, 16.0, 100.0, 12345.0, 1e6]\n        xs += [random.uniform(1, 1000) for _ in range(5)]\n        for x in xs:\n            for eps in [1e-1, 1e-3, 1e-6]:\n>               r = sqrt(x, eps)\n\ntest_fa_check_1.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.1\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - Failed: Timeout (>60.0s) from py...\n1 failed in 60.07s (0:01:00)\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import math\nfrom qbugs.sqrt import sqrt\n\ndef test_preserve():\n    # x = 1: original terminates and returns 1.0; fix must keep this correct\n    for eps in [1e-1, 1e-3, 1e-6]:\n        r = sqrt(1, eps)\n        assert abs(r - 1.0) <= eps, r\n",
+      "rationale": "Existing correct behavior at the boundary x = 1 (returns 1.0 within epsilon) must be preserved.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.96,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

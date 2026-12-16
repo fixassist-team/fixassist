@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n    assert rpn_eval([5.0, 3.0, '-']) == 2.0\n",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,11 +14,11 @@ def rpn_eval(tokens):\n     for token in tokens:\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n```\n\nThe bug: operands were popped in the wrong order. For non-commutative operators (`-`, `/`), `a - b` computed `second - first` instead of `first - second` (e.g. `[5.0, 3.0, '-']` returned `-2.0` instead of `2.0`). Swapping to `op(token, b, a)` fixes subtraction and division while leaving `+` and `*` unaffected.",
+    "attempt": 1,
+    "tokens": 32641,
+    "tool_calls": 9
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.19,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert 0.25 == 4.0\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.11,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 181.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n    assert rpn_eval([5.0, 3.0, '-']) == 2.0\n",
+      "rationale": "Docstring example and subtraction order show wrong operand order in the original code.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.48,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 0.25 == 4.0\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.93,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef ref(tokens):\n    stack = []\n    for t in tokens:\n        if isinstance(t, float):\n            stack.append(t)\n        else:\n            b = stack.pop(); a = stack.pop()\n            if t == '+': stack.append(a + b)\n            elif t == '-': stack.append(a - b)\n            elif t == '*': stack.append(a * b)\n            else: stack.append(a / b)\n    return stack.pop()\n\ndef test_generalize():\n    vals = [0.0, 1.0, 2.0, 3.5, -4.0, 100.0]\n    ops = ['+', '-', '*', '/']\n    for a in vals:\n        for b in vals:\n            for o in ops:\n                if o == '/' and b == 0.0:\n                    continue\n                assert rpn_eval([a, b, o]) == ref([a, b, o]), (a, b, o)\n    exprs = [\n        [1.0, 2.0, '+', 3.0, '*'],\n        [10.0, 4.0, '-', 2.0, '/'],\n        [2.0, 3.0, '*', 4.0, 5.0, '*', '+'],\n        [1.0, 2.0, 3.0, '-', '-'],\n        [8.0, 2.0, '/', 2.0, '/'],\n    ]\n    for e in exprs:\n        assert rpn_eval(e) == ref(e), e\n",
+      "rationale": "Differential oracle: rpn_eval must match an independent RPN evaluator over many operand/operator combinations, including non-commutative '-' and '/'.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.04,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        vals = [0.0, 1.0, 2.0, 3.5, -4.0, 100.0]\n        ops = ['+', '-', '*', '/']\n        for a in vals:\n            for b in vals:\n                for o in ops:\n                    if o == '/' and b == 0.0:\n                        continue\n>                   assert rpn_eval([a, b, o]) == ref([a, b, o]), (a, b, o)\nE                   AssertionError: (0.0, 1.0, '-')\nE                   assert 1.0 == -1.0\nE                    +  where 1.0 = rpn_eval([0.0, 1.0, '-'])\nE                    +  and   -1.0 = ref([0.0, 1.0, '-'])\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (0.0, 1.0, '-')\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.71,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_preserve():\n    assert rpn_eval([2.0, 3.0, '+']) == 5.0\n    assert rpn_eval([2.0, 3.0, '*']) == 6.0\n    assert rpn_eval([7.0]) == 7.0\n    assert rpn_eval([2.0, 2.0, '/']) == 1.0\n    assert rpn_eval([1.0, 2.0, '+', 3.0, '+']) == 6.0\n",
+      "rationale": "Commutative ops, single value, and chained expressions already work and must not change.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.88,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.18,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

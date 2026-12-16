@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_to_base",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_to_base",
+    "diff": "diff --git a/qbugs/to_base.py b/qbugs/to_base.py\nindex 2abfa6a..e5e3e85 100644\n--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -6,7 +6,7 @@ def to_base(num, b):\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n",
+    "test_code": "from qbugs.to_base import to_base\n\ndef test_repro():\n    assert to_base(31, 16) == '1F'\n    assert to_base(10, 2) == '1010'\n",
+    "rationale": "```diff\n--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -3,9 +3,9 @@ import string\n def to_base(num, b):\n     result = ''\n     alphabet = string.digits + string.ascii_uppercase\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n \n```\n</br>The bug: digits were appended in reverse order (least-significant digit first). The fix prepends each digit so the most-significant digit ends up first, e.g. `to_base(31, 16)` now correctly returns `'1F'` instead of `'F1'`.</br>",
+    "attempt": 1,
+    "tokens": 22579,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 227.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.to_base import to_base\n\ndef test_repro():\n    assert to_base(31, 16) == '1F'\n    assert to_base(10, 2) == '1010'\n",
+      "rationale": "Bug description example: to_base(31,16) should be '1F'; original code returns reversed digits.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.28,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert to_base(31, 16) == '1F'\nE       AssertionError: assert 'F1' == '1F'\nE         \nE         - 1F\nE         + F1\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'F1' == '1F'\n1 failed in 0.13s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.to_base import to_base\n\ndef ref(num, b):\n    digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'\n    out = ''\n    while num > 0:\n        out = digits[num % b] + out\n        num //= b\n    return out\n\ndef test_differential():\n    random.seed(0)\n    cases = [(n, b) for n in [1, 2, 35, 36, 100, 1000, 123456789] for b in [2, 8, 16, 36]]\n    cases += [(random.randint(1, 10**9), random.randint(2, 36)) for _ in range(50)]\n    for n, b in cases:\n        assert to_base(n, b) == ref(n, b), (n, b)\n",
+      "rationale": "Differential oracle against an independent base-conversion reference over many num/base inputs.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.22,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_differential _______________________________\n\n    def test_differential():\n        random.seed(0)\n        cases = [(n, b) for n in [1, 2, 35, 36, 100, 1000, 123456789] for b in [2, 8, 16, 36]]\n        cases += [(random.randint(1, 10**9), random.randint(2, 36)) for _ in range(50)]\n        for n, b in cases:\n>           assert to_base(n, b) == ref(n, b), (n, b)\nE           AssertionError: (2, 2)\nE           assert '01' == '10'\nE             \nE             - 10\nE             + 01\n\ntest_fa_check_1.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_differential - AssertionError: (2, 2)\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.to_base import to_base\n\ndef test_single_digit_and_base36():\n    # single-digit results are unaffected by the ordering bug\n    for n in range(1, 36):\n        assert to_base(n, 36) == '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n]\n    assert to_base(5, 10) == '5'\n    assert to_base(35, 36) == 'Z'\n",
+      "rationale": "Single-digit conversions (where reversal doesn't matter) must keep working.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.13,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

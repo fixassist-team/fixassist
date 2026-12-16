@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_levenshtein",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_levenshtein",
+    "diff": "diff --git a/qbugs/levenshtein.py b/qbugs/levenshtein.py\nindex ba5c682..bb9875e 100644\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,7 +3,7 @@ def levenshtein(source, target):\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n",
+    "test_code": "from qbugs.levenshtein import levenshtein\n\ndef test_repro():\n    assert levenshtein(\"electron\", \"neutron\") == 3\n    assert levenshtein(\"a\", \"a\") == 0\n",
+    "rationale": "```diff\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,11 +3,11 @@ def levenshtein(source, target):\n     if source == '' or target == '':\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n             levenshtein(source,     target[1:]),\n             levenshtein(source[1:], target[1:]),\n             levenshtein(source[1:], target)\n         )\n```\n\nThe bug: when the first characters match, the distance is the distance of the remaining suffixes — no edit is needed, so no `1 +`.",
+    "attempt": 1,
+    "tokens": 23122,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 173.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.levenshtein import levenshtein\n\ndef test_repro():\n    assert levenshtein(\"electron\", \"neutron\") == 3\n    assert levenshtein(\"a\", \"a\") == 0\n",
+      "rationale": "Docstring example: electron->neutron is 3; identical strings have distance 0. Original code adds 1 on matching chars, giving 8.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.94,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert levenshtein(\"electron\", \"neutron\") == 3\nE       AssertionError: assert 8 == 3\nE        +  where 8 = levenshtein('electron', 'neutron')\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 8 == 3\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.levenshtein import levenshtein\n\ndef ref(a, b):\n    # independent DP reference\n    m, n = len(a), len(b)\n    dp = [[0]*(n+1) for _ in range(m+1)]\n    for i in range(m+1): dp[i][0] = i\n    for j in range(n+1): dp[0][j] = j\n    for i in range(1, m+1):\n        for j in range(1, n+1):\n            dp[i][j] = min(dp[i-1][j]+1, dp[i][j-1]+1,\n                           dp[i-1][j-1] + (a[i-1] != b[j-1]))\n    return dp[m][n]\n\nCASES = [\n    (\"\", \"\"), (\"\", \"abc\"), (\"abc\", \"\"), (\"a\", \"a\"), (\"a\", \"b\"),\n    (\"kitten\", \"sitting\"), (\"electron\", \"neutron\"), (\"same\", \"same\"),\n    (\"flaw\", \"lawn\"), (\"saturday\", \"sunday\"), (\"x\", \"xxx\"),\n    (\"abcd\", \"abcd\"), (\"aa\", \"aaa\"), (\"abab\", \"baba\"),\n    (\"gumbo\", \"gambol\"), (\"\", \"x\"), (\"z\", \"\"),\n]\n\ndef test_differential():\n    for a, b in CASES:\n        assert levenshtein(a, b) == ref(a, b), (a, b)\n",
+      "rationale": "Differential oracle: levenshtein must equal an independent DP reference on many inputs, including empty, identical, and varied strings.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.24,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_differential _______________________________\n\n    def test_differential():\n        for a, b in CASES:\n>           assert levenshtein(a, b) == ref(a, b), (a, b)\nE           AssertionError: ('a', 'a')\nE           assert 1 == 0\nE            +  where 1 = levenshtein('a', 'a')\nE            +  and   0 = ref('a', 'a')\n\ntest_fa_check_1.py:25: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_differential - AssertionError: ('a', 'a')\n1 failed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.levenshtein import levenshtein\n\ndef test_preserve():\n    # behavior unaffected by the patch: empty-string cases and fully distinct chars\n    assert levenshtein(\"\", \"\") == 0\n    assert levenshtein(\"\", \"abc\") == 3\n    assert levenshtein(\"abc\", \"\") == 3\n    assert levenshtein(\"a\", \"b\") == 1\n    assert levenshtein(\"abc\", \"xyz\") == 3\n",
+      "rationale": "Empty-string and no-matching-character cases go through unchanged branches; the fix must not alter them.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.23,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..374f616 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,7 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n \n",
+    "test_code": "from qbugs.lcs_length import lcs_length\n\ndef test_repro():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n",
+    "rationale": "```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,7 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n```\n\nThe bug: the DP recurrence for longest common *substring* must extend the diagonal match (`dp[i-1, j-1]`), not `dp[i-1, j]`. With the wrong index, the count could carry over from a different column, producing incorrect (too large) lengths on some inputs.",
+    "attempt": 1,
+    "tokens": 25015,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 162.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.lcs_length import lcs_length\n\ndef test_repro():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n",
+      "rationale": "Docstring examples: longest common substring lengths are wrong on original code.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.37,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert lcs_length('witch', 'sandwich') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('witch', 'sandwich')\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 1 == 2\n1 failed in 0.05s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.lcs_length import lcs_length\n\ndef ref(s, t):\n    best = 0\n    for i in range(len(s)):\n        for j in range(len(t)):\n            k = 0\n            while i+k < len(s) and j+k < len(t) and s[i+k] == t[j+k]:\n                k += 1\n            best = max(best, k)\n    return best\n\ndef test_generalize():\n    random.seed(0)\n    cases = [(\"\", \"\"), (\"a\", \"\"), (\"\", \"a\"), (\"a\", \"a\"), (\"ab\", \"ba\"),\n             (\"aaaa\", \"aa\"), (\"abc\", \"abc\"), (\"xyz\", \"abc\")]\n    for _ in range(50):\n        cases.append((''.join(random.choice('ab') for _ in range(random.randint(0, 8))),\n                      ''.join(random.choice('ab') for _ in range(random.randint(0, 8)))))\n    for s, t in cases:\n        assert lcs_length(s, t) == ref(s, t), (s, t)\n",
+      "rationale": "Differential oracle: lcs_length must equal a brute-force longest common substring length over many inputs including empty, duplicates, and random binary strings.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.35,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [(\"\", \"\"), (\"a\", \"\"), (\"\", \"a\"), (\"a\", \"a\"), (\"ab\", \"ba\"),\n                 (\"aaaa\", \"aa\"), (\"abc\", \"abc\"), (\"xyz\", \"abc\")]\n        for _ in range(50):\n            cases.append((''.join(random.choice('ab') for _ in range(random.randint(0, 8))),\n                          ''.join(random.choice('ab') for _ in range(random.randint(0, 8)))))\n        for s, t in cases:\n>           assert lcs_length(s, t) == ref(s, t), (s, t)\nE           AssertionError: ('aaaa', 'aa')\nE           assert 4 == 2\nE            +  where 4 = lcs_length('aaaa', 'aa')\nE            +  and   2 = ref('aaaa', 'aa')\n\ntest_fa_check_1.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('aaaa', 'aa')\n1 failed in 0.07s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.lcs_length import lcs_length\n\ndef test_preserve():\n    assert lcs_length(\"\", \"\") == 0\n    assert lcs_length(\"abc\", \"\") == 0\n    assert lcs_length(\"\", \"abc\") == 0\n    assert lcs_length(\"abc\", \"xyz\") == 0\n    assert lcs_length(\"a\", \"a\") == 1\n    assert lcs_length(\"ab\", \"ba\") == 1\n",
+      "rationale": "Edge cases that already work (empty inputs, no common chars, single-char match) must remain unchanged.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.89,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\n\n\ndef test_report_import_and_summarize():\n    import mini_claim.report as report  # ImportError on original code\n\n    claim = Claim(\n        claim_id=\"C-1\",\n        policy_id=\"P-1\",\n        facility_id=\"BV-A\",\n        items=[LineItem(code=\"X\", description=\"\", amount=Decimal(\"100000\"), service_date=date(2024, 1, 10))],\n    )\n    policy = Policy(\n        policy_id=\"P-1\", holder=\"H\", start=date(2024, 1, 1), end=date(2024, 12, 31),\n        annual_limit=Decimal(\"100000000\"), copay_percent=Decimal(\"0\"),\n    )\n    s = report.summarize(claim, policy)\n    assert s[\"claim_id\"] == \"C-1\"\n    assert s[\"excluded_facility\"] is False\n",
+    "rationale": "```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n@@ -15,6 +15,6 @@ def summarize(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> dic\n     return {\n         \"claim_id\": claim.claim_id,\n         \"total\": format_vnd(total_cost(claim.items)),\n         \"payout\": format_vnd(compute_payout(claim, policy, used)),\n         \"excluded_facility\": excluded(claim.facility_id),\n     }\n```",
+    "attempt": 1,
+    "tokens": 80607,
+    "tool_calls": 16
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.14,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_report_import_and_summarize _______________________\n\n    def test_report_import_and_summarize():\n>       import mini_claim.report as report  # ImportError on original code\n\ntest_fixassist_agent.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_tsvjlmws/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_report_import_and_summarize - ImportErro...\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.36,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 367.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\n\n\ndef test_report_import_and_summarize():\n    import mini_claim.report as report  # ImportError on original code\n\n    claim = Claim(\n        claim_id=\"C-1\",\n        policy_id=\"P-1\",\n        facility_id=\"BV-A\",\n        items=[LineItem(code=\"X\", description=\"\", amount=Decimal(\"100000\"), service_date=date(2024, 1, 10))],\n    )\n    policy = Policy(\n        policy_id=\"P-1\", holder=\"H\", start=date(2024, 1, 1), end=date(2024, 12, 31),\n        annual_limit=Decimal(\"100000000\"), copay_percent=Decimal(\"0\"),\n    )\n    s = report.summarize(claim, policy)\n    assert s[\"claim_id\"] == \"C-1\"\n    assert s[\"excluded_facility\"] is False\n",
+      "rationale": "Bug: importing mini_claim.report raises ImportError (wrong name is_excluded_facility). After the fix, report imports and summarize works, returning excluded_facility=False for a non-excluded facility.",
+      "target": "mini_claim.report",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.44,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_report_import_and_summarize _______________________\n\n    def test_report_import_and_summarize():\n>       import mini_claim.report as report  # ImportError on original code\n\ntest_fa_check_0.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_6y9b5h7e/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_report_import_and_summarize - ImportError: ca...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.91,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout, is_facility_excluded\nfrom mini_claim.money import format_vnd\nfrom mini_claim.policy import Policy\n\n\ndef test_summarize_matches_reference():\n    import mini_claim.report as report\n\n    policy = Policy(\n        policy_id=\"P-1\", holder=\"H\", start=date(2024, 1, 1), end=date(2024, 12, 31),\n        annual_limit=Decimal(\"50000000\"), copay_percent=Decimal(\"10\"),\n    )\n    facilities = [\"BV-X01\", \"bv-x01\", \" BV-X01 \", \"PK-Z99\", \"BV-A\", \"bv-a\", \"\", \"PK-z 99\", \"HOSP-1\", \"bv x01\"]\n    for i, fac in enumerate(facilities):\n        claim = Claim(\n            claim_id=f\"C-{i}\",\n            policy_id=\"P-1\",\n            facility_id=fac,\n            items=[\n                LineItem(code=\"X\", description=\"\", amount=Decimal(\"1000000\"), service_date=date(2024, 6, 1)),\n                LineItem(code=\"Y\", description=\"\", amount=Decimal(\"250000\"), service_date=date(2024, 7, 15), quantity=2),\n            ],\n        )\n        s = report.summarize(claim, policy, used=Decimal(\"1000000\"))\n        assert s[\"excluded_facility\"] == is_facility_excluded(fac), fac\n        assert s[\"payout\"] == format_vnd(compute_payout(claim, policy, Decimal(\"1000000\"))), fac\n",
+      "rationale": "Differential: over many facility ids (excluded, case/whitespace variants, non-excluded, empty), summarize's excluded_facility must equal is_facility_excluded and payout must equal format_vnd(compute_payout). Fails on original (ImportError); blocks overfit fixes.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.14,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_summarize_matches_reference _______________________\n\n    def test_summarize_matches_reference():\n>       import mini_claim.report as report\n\ntest_fa_check_1.py:11: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    \"\"\"Báo cáo tóm tắt hồ sơ.\"\"\"\n    from __future__ import annotations\n    \n    from decimal import Decimal\n    \n    from mini_claim.claims import Claim, total_cost\n    from mini_claim.eligibility import compute_payout\n>   from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_6y9b5h7e/mini_claim/eligibility.py)\n\nmini_claim/report.py:8: ImportError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_summarize_matches_reference - ImportError: ca...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.06,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout, is_facility_excluded\nfrom mini_claim.policy import Policy\n\n\ndef test_eligibility_unchanged():\n    assert is_facility_excluded(\"BV-X01\") is True\n    assert is_facility_excluded(\"pk-z99 \") is True\n    assert is_facility_excluded(\"BV-A\") is False\n    policy = Policy(\n        policy_id=\"P\", holder=\"H\", start=date(2024, 1, 1), end=date(2024, 12, 31),\n        annual_limit=Decimal(\"1000000\"), copay_percent=Decimal(\"20\"),\n    )\n    claim = Claim(\"C\", \"P\", \"BV-X01\", [LineItem(\"X\", \"\", Decimal(\"100000\"), date(2024, 5, 1))])\n    assert compute_payout(claim, policy) == Decimal(\"0\")\n    claim2 = Claim(\"C2\", \"P\", \"BV-B\", [LineItem(\"X\", \"\", Decimal(\"100000\"), date(2024, 5, 1))])\n    assert compute_payout(claim2, policy) == Decimal(\"80000\")\n",
+      "rationale": "The fix only corrects the import name in report.py; eligibility behavior (is_facility_excluded case/whitespace handling, compute_payout with excluded facility and copay) must remain unchanged. Passes on original code.",
+      "target": "mini_claim.eligibility",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.88,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.11,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

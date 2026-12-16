@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_gcd",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_gcd",
+    "diff": "diff --git a/qbugs/gcd.py b/qbugs/gcd.py\nindex d0a6618..c1cebd7 100644\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -2,7 +2,7 @@ def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n \n \n \"\"\"\n",
+    "test_code": "from qbugs.gcd import gcd\n\ndef test_repro():\n    assert gcd(35, 21) == 7\n",
+    "rationale": "```diff\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -1,6 +1,6 @@\n def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n```\n\nThe bug: the recursive call swapped the arguments. It should be `gcd(b, a % b)` (Euclid's algorithm), not `gcd(a % b, b)`, which never reduces the problem and recurses forever (or returns wrong results) whenever `a % b != 0`.",
+    "attempt": 1,
+    "tokens": 32501,
+    "tool_calls": 10
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 181.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.gcd import gcd\n\ndef test_repro():\n    assert gcd(35, 21) == 7\n",
+      "rationale": "Docstring example: gcd(35,21) should be 7; original code recurses infinitely.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.99,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert gcd(35, 21) == 7\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - RecursionError: maximum recursion dep...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import math\nfrom qbugs.gcd import gcd\n\ndef test_generalize():\n    for a in range(0, 30):\n        for b in range(0, 30):\n            assert gcd(a, b) == math.gcd(a, b)\n",
+      "rationale": "Differential oracle against math.gcd over many nonnegative inputs.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.98,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        for a in range(0, 30):\n            for b in range(0, 30):\n>               assert gcd(a, b) == math.gcd(a, b)\n\ntest_fa_check_1.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - RecursionError: maximum recursio...\n1 failed in 0.06s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.gcd import gcd\n\ndef test_preserve():\n    assert gcd(0, 0) == 0\n    assert gcd(5, 0) == 5\n    assert gcd(123456, 0) == 123456\n",
+      "rationale": "b==0 base cases already correct and must remain unchanged.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.18,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

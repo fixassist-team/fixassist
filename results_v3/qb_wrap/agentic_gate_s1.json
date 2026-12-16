@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..875db7c 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -2,11 +2,12 @@ def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\n",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,11 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    lines.append(text)\n     return lines\n \n \"\"\"\n```\n\nThe bug: the remaining text (length ≤ cols) after the loop was never appended, so the concatenation of the returned lines didn't reconstruct the original text. Additionally, when the only space found was at index 0, the loop would append an empty line forever (infinite loop); treating that like the no-space case avoids it.",
+    "attempt": 1,
+    "tokens": 59927,
+    "tool_calls": 12
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.11,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\nE       AssertionError: assert ['hello'] == ['hello', ' world']\nE         \nE         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert ['hello']...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.07,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 422.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.wrap import wrap\n\ndef test_repro():\n    assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\n",
+      "rationale": "Original code drops the final remaining text after the loop; fixed code appends it.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.1,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert wrap(\"hello world\", 10) == [\"hello\", \" world\"]\nE       AssertionError: assert ['hello'] == ['hello', ' world']\nE         \nE         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert ['hello'] == [...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.2,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.wrap import wrap\nimport random\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        (\"hello world\", 10),\n        (\"a b c d e f g h\", 3),\n        (\"\", 5),\n        (\"short\", 10),\n        (\"exactlyten\", 10),\n        (\"eleven chars\", 11),\n        (\"nospacesatalllongtext\", 6),\n        (\"  leading spaces here\", 7),\n        (\"trailing spaces   \", 5),\n        (\"word  double  spaces  wrap\", 8),\n        (\"x\" * 25, 5),\n    ]\n    for _ in range(30):\n        n = random.randint(0, 40)\n        text = \"\".join(random.choice(\"ab   c\") for _ in range(n))\n        cols = random.randint(1, 12)\n        cases.append((text, cols))\n    for text, cols in cases:\n        result = wrap(text, cols)\n        assert isinstance(result, list)\n        assert \"\".join(result) == text, (text, cols, result)\n        assert all(len(line) <= cols for line in result), (text, cols, result)\n",
+      "rationale": "Core spec invariants over many inputs: concatenation of lines equals the original text and every line is at most cols wide. The buggy code drops the final remainder (and can loop forever on leading-space inputs), violating these.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.97,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            (\"hello world\", 10),\n            (\"a b c d e f g h\", 3),\n            (\"\", 5),\n            (\"short\", 10),\n            (\"exactlyten\", 10),\n            (\"eleven chars\", 11),\n            (\"nospacesatalllongtext\", 6),\n            (\"  leading spaces here\", 7),\n            (\"trailing spaces   \", 5),\n            (\"word  double  spaces  wrap\", 8),\n            (\"x\" * 25, 5),\n        ]\n        for _ in range(30):\n            n = random.randint(0, 40)\n            text = \"\".join(random.choice(\"ab   c\") for _ in range(n))\n            cols = random.randint(1, 12)\n            cases.append((text, cols))\n        for text, cols in cases:\n            result = wrap(text, cols)\n            assert isinstance(result, list)\n>           assert \"\".join(result) == text, (text, cols, result)\nE           AssertionError: ('hello world', 10, ['hello'])\nE           assert 'hello' == 'hello world'\nE             \nE             - hello world\nE             + hello\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('hello world', ...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.02,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.wrap import wrap\n\ndef test_preserve_prefix_lines():\n    assert wrap(\"abcdefgh ij\", 4)[:2] == [\"abcd\", \"efgh\"]\n    assert wrap(\"aaaabbbb ccc\", 4)[:2] == [\"aaaa\", \"bbbb\"]\n    assert wrap(\"abcdefg h\", 3)[:2] == [\"abc\", \"def\"]\n\ndef test_preserve_no_mutation():\n    t = \"abcdefgh ij\"\n    wrap(t, 4)\n    assert t == \"abcdefgh ij\"\n",
+      "rationale": "Lines produced by the wrapping loop (word-boundary and hard-cut cases) must be unchanged by the fix, and the input string must not be mutated.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.0,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.88,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

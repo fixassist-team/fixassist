@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..e92cdc1 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,8 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        normalized = _norm_code(code)\n+        return any(_norm_code(excluded) == normalized for excluded in self.excluded_services)\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_repro():\n    p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\"])\n    assert p.is_service_excluded(\"xn01\") is True\n",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -31,9 +31,10 @@\n     def covers(self, service_date: date) -> bool:\n         \"\"\"Hợp đồng có hiệu lực vào ngày service_date không.\"\"\"\n         return is_within_coverage(self.start, self.end, service_date)\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        normalized = _norm_code(code)\n+        return any(_norm_code(excluded) == normalized for excluded in self.excluded_services)\n \n \n def load_policy(d: dict) -> Policy:\n```\n\n**Giải thích:** `is_service_excluded` so sánh chuỗi trực tiếp, nên mã dịch vụ `'xn01'` (thường) không khớp với mục loại trừ `'XN01'` trong hợp đồng, khiến dịch vụ vẫn được chi trả. Cách sửa chuẩn hóa cả hai phía bằng `_norm_code` (bỏ khoảng trắng, chuyển hoa) trước khi so sánh, đúng như docstring mô tả. Chữ ký hàm giữ nguyên nên không ảnh hưởng tới `eligibility.py`.",
+    "attempt": 1,
+    "tokens": 36299,
+    "tool_calls": 12
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.13,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\"])\n>       assert p.is_service_excluded(\"xn01\") is True\nE       AssertionError: assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('1000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert False is ...\n1 failed in 0.06s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.32,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.09s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 182.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_repro():\n    p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\"])\n    assert p.is_service_excluded(\"xn01\") is True\n",
+      "rationale": "Bug: service 'xn01' should be excluded when contract excludes 'XN01' (case-insensitive). Original code does exact match, so returns False.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.15,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\"])\n>       assert p.is_service_excluded(\"xn01\") is True\nE       AssertionError: assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('1000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert False is True\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.99,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_generalize():\n    p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\", \"ct scan\", \"MRI\"])\n    # exclusion must be case/whitespace-insensitive per docstring, over many variants\n    for ex in p.excluded_services:\n        for variant in [ex, ex.lower(), ex.upper(), \" \" + ex, ex + \" \", ex.replace(\" \", \"  \")]:\n            assert p.is_service_excluded(variant) is True, (ex, variant)\n    # non-excluded codes stay not excluded\n    for code in [\"XN02\", \"xn02\", \"CT\", \"mri2\", \"\", \"xn0\"]:\n        assert p.is_service_excluded(code) is False, code\n",
+      "rationale": "Property: exclusion matching is case-insensitive and whitespace-insensitive for many excluded codes and variants; codes not in the list are not excluded.",
+      "target": "",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.01,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\", \"ct scan\", \"MRI\"])\n        # exclusion must be case/whitespace-insensitive per docstring, over many variants\n        for ex in p.excluded_services:\n            for variant in [ex, ex.lower(), ex.upper(), \" \" + ex, ex + \" \", ex.replace(\" \", \"  \")]:\n>               assert p.is_service_excluded(variant) is True, (ex, variant)\nE               AssertionError: ('XN01', 'xn01')\nE               assert False is True\nE                +  where False = is_service_excluded('xn01')\nE                +    where is_service_excluded = Policy(policy_id='P1', holder='H', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('1000'), copay_percent=Decimal('20'), excluded_services=['XN01', 'ct scan', 'MRI']).is_service_excluded\n\ntest_fa_check_1.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('XN01', 'xn01')\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.03,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_preserve():\n    p = Policy(\"P1\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"20\"), [\"XN01\", \"CT\"])\n    assert p.is_service_excluded(\"XN01\") is True\n    assert p.is_service_excluded(\"CT\") is True\n    assert p.is_service_excluded(\"XN02\") is False\n    assert p.is_service_excluded(\"\") is False\n    p2 = Policy(\"P2\", \"H\", date(2024,1,1), date(2024,12,31), Decimal(\"1000\"), Decimal(\"0\"), [])\n    assert p2.is_service_excluded(\"XN01\") is False\n    p3 = load_policy({\"policy_id\": \"P3\", \"holder\": \"H\", \"start\": \"2024-01-01\", \"end\": \"2024-12-31\", \"annual_limit\": \"1000\"})\n    assert p3.excluded_services == []\n    assert p3.is_service_excluded(\"XN01\") is False\n",
+      "rationale": "Exact-match exclusions, non-excluded codes, empty exclusion lists, and load_policy defaults must keep working.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.94,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.33,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}
