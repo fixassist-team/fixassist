@@ -1,7 +1,9 @@
 """Owner #6.  python eval/make_tables.py results/ [--engine agentic] > tables.md
 
 Sinh MỌI bảng kết quả từ file JSON thô, không gõ tay số (theo góp ý đánh giá):
-  (1) Bảng tóm tắt mỗi engine/mode: fix%, precision đề xuất, chấp nhận sai, từ chối sai (+ Wilson 95%).
+  (1) Bảng tóm tắt mỗi engine/mode: fix%, độ chính xác đề xuất P(đúng|đề xuất),
+      chấp nhận sai P(đề xuất|sai) = tỉ lệ bản vá sai lọt qua, từ chối sai P(không đề xuất|đúng) (+ Wilson 95%).
+      Lưu ý: "chấp nhận sai" KHÔNG phải 1 − độ chính xác; mẫu số là số lượt sai, không phải số lượt đề xuất.
   (2) So sánh GHÉP CẶP giữa các mode theo (bug, seed) bằng kiểm định McNemar — thay cho việc
       lấy hiệu hai tỉ lệ tổng (vốn chỉ là nhiễu lấy mẫu khi cổng không đổi bản vá).
 
@@ -68,7 +70,7 @@ def summary_table(rows):
     g = defaultdict(list)
     for r in rows:
         g[(bench_of(r["bug_id"]), r["mode"])].append(r)
-    out = ["| benchmark | mode | fix% [CI] | precision đề xuất | chấp nhận sai | từ chối sai |",
+    out = ["| benchmark | mode | fix% [CI] | độ chính xác đề xuất P(đúng∣đề xuất) | chấp nhận sai P(đề xuất∣sai) | từ chối sai P(không đề xuất∣đúng) |",
            "|---|---|---|---|---|---|"]
     for (bench, mode), rs in sorted(g.items()):
         n = len(rs); nf = sum(1 for r in rs if r["fixed"]); nw = n - nf
