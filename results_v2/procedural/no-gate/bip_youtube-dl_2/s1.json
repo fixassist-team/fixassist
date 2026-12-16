@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "diff --git a/youtube_dl/extractor/common.py b/youtube_dl/extractor/common.py\nindex 3b79b8cb4..6d9225681 100644\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -2007,16 +2007,9 @@ class InfoExtractor(object):\n                                     f['url'] = initialization_url\n                                 f['fragments'].append({location_key(initialization_url): initialization_url})\n                             f['fragments'].extend(representation_ms_info['fragments'])\n-                        try:\n-                            existing_format = next(\n-                                fo for fo in formats\n-                                if fo['format_id'] == representation_id)\n-                        except StopIteration:\n-                            full_info = formats_dict.get(representation_id, {}).copy()\n-                            full_info.update(f)\n-                            formats.append(full_info)\n-                        else:\n-                            existing_format.update(f)\n+                        full_info = formats_dict.get(representation_id, {}).copy()\n+                        full_info.update(f)\n+                        formats.append(full_info)\n                     else:\n                         self.report_warning('Unknown MIME type %s in DASH manifest' % mime_type)\n         return formats\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom xml.etree import ElementTree as ET\n\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass _FakeDownloader(object):\n    params = {}\n\n    def report_warning(self, msg):\n        pass\n\n    def to_screen(self, msg):\n        pass\n\n\ndef test_mpd_duplicate_representation_ids_keep_separate_formats():\n    ie = InfoExtractor()\n    ie._downloader = _FakeDownloader()\n\n    mpd_doc = ET.fromstring(\n        '<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\"'\n        ' mediaPresentationDuration=\"PT10S\">'\n        '<Period>'\n        '<AdaptationSet mimeType=\"video/mp4\">'\n        '<Representation id=\"vid\" bandwidth=\"100000\" width=\"640\"'\n        ' height=\"360\" codecs=\"avc1.4d401f\"/>'\n        '<Representation id=\"vid\" bandwidth=\"200000\" width=\"1280\"'\n        ' height=\"720\" codecs=\"avc1.4d401f\"/>'\n        '</AdaptationSet>'\n        '</Period>'\n        '</MPD>')\n\n    formats = ie._parse_mpd_formats(mpd_doc)\n\n    # Two Representations sharing the same @id must yield two formats\n    assert len(formats) == 2\n    assert sorted(f['height'] for f in formats) == [360, 720]\n    assert sorted(f['tbr'] for f in formats) == [100.0, 200.0]\n",
+    "rationale": "**Phân tích:** Trong `_parse_mpd_formats`, khi hai Representation có cùng `@id`, khối `try/next(...)` tìm format đã có theo `format_id == representation_id` và gộp (`existing_format.update(f)`) thay vì thêm format mới → mất format. Mong đợi: mỗi Representation là một format riêng. Sửa: luôn append format mới (vẫn giữ merge `formats_dict` cho representation_id).\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom xml.etree import ElementTree as ET\n\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass _FakeDownloader(object):\n    params = {}\n\n    def report_warning(self, msg):\n        pass\n\n    def to_screen(self, msg):\n        pass\n\n\ndef test_mpd_duplicate_representation_ids_keep_separate_formats():\n    ie = InfoExtractor()\n    ie._downloader = _FakeDownloader()\n\n    mpd_doc = ET.fromstring(\n        '<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\"'\n        ' mediaPresentationDuration=\"PT10S\">'\n        '<Period>'\n        '<AdaptationSet mimeType=\"video/mp4\">'\n        '<Representation id=\"vid\" bandwidth=\"100000\" width=\"640\"'\n        ' height=\"360\" codecs=\"avc1.4d401f\"/>'\n        '<Representation id=\"vid\" bandwidth=\"200000\" width=\"1280\"'\n        ' height=\"720\" codecs=\"avc1.4d401f\"/>'\n        '</AdaptationSet>'\n        '</Period>'\n        '</MPD>')\n\n    formats = ie._parse_mpd_formats(mpd_doc)\n\n    # Two Representations sharing the same @id must yield two formats\n    assert len(formats) == 2\n    assert sorted(f['height'] for f in formats) == [360, 720]\n    assert sorted(f['tbr'] for f in formats) == [100.0, 200.0]\n```\n\n```diff\n--- a/youtube_dl/extractor/common.py\n+++ b/youtube_dl/extractor/common.py\n@@ -1769,19 +1769,16 @@\n                         if 'fragments' in representation_ms_info:\n                             f.update({\n                                 'fragment_base_url': base_url,\n                                 'fragments': [],\n                                 'protocol': 'http_dash_segments',\n                            ",
+    "attempt": 1,
+    "tokens": 29574,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 22.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

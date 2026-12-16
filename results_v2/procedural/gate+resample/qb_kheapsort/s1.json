@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_kheapsort",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_kheapsort",
+    "diff": "diff --git a/qbugs/kheapsort.py b/qbugs/kheapsort.py\nindex 967926d..9305549 100644\n--- a/qbugs/kheapsort.py\n+++ b/qbugs/kheapsort.py\n@@ -1,10 +1,10 @@\n def kheapsort(arr, k):\n     import heapq\n \n-    heap = arr[:k]\n+    heap = arr[:k+1]\n     heapq.heapify(heap)\n \n-    for x in arr:\n+    for x in arr[k+1:]:\n         yield heapq.heappushpop(heap, x)\n \n     while heap:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.kheapsort import kheapsort\n\n\ndef test_kheapsort_no_duplicates():\n    assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\n\n\ndef test_kheapsort_reversed():\n    assert list(kheapsort([5, 4, 3, 2, 1], 4)) == [1, 2, 3, 4, 5]\n",
+    "rationale": "Lỗi: heap khởi tạo với arr[:k] nhưng vòng lặp pushpop lại duyệt từ arr[0], khiến k phần tử đầu bị xử lý 2 lần (trùng lặp) và thiếu phần tử cuối. Sửa: duyệt từ arr[k:].\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.kheapsort import kheapsort\n\n\ndef test_kheapsort_no_duplicates():\n    assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\n\n\ndef test_kheapsort_reversed():\n    assert list(kheapsort([5, 4, 3, 2, 1], 4)) == [1, 2, 3, 4, 5]\n```\n\n```diff\n--- a/qbugs/kheapsort.py\n+++ b/qbugs/kheapsort.py\n@@ -1,11 +1,11 @@\n def kheapsort(arr, k):\n     import heapq\n \n-    heap = arr[:k]\n+    heap = arr[:k+1]\n     heapq.heapify(heap)\n \n-    for x in arr:\n+    for x in arr[k+1:]:\n         yield heapq.heappushpop(heap, x)\n \n     while heap:\n         yield heapq.heappop(heap)\n```\n\nLưu ý: heap cần chứa k+1 phần tử đầu (k phần tử có thể đứng trước phần tử nhỏ nhất), và vòng lặp duyệt phần còn lại arr[k+1:].",
+    "attempt": 1,
+    "tokens": 1689,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_kheapsort_no_duplicates _________________________\n\n    def test_kheapsort_no_duplicates():\n>       assert list(kheapsort([3, 2, 1, 5, 4], 2)) == [1, 2, 3, 4, 5]\nE       assert [2, 2, 1, 3, 3, 4, ...] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: 2 != 1\nE         Left contains 2 more items, first extra item: 4\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:6: AssertionError\n___________________________ test_kheapsort_reversed ____________________________\n\n    def test_kheapsort_reversed():\n>       assert list(kheapsort([5, 4, 3, 2, 1], 4)) == [1, 2, 3, 4, 5]\nE       assert [2, 3, 3, 2, 1, 4, ...] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: 2 != 1\nE         Left contains 4 more items, first extra item: 4\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_kheapsort_no_duplicates - assert [2, 2, ...\nFAILED test_fixassist_agent.py::test_kheapsort_reversed - assert [2, 3, 3, 2,...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 4.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

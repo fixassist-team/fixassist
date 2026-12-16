@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 027d12785..462aebd07 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2574,8 +2574,8 @@ def _match_one(filter_part, dct):\n         return op(actual_value, comparison_value)\n \n     UNARY_OPERATORS = {\n-        '': lambda v: v is not None,\n-        '!': lambda v: v is None,\n+        '': lambda v: v is not None and v is not False,\n+        '!': lambda v: v is None or v is False,\n     }\n     operator_rex = re.compile(r'''(?x)\\s*\n         (?P<op>%s)\\s*(?P<key>[a-z_]+)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import match_str\n\n\ndef test_match_str_boolean_field():\n    # 'is_live' phải KHÔNG khớp khi is_live=False\n    assert match_str('is_live', {'is_live': False}) is False\n    # '!is_live' phải khớp khi is_live=False\n    assert match_str('!is_live', {'is_live': False}) is True\n    # hành vi đúng với True và None giữ nguyên\n    assert match_str('is_live', {'is_live': True}) is True\n    assert match_str('!is_live', {'is_live': True}) is False\n    assert match_str('is_live', {}) is False\n    assert match_str('!is_live', {}) is True\n",
+    "rationale": "Vấn đề: trong `_match_one`, toán tử đơn nguyên `''` dùng `v is not None` nên `is_live=False` vẫn khớp; `'!'` dùng `v is None` nên `!is_live` không khớp khi False. Mong đợi: giá trị False phải được coi như \"không có\". Sửa 2 lambda.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import match_str\n\n\ndef test_match_str_boolean_field():\n    # 'is_live' phải KHÔNG khớp khi is_live=False\n    assert match_str('is_live', {'is_live': False}) is False\n    # '!is_live' phải khớp khi is_live=False\n    assert match_str('!is_live', {'is_live': False}) is True\n    # hành vi đúng với True và None giữ nguyên\n    assert match_str('is_live', {'is_live': True}) is True\n    assert match_str('!is_live', {'is_live': True}) is False\n    assert match_str('is_live', {}) is False\n    assert match_str('!is_live', {}) is True\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1946,8 +1946,8 @@ def _match_one(filter_part, dct):\n \n     UNARY_OPERATORS = {\n-        '': lambda v: v is not None,\n-        '!': lambda v: v is None,\n+        '': lambda v: v is not None and v is not False,\n+        '!': lambda v: v is None or v is False,\n     }\n     operator_rex = re.compile(r'''(?x)\\s*\n         (?P<op>%s)\\s*(?P<key>[a-z_]+)\n```\n",
+    "attempt": 1,
+    "tokens": 35227,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

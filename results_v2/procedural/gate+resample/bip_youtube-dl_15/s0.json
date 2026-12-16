@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_15",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_15",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 386897a85..0db70f90a 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2261,6 +2261,9 @@ def js_to_json(code):\n                 i = int(im.group(1), base)\n                 return '\"%d\":' % i if v.endswith(':') else '%d' % i\n \n+        if re.match(r'-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$', v):\n+            return v\n+\n         return '\"%s\"' % v\n \n     return re.sub(r'''(?sx)\n@@ -2269,7 +2272,8 @@ def js_to_json(code):\n         {comment}|,(?={skip}[\\]}}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n-        [0-9]+(?={skip}:)\n+        [0-9]+(?={skip}:)|\n+        -?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\n         '''.format(comment=COMMENT_RE, skip=SKIP_RE), fix_kv, code)\n \n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_exponent_floats():\n    code = '{\"a\": -3.885780586188048e-16, \"b\": 4.2e1}'\n    assert json.loads(js_to_json(code)) == {\n        'a': -3.885780586188048e-16,\n        'b': 42.0,\n    }\n",
+    "rationale": "## Phân tích\n\nVới `{\"a\": -3.885780586188048e-16}`, regex trong `js_to_json` không có nhánh nào khớp số thực có mũ: phần `3.885780586188048` không được thay (không có `:` theo sau), rồi chữ `e` bị nhánh `[a-zA-Z_][.a-zA-Z_0-9]*` khớp và bọc thành `\"e\"`, cho ra `-3.885780586188048\"e\"-16` → JSON không hợp lệ. Tương tự `4.2e1` → `4.2\"e\"1`. Cần thêm nhánh regex nhận diện số thực (có thể có dấu, phần thập phân, phần mũ) và để `fix_kv` trả nguyên giá trị đó.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_exponent_floats():\n    code = '{\"a\": -3.885780586188048e-16, \"b\": 4.2e1}'\n    assert json.loads(js_to_json(code)) == {\n        'a': -3.885780586188048e-16,\n        'b': 42.0,\n    }\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2668,10 +2668,13 @@\n         for regex, base in INTEGER_TABLE:\n             im = re.match(regex, v)\n             if im:\n                 i = int(im.group(1), base)\n                 return '\"%d\":' % i if v.endswith(':') else '%d' % i\n \n+        if re.match(r'-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$', v):\n+            return v\n+\n         return '\"%s\"' % v\n \n     return re.sub(r'''(?sx)\n@@ -2681,7 +2684,8 @@\n         {comment}|,(?={skip}[\\]}}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:{skip}:)?|\n-        [0-9]+(?={skip}:)\n+        [0-9]+(?={skip}:)|\n+        -?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\n         '''.format(comment=COMMENT_RE, skip=SKIP_RE), fix_kv, code)\n```\n\nGiải thích patch: nhánh regex mới (đặt sau nhánh `[0-9]+(?={skip}:)` để không ảnh hưởng khóa nguyên) khớp trọn số thực dạng `-3.885780586188048e-16` hay `4.2e1`, và `fix_kv` trả lại nguyên văn chuỗi số đó (đã là JSON hợp lệ), thay vì để chữ `e` rơi vào nhánh identifier bị bọc thành `\"e\"`.",
+    "attempt": 1,
+    "tokens": 38770,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.87,
+        "log_tail": "decoder.JSONDecoder object at 0x7f0fb4fb3d00>\ns = '{\"a\": -3.885780586188048\"e\"-16, \"b\": 4.2\"e1\"}', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n>           obj, end = self.scan_once(s, idx)\nE           json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 25 (char 24)\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:353: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_jzmx2bvt/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_jzmx2bvt/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_js_to_json_exponent_floats - json.decode...\n1 failed, 2 warnings in 0.70s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.84,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_1643aomx/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_1643aomx/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.66s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 39.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

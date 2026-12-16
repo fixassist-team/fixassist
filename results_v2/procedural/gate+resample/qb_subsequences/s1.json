@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_subsequences",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_subsequences",
+    "diff": "diff --git a/qbugs/subsequences.py b/qbugs/subsequences.py\nindex 53b119f..f74075d 100644\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,9 +1,9 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 2):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n",
+    "test_code": "from qbugs.subsequences import subsequences\n\n\ndef test_subsequences_example():\n    assert subsequences(a=1, b=5, k=3) == [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [2, 4, 5], [3, 4, 5]]\n\n\ndef test_subsequences_k_equals_range():\n    assert subsequences(a=1, b=3, k=3) == [[1, 2, 3]]\n",
+    "rationale": "Vòng lặp `range(a, b + 1 - k)` bỏ mất giá trị cuối: với a=1,b=5,k=3, i chỉ chạy tới 3 nên thiếu [3,4,5]. Ngoài ra k=0 trả về [] thay vì [[]], làm đệ quy sinh sai (mất các chuỗi kết thúc đúng). Cần range(a, b - k + 2) và base case k==0 → [[]].\n\n```python\nfrom qbugs.subsequences import subsequences\n\n\ndef test_subsequences_example():\n    assert subsequences(a=1, b=5, k=3) == [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [2, 4, 5], [3, 4, 5]]\n\n\ndef test_subsequences_k_equals_range():\n    assert subsequences(a=1, b=3, k=3) == [[1, 2, 3]]\n```\n\n```diff\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -1,12 +1,12 @@\n def subsequences(a, b, k):\n     if k == 0:\n-        return []\n+        return [[]]\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 2):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n \n     return ret\n```\n\nLưu ý: kết quả mong đợi trong docstring ví dụ `[[1,2,3],[1,2,4],[1,3,4],[2,3,4]]` thực ra thiếu `[2,4,5]` và `[3,4,5]` — theo mô tả \"all length-k ascending sequences in range(a,b)\" thì phải đủ 6 chuỗi, test trên assert theo mô tả.",
+    "attempt": 1,
+    "tokens": 4944,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n__________________________ test_subsequences_example ___________________________\n\n    def test_subsequences_example():\n>       assert subsequences(a=1, b=5, k=3) == [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [2, 4, 5], [3, 4, 5]]\nE       assert [] == [[1, 2, 3], [...5], [3, 4, 5]]\nE         \nE         Right contains 6 more items, first extra item: [1, 2, 3]\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:5: AssertionError\n_______________________ test_subsequences_k_equals_range _______________________\n\n    def test_subsequences_k_equals_range():\n>       assert subsequences(a=1, b=3, k=3) == [[1, 2, 3]]\nE       assert [] == [[1, 2, 3]]\nE         \nE         Right contains one more item: [1, 2, 3]\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_subsequences_example - assert [] == [[1,...\nFAILED test_fixassist_agent.py::test_subsequences_k_equals_range - assert [] ...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n__________________________ test_subsequences_example ___________________________\n\n    def test_subsequences_example():\n>       assert subsequences(a=1, b=5, k=3) == [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [2, 4, 5], [3, 4, 5]]\nE       assert [[1, 2, 3], [...1, 4, 5], ...] == [[1, 2, 3], [...5], [3, 4, 5]]\nE         \nE         At index 2 diff: [1, 2, 5] != [1, 3, 4]\nE         Left contains 4 more items, first extra item: [2, 3, 4]\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_subsequences_example - assert [[1, 2, 3]...\n1 failed, 1 passed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n      [100%]\n=================================== FAILURES ===================================\n__________________________ test_subsequences_example ___________________________\n\n    def test_subsequences_example():\n>       assert subsequences(a=1, b=5, k=3) == [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [2, 4, 5], [3, 4, 5]]\nE       assert [[1, 2, 3], [...1, 4, 5], ...] == [[1, 2, 3], [...5], [3, 4, 5]]\nE         \nE         At index 2 diff: [1, 2, 5] != [1, 3, 4]\nE         Left contains 4 more items, first extra item: [2, 3, 4]\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_subsequences_example - assert [[1, 2, 3]...\n1 failed, 1 passed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 14.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

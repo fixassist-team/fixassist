@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,9 +14,9 @@\n     for token in tokens:\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,9 +14,9 @@\n     for token in tokens:\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n```",
+    "attempt": 1,
+    "tokens": 27392,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 12.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_repro():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n",
+      "rationale": "Docstring example: (3+5)/2 = 4.0; original code computes operands in wrong order for non-commutative ops.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 0.25 == 4.0\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.rpn_eval import rpn_eval\n\ndef _ref(tokens):\n    st = []\n    for t in tokens:\n        if isinstance(t, float):\n            st.append(t)\n        else:\n            b = st.pop(); a = st.pop()\n            st.append({'+': a+b, '-': a-b, '*': a*b, '/': a/b}[t])\n    return st.pop()\n\ndef test_generalize():\n    random.seed(0)\n    for _ in range(200):\n        n = random.randint(2, 8)\n        vals = [float(random.randint(-9, 9)) for _ in range(n-1)] + [float(random.randint(1, 9))]\n        ops = [random.choice('+-*/') for _ in range(n-1)]\n        tokens = [vals[0], vals[1], ops[0]]\n        for i in range(2, n):\n            tokens.append(vals[i]); tokens.append(ops[i-1])\n        expected = _ref(tokens)\n        assert rpn_eval(tokens) == expected, tokens\n",
+      "rationale": "Compares rpn_eval against an independent stack-based RPN reference over 200 random valid expressions with non-commutative operators; fails on original due to reversed operand order.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        for _ in range(200):\n            n = random.randint(2, 8)\n            vals = [float(random.randint(-9, 9)) for _ in range(n-1)] + [float(random.randint(1, 9))]\n            ops = [random.choice('+-*/') for _ in range(n-1)]\n            tokens = [vals[0], vals[1], ops[0]]\n            for i in range(2, n):\n                tokens.append(vals[i]); tokens.append(ops[i-1])\n            expected = _ref(tokens)\n>           assert rpn_eval(tokens) == expected, tokens\nE           AssertionError: [3.0, 4.0, '/', -8.0, '*', -1.0, ...]\nE           assert 23.999999999999996 == -70.0\nE            +  where 23.999999999999996 = rpn_eval([3.0, 4.0, '/', -8.0, '*', -1.0, ...])\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: [3.0, 4.0, '/', ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.rpn_eval import rpn_eval\n\ndef test_preserve():\n    assert rpn_eval([2.0, 3.0, '+']) == 5.0\n    assert rpn_eval([2.0, 3.0, '*']) == 6.0\n    assert rpn_eval([1.0, 2.0, 3.0, '+', '+']) == 6.0\n    assert rpn_eval([7.0]) == 7.0\n    assert rpn_eval([2.0, 3.0, '+', 4.0, '*']) == 20.0\n",
+      "rationale": "Commutative ops, single-value input, and nested sums are already correct and must not change.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

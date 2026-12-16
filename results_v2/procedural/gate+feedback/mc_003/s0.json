@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_003",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_003",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c214e40..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -36,6 +36,6 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n",
+    "test_code": "from decimal import Decimal\n\nfrom mini_claim.money import format_vnd\n\n\ndef test_format_vnd_no_leading_dot():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n",
+    "rationale": "Phân tích: Với `digits` dài 6 (\"123456\"), vòng lặp `range(6, -1, -3)` cho i=6,3,0; i=0 tạo nhóm rỗng `digits[0:0]=\"\"`, khi reversed + join sinh chuỗi rỗng đầu → \".123.456 đ\". Mong đợi \"123.456 đ\", \"500 đ\". Sửa: dừng vòng lặp tại i>0.\n\n```python\nfrom decimal import Decimal\n\nfrom mini_claim.money import format_vnd\n\n\ndef test_format_vnd_no_leading_dot():\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n```\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -30,7 +30,7 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n```\n\nKiểm tra nhanh: len=3 (\"500\"): i=3 → \"500\" ✓. len=6: i=6,3 → \"456\",\"123\" → \"123.456\" ✓. len=7: i=7,4,1 → \"567\",\"234\",\"1\" → \"1.234.567\" ✓.",
+    "attempt": 1,
+    "tokens": 2067,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_format_vnd_no_leading_dot ________________________\n\n    def test_format_vnd_no_leading_dot():\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_format_vnd_no_leading_dot - AssertionErr...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.66,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 7.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

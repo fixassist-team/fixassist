@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_014",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.policy import Policy\n\n\ndef test_summarize_report_import_and_output():\n    from mini_claim.report import summarize  # ImportError trên code lỗi\n\n    claim = Claim(\n        claim_id=\"C-001\",\n        facility_id=\"BV-01\",\n        items=[\n            ClaimItem(code=\"DV-A\", service_date=\"2024-02-01\", cost=Decimal(\"100000\")),\n        ],\n    )\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"1000000\"),\n        excluded_services=set(),\n    )\n    result = summarize(claim, policy)\n    assert result[\"claim_id\"] == \"C-001\"\n    assert result[\"total\"] == \"100.000 VND\"\n    assert result[\"payout\"] == \"80.000 VND\"\n    assert result[\"excluded_facility\"] is False\n",
+    "rationale": "Lỗi: `mini_claim/report.py` import `is_excluded_facility` từ `mini_claim.eligibility`, nhưng hàm đó tên là `is_facility_excluded` → ImportError khi gọi `summarize`. Test đặt import `summarize` trong thân test để fail đúng lỗi.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.policy import Policy\n\n\ndef test_summarize_report_import_and_output():\n    from mini_claim.report import summarize  # ImportError trên code lỗi\n\n    claim = Claim(\n        claim_id=\"C-001\",\n        facility_id=\"BV-01\",\n        items=[\n            ClaimItem(code=\"DV-A\", service_date=\"2024-02-01\", cost=Decimal(\"100000\")),\n        ],\n    )\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"1000000\"),\n        excluded_services=set(),\n    )\n    result = summarize(claim, policy)\n    assert result[\"claim_id\"] == \"C-001\"\n    assert result[\"total\"] == \"100.000 VND\"\n    assert result[\"payout\"] == \"80.000 VND\"\n    assert result[\"excluded_facility\"] is False\n```\n\n```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -6,7 +6,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n```\n\nLưu ý: test giả định `Claim`, `ClaimItem`, `Policy` có các trường như trên (theo cách dùng trong `eligibility.py`); nếu tên khác, điều chỉnh phần khởi tạo cho khớp.",
+    "attempt": 1,
+    "tokens": 2105,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 4.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,99 @@
+{
+  "bug_id": "mc_007",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -56,7 +56,7 @@ def line_total(item: LineItem) -> Decimal:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n",
+    "test_code": "from decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro():\n    item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    assert line_total(item) == Decimal(\"300000\")\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -56,7 +56,7 @@ def line_total(item: LineItem) -> Decimal:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 54594,
+    "tool_calls": 16
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 16.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro():\n    item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    assert line_total(item) == Decimal(\"300000\")\n",
+      "rationale": "2 hộp x 150.000đ phải ra 300.000đ; code gốc chỉ trả 150.000đ.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.62,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        item = LineItem(\"THUOC\", \"Hộp thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n>       assert line_total(item) == Decimal(\"300000\")\nE       AssertionError: assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('150000') = line_total(LineItem(code='THUOC', description='Hộp thuốc', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 3), quantity=2))\nE        +  and   Decimal('300000') = Decimal('300000')\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert Decimal('15000...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from decimal import Decimal, ROUND_HALF_UP\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef _ref(item):\n    return (item.amount * item.quantity).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n\ndef test_generalize():\n    d = date(2026, 3, 3)\n    cases = [\n        (Decimal(\"150000\"), 2),\n        (Decimal(\"150000\"), 1),\n        (Decimal(\"150000\"), 0),\n        (Decimal(\"0\"), 5),\n        (Decimal(\"1234.56\"), 3),\n        (Decimal(\"1234.50\"), 1),\n        (Decimal(\"999999.99\"), 7),\n        (Decimal(\"100\"), 1000),\n        (Decimal(\"-500.50\"), 2),\n        (Decimal(\"33333.33\"), 3),\n    ]\n    for amt, qty in cases:\n        item = LineItem(\"X\", \"d\", amt, d, quantity=qty)\n        assert line_total(item) == _ref(item), (amt, qty)\n",
+      "rationale": "line_total phải bằng round_vnd(amount*quantity) trên nhiều loại input (0, âm, lẻ, lớn).",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        d = date(2026, 3, 3)\n        cases = [\n            (Decimal(\"150000\"), 2),\n            (Decimal(\"150000\"), 1),\n            (Decimal(\"150000\"), 0),\n            (Decimal(\"0\"), 5),\n            (Decimal(\"1234.56\"), 3),\n            (Decimal(\"1234.50\"), 1),\n            (Decimal(\"999999.99\"), 7),\n            (Decimal(\"100\"), 1000),\n            (Decimal(\"-500.50\"), 2),\n            (Decimal(\"33333.33\"), 3),\n        ]\n        for amt, qty in cases:\n            item = LineItem(\"X\", \"d\", amt, d, quantity=qty)\n>           assert line_total(item) == _ref(item), (amt, qty)\nE           AssertionError: (Decimal('150000'), 2)\nE           assert Decimal('150000') == Decimal('300000')\nE            +  where Decimal('150000') = line_total(LineItem(code='X', description='d', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 3), quantity=2))\nE            +  and   Decimal('300000') = _ref(LineItem(code='X', description='d', amount=Decimal('150000'), service_date=datetime.date(2026, 3, 3), quantity=2))\n\ntest_fa_check_1.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: (Decimal('150000...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total, total_cost\n\ndef test_preserve_qty1():\n    d = date(2026, 3, 3)\n    assert line_total(LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), d)) == Decimal(\"300000\")\n    assert line_total(LineItem(\"A\", \"x\", Decimal(\"1234.50\"), d, quantity=1)) == Decimal(\"1235\")\n    assert total_cost([]) == Decimal(\"0\")\n",
+      "rationale": "quantity=1 và làm tròn ROUND_HALF_UP, tổng rỗng = 0 phải giữ nguyên.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from decimal import Decimal\nfrom mini_claim.claims import total_cost, load_claim\n\ndef test_caller_total_cost():\n    raw = {\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\",\n           \"items\": [{\"code\": \"KB01\", \"amount\": \"300.000\", \"service_date\": \"2026-03-03\"},\n                     {\"code\": \"THUOC\", \"amount\": \"150.000\", \"service_date\": \"2026-03-03\", \"quantity\": 1}]}\n    assert total_cost(load_claim(raw).items) == Decimal(\"450000\")\n",
+      "rationale": "Caller total_cost qua load_claim vẫn hoạt động đúng với các dòng quantity mặc định.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

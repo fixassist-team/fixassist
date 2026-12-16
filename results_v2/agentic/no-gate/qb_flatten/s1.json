@@ -1,0 +1,80 @@
+{
+  "bug_id": "qb_flatten",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_flatten",
+    "diff": "--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,7 +1,7 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "test_code": "from qbugs.flatten import flatten\n\ndef test_repro():\n    assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\n",
+    "rationale": "```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,7 +1,7 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n```\n",
+    "attempt": 1,
+    "tokens": 28356,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 11.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.flatten import flatten\n\ndef test_repro():\n    assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\n",
+      "rationale": "Docstring example: non-list elements must be yielded directly, not wrapped generators.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert list(flatten([[1, [], [2, 3]], [[4]], 5])) == [1, 2, 3, 4, 5]\nE       assert [<generator o...7f3f9b34de00>] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f3f9b34df50> != 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - assert [<generator o...7f3f9b34de00>]...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom qbugs.flatten import flatten\n\ndef _ref(arr):\n    out = []\n    for x in arr:\n        if isinstance(x, list):\n            out.extend(_ref(x))\n        else:\n            out.append(x)\n    return out\n\ndef test_generalize():\n    random.seed(0)\n    cases = [\n        [],\n        [[]],\n        [[[]]],\n        [1, 2, 3],\n        [[1], [2], [3]],\n        [1, [2, [3, [4]]], 5],\n        [\"a\", [\"b\", [\"c\"]]],\n        [None, [None], 0, [0, False], \"\"],\n        [[1, 1], [2, 2], 1],\n        [[[[\"deep\"]]], \"x\"],\n    ]\n    for _ in range(20):\n        def rnd(depth):\n            if depth == 0 or random.random() < 0.4:\n                return random.choice([0, -1, \"s\", None, True, 3.5, (), {}])\n            return [rnd(depth - 1) for _ in range(random.randint(0, 4))]\n        cases.append([rnd(3) for _ in range(random.randint(0, 6))])\n    for c in cases:\n        assert list(flatten(c)) == _ref(c)\n",
+      "rationale": "Compares flatten against an independent recursive reference over many nested/flat/empty inputs; original yields generators instead of elements.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        random.seed(0)\n        cases = [\n            [],\n            [[]],\n            [[[]]],\n            [1, 2, 3],\n            [[1], [2], [3]],\n            [1, [2, [3, [4]]], 5],\n            [\"a\", [\"b\", [\"c\"]]],\n            [None, [None], 0, [0, False], \"\"],\n            [[1, 1], [2, 2], 1],\n            [[[[\"deep\"]]], \"x\"],\n        ]\n        for _ in range(20):\n            def rnd(depth):\n                if depth == 0 or random.random() < 0.4:\n                    return random.choice([0, -1, \"s\", None, True, 3.5, (), {}])\n                return [rnd(depth - 1) for _ in range(random.randint(0, 4))]\n            cases.append([rnd(3) for _ in range(random.randint(0, 6))])\n        for c in cases:\n>           assert list(flatten(c)) == _ref(c)\nE           assert [<generator o...7f23fbf0e110>] == [1, 2, 3]\nE             \nE             At index 0 diff: <generator object flatten at 0x7f23fbf0df50> != 1\nE             Use -v to get more diff\n\ntest_fa_check_1.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - assert [<generator o...7f23fbf0e...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.flatten import flatten\n\ndef test_preserve():\n    # purely-nested empty lists and generator behavior unchanged by the fix\n    assert list(flatten([])) == []\n    assert list(flatten([[], [[]], [[], [[]]]])) == []\n    g = flatten([[]])\n    assert iter(g) is g\n",
+      "rationale": "Empty/nested-empty inputs and generator return type are already correct and must not change.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

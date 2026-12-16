@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..374f616 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,7 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_docstring_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n\n\ndef test_lcs_length_contiguous_substring():\n    assert lcs_length('abcde', 'xxabcyy') == 3\n    assert lcs_length('', 'abc') == 0\n",
+    "rationale": "Phân tích: `dp[i, j] = dp[i - 1, j] + 1` — khi i=0, `dp[-1, j]` không tồn tại nên Counter trả về 0, đúng. Nhưng vấn đề: dp[-1, j] với i=0... thực ra lỗi là khi i>0 nhưng ô (i-1, j) chưa từng được gán, Counter trả 0, đúng. Lỗi thật: `dp[i-1, j]` khi i=0 truy cập key (-1, j) — Counter trả 0, vẫn đúng. Vấn đề thực sự: các ô (i-1, j) cũ không bị xóa, nhưng max vẫn đúng... Thực ra bug: dp[i-1, j] có thể chứa giá trị từ chuỗi khác vị trí? Không — key là (i-1, j) duy nhất. Bug thật nằm ở Counter: dp[-1, j] khi i=0 tạo key mới? Counter truy cập không tạo key. Vậy đâu là lỗi? Ví dụ 'meow'/'homeowner': i=0 'm' khớp t[3], dp[0,3]=dp[-1,3]+1=1. i=1 'e' khớp t[2], dp[1,2]=dp[0,2]+1=1 — nhưng chuỗi con \"me\" dài 2! Vì dp[0,2] chưa được set (chỉ dp[0,3] được set). Đúng: dp[i-1, j] phải là dp[i-1, j-1]. Kết quả hiện tại đếm chuỗi con chung liên tiếp theo j sai. Ví dụ 'witch'/'sandwich' trả 2 vẫn đúng do trùng khớp, nhưng 'meow' trả 1 thay vì 4.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_docstring_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n\n\ndef test_lcs_length_contiguous_substring():\n    assert lcs_length('abcde', 'xxabcyy') == 3\n    assert lcs_length('', 'abc') == 0\n```\n\n```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -8,7 +8,7 @@\n     dp = Counter()\n \n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n```",
+    "attempt": 1,
+    "tokens": 1816,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

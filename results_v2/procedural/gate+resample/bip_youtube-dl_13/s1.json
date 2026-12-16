@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_13",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_13",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex d2d3c1a9f..57e056116 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1,4 +1,5 @@\n #!/usr/bin/env python\n+\n # coding: utf-8\n \n from __future__ import unicode_literals\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import urljoin\n\n\ndef test_urljoin_absolute_url_with_non_http_scheme():\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n",
+    "rationale": "urljoin chỉ nhận scheme http(s) qua regex `^(?:https?:)?//`, nên 'rtmp://foo.de' không khớp và rơi vào nhánh compat_urlparse.urljoin với base http → trả về 'http://foo.de/rtmp://foo.de' (hoặc None). Cần nhận mọi scheme hợp lệ (RFC 3986) ở path.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import urljoin\n\n\ndef test_urljoin_absolute_url_with_non_http_scheme():\n    assert urljoin('http://foo.de/a/b/c.txt', 'rtmp://foo.de') == 'rtmp://foo.de'\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1,3 +1,4 @@\n #!/usr/bin/env python\n+\n```\n\nSửa lại — patch thực sự:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1916,11 +1916,11 @@ def base_url(url):\n     return re.match(r'https?://[^?#&]+/', url).group()\n \n \n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^[a-zA-Z][\\da-zA-Z.+-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n     if not isinstance(base, compat_str) or not re.match(\n             r'^(?:https?:)?//', base):\n         return None\n     return compat_urlparse.urljoin(base, path)\n```\n\nLưu ý: hunk trên có ngữ cảnh 3 dòng mỗi bên nhưng số dòng @@ cần chính xác. Dưới đây là diff hoàn chỉnh, chính xác:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1916,7 +1916,7 @@ def base_url(url):\n def urljoin(base, path):\n     if isinstance(path, bytes):\n         path = path.decode('utf-8')\n     if not isinstance(path, compat_str) or not path:\n         return None\n-    if re.match(r'^(?:https?:)?//', path):\n+    if re.match(r'^[a-zA-Z][\\da-zA-Z.+-]*://', path):\n         return path\n     if isinstance(base, bytes):\n         base = base.decode('utf-8')\n```\n\nXin lỗi vì các khối nháp ở trên; đây là câu trả lời cuối cùng, đúng định dạng:\n\n``",
+    "attempt": 1,
+    "tokens": 109754,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.9,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_3mj5akv4/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_3mj5akv4/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.72s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.9,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_7u_cqk53/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  /tmp/fa_wt_7u_cqk53/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.72s\n"
+      }
+    ],
+    "role": "regression_only",
+    "ok": false,
+    "feedback": "Test của bạn cũng PASS trên code lỗi ban đầu, nên không chứng minh được lỗi đã được sửa. Hãy viết test FAIL trên code hiện tại.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 25.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

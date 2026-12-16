@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_3",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_3",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex c9cbd5842..500d28f24 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -596,7 +596,7 @@ def unescapeHTML(s):\n     assert type(s) == compat_str\n \n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        r'&([^;&]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n \n \n def get_subprocess_encoding():\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import unescapeHTML\n\n\ndef test_unescape_html_ampersand_before_entity():\n    assert unescapeHTML('&a&quot;') == '&a\"'\n",
+    "rationale": "Phân tích: regex `&([^;]+;)` khớp cả phần 'a&quot;' sau dấu '&' đầu, nên `_htmlentity_transform` nhận entity lạ 'a&quot' và trả lại literal '&a&quot;;' thay vì giữ '&a' và giải mã '&quot;'. Sửa: tên entity không được chứa '&' (`[^;&]+;`).\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import unescapeHTML\n\n\ndef test_unescape_html_ampersand_before_entity():\n    assert unescapeHTML('&a&quot;') == '&a\"'\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2859,7 +2859,7 @@\n def unescapeHTML(s):\n     if s is None:\n         return None\n     assert type(s) == compat_str\n \n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        r'&([^;&]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n```\n\nLưu ý vị trí hunk: trong file thật, hãy đặt hunk đúng tại hàm `unescapeHTML` (cuối phần đã cho), với 3 dòng ngữ cảnh nguyên văn:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2859,7 +2859,7 @@\n def unescapeHTML(s):\n     if s is None:\n         return None\n     assert type(s) == compat_str\n \n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        r'&([^;&]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n```",
+    "attempt": 1,
+    "tokens": 34831,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.8,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_unescape_html_ampersand_before_entity __________________\n\n    def test_unescape_html_ampersand_before_entity():\n>       assert unescapeHTML('&a&quot;') == '&a\"'\nE       assert '&a&quot;' == '&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fixassist_agent.py:6: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_r29_fcs2/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_r29_fcs2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescape_html_ampersand_before_entity - ...\n1 failed, 2 warnings in 0.63s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.77,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_b7j2en9f/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_b7j2en9f/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.60s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 20.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

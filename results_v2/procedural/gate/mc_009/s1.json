@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -49,7 +49,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n         diagnoses=d.get(\"diagnoses\", _NO_DX),\n-    )\n+        diagnoses=list(d.get(\"diagnoses\", [])),\n     )\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_without_diagnoses_is_empty():\n    d1 = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    d2 = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(d1)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(d2)\n    assert second.diagnoses == []\n",
+    "rationale": "Lỗi: `load_claim` dùng `_NO_DX` (list dùng chung) làm giá trị mặc định qua `d.get(\"diagnoses\", _NO_DX)`. Khi hồ sơ thiếu diagnoses, mọi Claim chia sẻ cùng một list; `add_diagnosis` trên hồ sơ trước làm hồ sơ sau có sẵn mã chẩn đoán. Mong đợi: mỗi Claim mới có list rỗng riêng. Sửa: thay bằng `d.get(\"diagnoses\") or []`... nhưng cần giữ list mới mỗi lần — dùng `list(d.get(\"diagnoses\", []))`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_without_diagnoses_is_empty():\n    d1 = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    d2 = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(d1)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(d2)\n    assert second.diagnoses == []\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -49,7 +49,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n         diagnoses=d.get(\"diagnoses\", _NO_DX),\n-    )\n+        diagnoses=list(d.get(\"diagnoses\", [])),\n     )\n```\n\nSửa lại hunk cho đúng (một dòng thay một dòng):\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -49,7 +49,7 @@ def load_claim(d: dict) -> Claim:\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=list(d.get(\"diagnoses\", [])),\n     )\n```\n\nLưu ý: `_NO_DX` không còn được dùng nhưng giữ nguyên để patch tối thiểu (không ảnh hưởng hành vi).",
+    "attempt": 1,
+    "tokens": 2091,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_new_claim_without_diagnoses_is_empty ___________________\n\n    def test_new_claim_without_diagnoses_is_empty():\n        d1 = {\n            \"claim_id\": \"C1\",\n            \"policy_id\": \"P1\",\n            \"facility_id\": \"F1\",\n            \"items\": [],\n        }\n        d2 = {\n            \"claim_id\": \"C2\",\n            \"policy_id\": \"P1\",\n            \"facility_id\": \"F1\",\n            \"items\": [],\n        }\n        first = load_claim(d1)\n        add_diagnosis(first, \"E11\")\n    \n        second = load_claim(d2)\n>       assert second.diagnoses == []\nE       AssertionError: assert ['E11'] == []\nE         \nE         Left contains one more item: 'E11'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_new_claim_without_diagnoses_is_empty - A...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 4.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

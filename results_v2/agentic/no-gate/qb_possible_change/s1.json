@@ -1,0 +1,80 @@
+{
+  "bug_id": "qb_possible_change",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_possible_change",
+    "diff": "--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,9 +1,10 @@\n # Python 3\n def possible_change(coins, total):\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n",
+    "test_code": "from qbugs.possible_change import possible_change\n\ndef test_repro():\n    assert possible_change([], 5) == 0\n",
+    "rationale": "```diff\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,9 +1,10 @@\n # Python 3\n def possible_change(coins, total):\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n```\n",
+    "attempt": 1,
+    "tokens": 27746,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 15.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.possible_change import possible_change\n\ndef test_repro():\n    assert possible_change([], 5) == 0\n",
+      "rationale": "Empty coin list with positive total should return 0; original code crashes with ValueError.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n>       assert possible_change([], 5) == 0\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - ValueError: not enough values to unpa...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.possible_change import possible_change\n\ndef ref(coins, total):\n    # independent brute-force count of multisets of coins summing to total\n    def rec(i, rem):\n        if rem == 0:\n            return 1\n        if i == len(coins) or rem < 0:\n            return 0\n        return rec(i, rem - coins[i]) + rec(i + 1, rem)\n    return rec(0, total)\n\ndef test_generalize():\n    cases = [\n        ([], 0), ([], 5), ([1], 0), ([1], 3), ([1, 5, 10, 25], 11),\n        ([2, 4], 7), ([2, 4], 8), ([3, 5], 15), ([1, 1, 2], 4),\n        ([7], 14), ([5, 10], 3), ([1, 2, 5], 10), ([4, 6], 20),\n        ([1, 5, 10, 25], 30), ([2], 2), ([9], 0), ([1, 100], 100),\n    ]\n    for coins, total in cases:\n        assert possible_change(coins, total) == ref(coins, total), (coins, total)\n",
+      "rationale": "Compares possible_change against an independent brute-force reference over many inputs, including empty coins, zero, negative-remainder and duplicate-coin cases.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        cases = [\n            ([], 0), ([], 5), ([1], 0), ([1], 3), ([1, 5, 10, 25], 11),\n            ([2, 4], 7), ([2, 4], 8), ([3, 5], 15), ([1, 1, 2], 4),\n            ([7], 14), ([5, 10], 3), ([1, 2, 5], 10), ([4, 6], 20),\n            ([1, 5, 10, 25], 30), ([2], 2), ([9], 0), ([1, 100], 100),\n        ]\n        for coins, total in cases:\n>           assert possible_change(coins, total) == ref(coins, total), (coins, total)\n\ntest_fa_check_1.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - ValueError: not enough values to...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.possible_change import possible_change\n\ndef test_preserve():\n    # base cases that already work and must not change\n    assert possible_change([1, 5, 10, 25], 0) == 1\n    assert possible_change([], 0) == 1\n    assert possible_change([1, 5, 10, 25], -3) == 0\n    assert possible_change([], -1) == 0\n",
+      "rationale": "Total==0 returns 1 and total<0 returns 0 regardless of coins; the fix must not alter these base cases.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

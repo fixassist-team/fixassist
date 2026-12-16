@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_010",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..c0ffaef 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_respects_used_annual_limit():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK01\",\n        items=[\n            ClaimItem(\n                code=\"DV-001\",\n                service_date=\"2024-06-01\",\n                cost=Decimal(\"5000000\"),\n            )\n        ],\n    )\n    used = Decimal(\"8000000\")\n    payout = compute_payout(claim, policy, used=used)\n    assert payout == Decimal(\"2000000\"), (\n        f\"Hạn mức còn lại là 2tr nhưng chi trả {payout}\"\n    )\n",
+    "rationale": "Vấn đề: `compute_payout` bỏ qua tham số `used`, gán `remaining = policy.annual_limit` thay vì `max(policy.annual_limit - used, 0)`. Với used=8tr, limit=10tr, hồ sơ 5tr, code trả 5tr thay vì 2tr còn lại.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_respects_used_annual_limit():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK01\",\n        items=[\n            ClaimItem(\n                code=\"DV-001\",\n                service_date=\"2024-06-01\",\n                cost=Decimal(\"5000000\"),\n            )\n        ],\n    )\n    used = Decimal(\"8000000\")\n    payout = compute_payout(claim, policy, used=used)\n    assert payout == Decimal(\"2000000\"), (\n        f\"Hạn mức còn lại là 2tr nhưng chi trả {payout}\"\n    )\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -37,6 +37,6 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```\n\nLưu ý: test giả định `ClaimItem` nhận các tham số `code`, `service_date`, `cost` và `Policy` nhận `start`, `end`, `copay_percent`, `annual_limit` theo tên — nếu tên tham số thực tế trong `mini_claim/claims.py` / `mini_claim/policy.py` khác, hãy điều chỉnh keyword args cho khớp (giữ nguyên logic assert: kỳ vọng 2.000.000).",
+    "attempt": 1,
+    "tokens": 2141,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 7.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

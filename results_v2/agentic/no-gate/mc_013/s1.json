@@ -1,0 +1,123 @@
+{
+  "bug_id": "mc_013",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -21,9 +21,9 @@\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n-def round_vnd(amount: Decimal, unit: int) -> Decimal:\n+def round_vnd(amount: Decimal, unit: int = 1) -> Decimal:\n     \"\"\"Làm tròn đến bội của `unit` đồng theo ROUND_HALF_UP: round_vnd(12344.5, 1) -> 12345, round_vnd(12344, 1000) -> 12000.\"\"\"\n     u = Decimal(unit)\n     return (Decimal(amount) / u).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP) * u\n \n \n",
+    "test_code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_repro():\n    policy = Policy(\"P1\", \"Nguyen Van A\", date(2024, 1, 1), date(2024, 12, 31),\n                    Decimal(\"100000000\"), Decimal(\"20\"))\n    claim = Claim(\"C1\", \"P1\", \"BV-01\",\n                  [LineItem(\"SVC01\", \"khám\", Decimal(\"150000\"), date(2024, 3, 5), 2)])\n    payout = compute_payout(claim, policy)\n    assert payout == Decimal(\"240000\")\n",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -21,9 +21,9 @@\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n-def round_vnd(amount: Decimal, unit: int) -> Decimal:\n+def round_vnd(amount: Decimal, unit: int = 1) -> Decimal:\n     \"\"\"Làm tròn đến bội của `unit` đồng theo ROUND_HALF_UP: round_vnd(12344.5, 1) -> 12345, round_vnd(12344, 1000) -> 12000.\"\"\"\n     u = Decimal(unit)\n     return (Decimal(amount) / u).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP) * u\n \n \n```",
+    "attempt": 1,
+    "tokens": 80578,
+    "tool_calls": 19
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "REVIEW",
+    "items": [
+      {
+        "symbol": "round_vnd",
+        "change": "signature: (amount: Decimal, unit: int) -> (amount: Decimal, unit: int=1)",
+        "callers": [
+          "mini_claim/claims.py:58 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "mini_claim/eligibility.py:37 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "mini_claim/money.py:37 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:23 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:24 [REVIEW] lời gọi vẫn tương thích với signature mới",
+          "tests/test_money.py:25 [REVIEW] lời gọi vẫn tương thích với signature mới"
+        ]
+      }
+    ],
+    "reasons": [
+      "REVIEW: round_vnd @ mini_claim/claims.py:58: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ mini_claim/eligibility.py:37: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ mini_claim/money.py:37: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:23: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:24: lời gọi vẫn tương thích với signature mới",
+      "REVIEW: round_vnd @ tests/test_money.py:25: lời gọi vẫn tương thích với signature mới"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 29.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_repro():\n    policy = Policy(\"P1\", \"Nguyen Van A\", date(2024, 1, 1), date(2024, 12, 31),\n                    Decimal(\"100000000\"), Decimal(\"20\"))\n    claim = Claim(\"C1\", \"P1\", \"BV-01\",\n                  [LineItem(\"SVC01\", \"khám\", Decimal(\"150000\"), date(2024, 3, 5), 2)])\n    payout = compute_payout(claim, policy)\n    assert payout == Decimal(\"240000\")\n",
+      "rationale": "Computing payout for any claim raises TypeError (round_vnd called without unit); after the fix it returns the correct payout.",
+      "target": "compute_payout / round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.62,
+          "log_tail": "it=Decimal('100000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - TypeError: round_vnd() missing 1 requ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import random\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd\n\n\ndef test_generalize_default_unit_is_one():\n    random.seed(0)\n    amounts = [Decimal(\"0\"), Decimal(\"1\"), Decimal(\"-1\"), Decimal(\"0.5\"), Decimal(\"-0.5\"),\n               Decimal(\"12344.5\"), Decimal(\"12344.4\"), Decimal(\"12344.6\"), Decimal(\"-12344.5\"),\n               Decimal(\"999999999999.99\"), Decimal(\"0.005\")]\n    for _ in range(20):\n        amounts.append(Decimal(random.randint(-10**9, 10**9)) + Decimal(random.randint(0, 99)) / 100)\n    for a in amounts:\n        assert round_vnd(a) == round_vnd(a, unit=1), a\n",
+      "rationale": "The default unit must behave as unit=1 (round to whole dong, ROUND_HALF_UP) over many inputs including zero, negatives, halves, and large values; blocks overfit patches that only special-case the repro claim.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_generalize_default_unit_is_one ______________________\n\n    def test_generalize_default_unit_is_one():\n        random.seed(0)\n        amounts = [Decimal(\"0\"), Decimal(\"1\"), Decimal(\"-1\"), Decimal(\"0.5\"), Decimal(\"-0.5\"),\n                   Decimal(\"12344.5\"), Decimal(\"12344.4\"), Decimal(\"12344.6\"), Decimal(\"-12344.5\"),\n                   Decimal(\"999999999999.99\"), Decimal(\"0.005\")]\n        for _ in range(20):\n            amounts.append(Decimal(random.randint(-10**9, 10**9)) + Decimal(random.randint(0, 99)) / 100)\n        for a in amounts:\n>           assert round_vnd(a) == round_vnd(a, unit=1), a\nE           TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\ntest_fa_check_1.py:14: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_default_unit_is_one - TypeError: r...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total, total_cost\nfrom mini_claim.money import format_vnd, parse_amount, round_vnd\n\n\ndef test_preserve_explicit_unit():\n    assert round_vnd(Decimal(\"12344.4\"), 1) == Decimal(\"12344\")\n    assert round_vnd(Decimal(\"12344.6\"), 1) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344.5\"), 1) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344\"), 1000) == Decimal(\"12000\")\n    assert round_vnd(Decimal(\"1500\"), 1000) == Decimal(\"2000\")\n    assert round_vnd(Decimal(\"-12344.5\"), 1) == Decimal(\"-12345\")\n\n\ndef test_caller_line_total_and_format():\n    item = LineItem(\"SVC01\", \"x\", Decimal(\"12345.6\"), date(2024, 1, 1), 2)\n    assert line_total(item) == Decimal(\"24691\")\n    assert total_cost([item]) == Decimal(\"24691\")\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"\n    assert format_vnd(Decimal(\"-123456\")) == \"-123.456 đ\"\n    assert parse_amount(\"1.234.567,50\") == Decimal(\"1234567.50\")\n",
+      "rationale": "Explicit-unit rounding (ROUND_HALF_UP, unit=1 and unit=1000, negatives) and callers line_total/total_cost/format_vnd must keep working unchanged.",
+      "target": "round_vnd / line_total / format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef _policy(limit=\"100000000\", copay=\"20\"):\n    return Policy(\"P1\", \"A\", date(2024, 1, 1), date(2024, 12, 31),\n                  Decimal(limit), Decimal(copay))\n\n\ndef test_caller_compute_payout_paths():\n    pol = _policy()\n    # normal claim\n    c = Claim(\"C1\", \"P1\", \"BV-01\", [LineItem(\"S\", \"x\", Decimal(\"150000\"), date(2024, 3, 5), 2)])\n    assert compute_payout(c, pol) == Decimal(\"240000\")\n    # excluded facility -> 0\n    c2 = Claim(\"C2\", \"P1\", \"bv-x01\", [LineItem(\"S\", \"x\", Decimal(\"150000\"), date(2024, 3, 5))])\n    assert compute_payout(c2, pol) == Decimal(\"0\")\n    # annual limit caps payout\n    c3 = Claim(\"C3\", \"P1\", \"BV-01\", [LineItem(\"S\", \"x\", Decimal(\"1000000\"), date(2024, 3, 5))])\n    assert compute_payout(c3, _policy(limit=\"100000\"), Decimal(\"40000\")) == Decimal(\"60000\")\n    # zero copay\n    c4 = Claim(\"C4\", \"P1\", \"BV-01\", [LineItem(\"S\", \"x\", Decimal(\"12345.6\"), date(2024, 3, 5))])\n    assert compute_payout(c4, _policy(copay=\"0\")) == Decimal(\"12346\")\n",
+      "rationale": "compute_payout (the caller relying on the new default) must work across normal, excluded-facility, limit-capped, and zero-copay paths once the fix lands.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "it=Decimal('100000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_paths - TypeError: roun...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_paths - TypeError: roun...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_011",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,4 @@\n ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_copay_applied_before_annual_limit():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"15000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"DV-01\", service_date=\"2024-06-01\", cost=Decimal(\"10000000\"))],\n    )\n    # đã dùng 10tr, còn lại 5tr; sau copay 20% của 10tr là 8tr > 5tr -> chi 5tr\n    payout = compute_payout(claim, policy, used=Decimal(\"10000000\"))\n    assert payout == Decimal(\"5000000\")\n",
+    "rationale": "**Phân tích:** Ví dụ: hồ sơ 10tr, đồng chi trả 20% → sau copay còn 8tr, hạn mức còn 5tr → phải chi 5tr. Code hiện tại lại lấy min(covered, remaining) = 5tr trước rồi mới áp copay → chi 4tr. Nguyên nhân: thứ tự áp copay và giới hạn hạn mức bị ngược ở dòng `return` của `compute_payout`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_copay_applied_before_annual_limit():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"15000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-001\",\n        items=[ClaimItem(code=\"DV-01\", service_date=\"2024-06-01\", cost=Decimal(\"10000000\"))],\n    )\n    # đã dùng 10tr, còn lại 5tr; sau copay 20% của 10tr là 8tr > 5tr -> chi 5tr\n    payout = compute_payout(claim, policy, used=Decimal(\"10000000\"))\n    assert payout == Decimal(\"5000000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,4 @@\n ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n```\n\n*Lưu ý:* test giả định `Claim`, `ClaimItem`, `Policy` là các lớp dữ liệu với các trường như trên (theo cách dùng trong `compute_payout`). Nếu tên trường/khởi tạo khác trong `mini_claim/claims.py` và `mini_claim/policy.py`, hãy điều chỉnh phần khởi tạo trong test cho khớp, nhưng giữ nguyên assert `payout == Decimal(\"5000000\")`.",
+    "attempt": 1,
+    "tokens": 2550,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 8.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

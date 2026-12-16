@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..b4f4469 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,8 +14,8 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n             b = stack.pop()\n+            a = stack.pop()\n             stack.append(\n                 op(token, a, b)\n             )\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.rpn_eval import rpn_eval\n\n\ndef test_rpn_eval_subtraction_order():\n    assert rpn_eval([8.0, 4.0, '-']) == 4.0\n\n\ndef test_rpn_eval_division_order():\n    assert rpn_eval([8.0, 4.0, '/']) == 2.0\n\n\ndef test_rpn_eval_docstring_example():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n",
+    "rationale": "Lỗi: khi pop, `a` là toán hạng thứ hai (top), `b` là thứ nhất, nhưng code gọi `op(token, a, b)` nên phép trừ/chia bị đảo ngược (ví dụ [8.0, 4.0, '/'] trả 0.5 thay vì 2.0). Sửa bằng cách swap: `a = stack.pop(); b = stack.pop()` rồi gọi `op(token, b, a)` — hoặc đơn giản pop đúng thứ tự.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.rpn_eval import rpn_eval\n\n\ndef test_rpn_eval_subtraction_order():\n    assert rpn_eval([8.0, 4.0, '-']) == 4.0\n\n\ndef test_rpn_eval_division_order():\n    assert rpn_eval([8.0, 4.0, '/']) == 2.0\n\n\ndef test_rpn_eval_docstring_example():\n    assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\n```\n\n```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,8 +14,8 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n-            b = stack.pop()\n+            b = stack.pop()\n+            a = stack.pop()\n             stack.append(\n                 op(token, a, b)\n             )\n```",
+    "attempt": 2,
+    "tokens": 3671,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "FFF                                                                      [100%]\n=================================== FAILURES ===================================\n_______________________ test_rpn_eval_subtraction_order ________________________\n\n    def test_rpn_eval_subtraction_order():\n>       assert rpn_eval([8.0, 4.0, '-']) == 4.0\nE       AssertionError: assert -4.0 == 4.0\nE        +  where -4.0 = rpn_eval([8.0, 4.0, '-'])\n\ntest_fixassist_agent.py:6: AssertionError\n_________________________ test_rpn_eval_division_order _________________________\n\n    def test_rpn_eval_division_order():\n>       assert rpn_eval([8.0, 4.0, '/']) == 2.0\nE       AssertionError: assert 0.5 == 2.0\nE        +  where 0.5 = rpn_eval([8.0, 4.0, '/'])\n\ntest_fixassist_agent.py:10: AssertionError\n_______________________ test_rpn_eval_docstring_example ________________________\n\n    def test_rpn_eval_docstring_example():\n>       assert rpn_eval([3.0, 5.0, '+', 2.0, '/']) == 4.0\nE       AssertionError: assert 0.25 == 4.0\nE        +  where 0.25 = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n\ntest_fixassist_agent.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_subtraction_order - AssertionEr...\nFAILED test_fixassist_agent.py::test_rpn_eval_division_order - AssertionError...\nFAILED test_fixassist_agent.py::test_rpn_eval_docstring_example - AssertionEr...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 10.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

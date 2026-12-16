@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_011",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c321b99..806cde3 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_capped_by_remaining_limit_after_copay():\n    item = SimpleNamespace(\n        code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"10000000\")\n    )\n    claim = Claim(facility_id=\"BV-A\", items=[item])\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    # Chi phí 10tr, đồng chi trả 20% -> sau copay 8tr; hạn mức còn 5tr -> chi 5tr\n    payout = compute_payout(claim, policy, used=Decimal(\"5000000\"))\n    assert payout == Decimal(\"5000000\")\n",
+    "rationale": "**Phân tích:** Với hồ sơ 10tr, đồng chi trả 20% (sau copay còn 8tr), hạn mức còn 5tr: kỳ vọng chi 5tr. Code hiện tại áp copay SAU khi lấy min(covered, remaining): min(10tr, 5tr)=5tr rồi trừ 20% → 4tr. Nguyên nhân ở dòng cuối `compute_payout`: thứ tự sai giữa `apply_copay` và `min(..., remaining)` (docstring bước 3-5 đã nói đúng: phải là min(after_copay, remaining)).\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_capped_by_remaining_limit_after_copay():\n    item = SimpleNamespace(\n        code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"10000000\")\n    )\n    claim = Claim(facility_id=\"BV-A\", items=[item])\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    # Chi phí 10tr, đồng chi trả 20% -> sau copay 8tr; hạn mức còn 5tr -> chi 5tr\n    payout = compute_payout(claim, policy, used=Decimal(\"5000000\"))\n    assert payout == Decimal(\"5000000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,5 +31,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n```",
+    "attempt": 1,
+    "tokens": 7547,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_payout_capped_by_remaining_limit_after_copay _______________\n\n    def test_payout_capped_by_remaining_limit_after_copay():\n        item = SimpleNamespace(\n            code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"10000000\")\n        )\n>       claim = Claim(facility_id=\"BV-A\", items=[item])\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:15: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_payout_capped_by_remaining_limit_after_copay\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_payout_capped_by_remaining_limit_after_copay _______________\n\n    def test_payout_capped_by_remaining_limit_after_copay():\n        item = SimpleNamespace(\n            code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"10000000\")\n        )\n>       claim = Claim(facility_id=\"BV-A\", items=[item])\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:15: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_payout_capped_by_remaining_limit_after_copay\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n                                                                 [100%]\n=================================== FAILURES ===================================\n______________ test_payout_capped_by_remaining_limit_after_copay _______________\n\n    def test_payout_capped_by_remaining_limit_after_copay():\n        item = SimpleNamespace(\n            code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"10000000\")\n        )\n>       claim = Claim(facility_id=\"BV-A\", items=[item])\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:15: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_payout_capped_by_remaining_limit_after_copay\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 29.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

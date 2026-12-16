@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_7",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_7",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'The bug: js_to_json on double-quoted string containing \\\\\\' — the regex matches `\\\\\\\\[\\'\"nu]` inside double-quoted strings, and fix_kv for v starting with \\'\"\\' returns v unchanged... wait, the issue: input \\'\"The CW\\\\\\'s \\\\\\'Crazy Ex-Girlfriend\\\\\\'\"\\'. The regex alternation: `\"(?:[^\"\\\\\\\\]*(?:\\\\\\\\\\\\\\\\|\\\\\\\\[\\'\"nu]))*[^\"\\\\\\\\]*\"` matches the whole double-quoted string including \\\\\\'. fix_kv returns v unchanged since v.startswith(\\'\"\\'). So output should be fine... but the problem: the inner `\\\\\\\\\\'` — actually the regex for double-quoted strings matches, fix_kv returns v as-is, so \\\\\\' stays as \\\\\\' which is invalid JSON escape. Expected: convert \\\\\\' to \\' inside double-quoted strings. So fix_kv should also handle double-quoted strings: replace \\\\\\\\\\' with \\' and keep \\\\\\\\\" etc.\\n\\nActual upstream fix: in fix_kv, for v starting with \\'\"\\', also apply the escape substitution but keep \\\\\\\\\\\\\\\\ and \\\\\\\\\". Upstream patch:\\n\\n```\\n        if v.startswith(\\'/*\\') ...\\n```\\nThe real youtube-dl fix (commit for issue #7470?) changed:\\n\\n```\\n        if v.startswith(\\'\"\\'):\\n            return v\\n```\\nto handle escapes in double-quoted strings too. The actual fix:\\n\\n```python\\ndef js_to_json(code):\\n    def fix_kv(m):\\n        v = m.group(0)\\n        if v in (\\'true\\', \\'false\\', \\'null\\'):\\n            return v\\n        if v.startswith(\\'\"\\'):\\n            v = v[1:-1]\\n            v = re.sub(r\\'\\\\\\\\\\\\\\\\|\\\\\\\\\"|\\\\\\\\\\\\\\'\\', lambda m: {...}, v)  # hmm\\n```\\nActual upstream commit \"Fix js_to_json\" (issue 10048?): they changed to:\\n\\n```python\\n        if v.startswith(\\'\"\\'):\\n            escaped = re.sub(r\\'\\\\\\\\\\\\\\\\|\\\\\\\\/\\', ...)\\n```\\nLet me just write minimal fix: in fix_kv, for double-quoted strings, replace `\\\\\\'` with `\\'`:\\n\\n```python\\n        if v.startswith(\\'\"\\'):\\n            v = re.sub(r\"\\\\\\\\\\\\\\\\|\\\\\\\\\\'|\\\\\\\\\\\\\"\", lambda m: {\\n                \\'\\\\\\\\\\\\\\\\\\': \\'\\\\\\\\\\\\\\\\\\',\\n                \"\\\\\\\\\\'\": \"\\'\",\\n                \\'\\\\\\\\\"\\': \\'\\\\\\\\",
+    "attempt": 1,
+    "tokens": 37949,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 116.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

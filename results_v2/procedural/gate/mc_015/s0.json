@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..a0d2a5c 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_compute_payout_returns_decimal_amount():\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"50000000\"),\n    )\n    policy.is_service_excluded = lambda code: False\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-A\",\n        items=[LineItem(\"D1\", \"kham\", Decimal(\"100000\"), date(2024, 3, 1), 2)],\n    )\n    # 100000 x 2 = 200000; copay 10% -> 180000\n    assert compute_payout(claim, policy) == Decimal(\"180000\")\n",
+    "rationale": "**Phân tích:** `total_cost` trả về tuple `(total, n_items)`, nhưng `compute_payout` gán cả tuple vào `covered` rồi truyền cho `apply_copay`, nhân tuple với Decimal → TypeError đúng như mô tả. Cần lấy phần tử tổng tiền: `covered = total_cost(items)[0]`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_compute_payout_returns_decimal_amount():\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"50000000\"),\n    )\n    policy.is_service_excluded = lambda code: False\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-A\",\n        items=[LineItem(\"D1\", \"kham\", Decimal(\"100000\"), date(2024, 3, 1), 2)],\n    )\n    # 100000 x 2 = 200000; copay 10% -> 180000\n    assert compute_payout(claim, policy) == Decimal(\"180000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -40,7 +40,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered = total_cost(items)[0]\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 3066,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.61,
+        "log_tail": "turns_decimal_amount():\n        policy = SimpleNamespace(\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"50000000\"),\n        )\n        policy.is_service_excluded = lambda code: False\n        claim = Claim(\n            claim_id=\"C1\",\n            policy_id=\"P1\",\n            facility_id=\"BV-A\",\n            items=[LineItem(\"D1\", \"kham\", Decimal(\"100000\"), date(2024, 3, 1), 2)],\n        )\n        # 100000 x 2 = 200000; copay 10% -> 180000\n>       assert compute_payout(claim, policy) == Decimal(\"180000\")\n\ntest_fixassist_agent.py:25: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nmini_claim/eligibility.py:35: in compute_payout\n    after_copay = apply_copay(covered, policy.copay_percent)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\namount = (Decimal('200000'), 1), copay_percent = Decimal('10')\n\n    def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n        \"\"\"Phần bảo hiểm trả sau đồng chi trả: amount * (100 - copay_percent) / 100.\"\"\"\n>       return amount * (Decimal(\"100\") - copay_percent) / Decimal(\"100\")\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/money.py:31: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_returns_decimal_amount - ...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.58,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 43.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

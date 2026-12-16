@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_4",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_4",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': \"Regex for function call requires args `[a-zA-Z0-9_$,]+` — `x()` has empty args, so regex fails. Fix: make args optional/empty. Change regex to `(?P<args>[a-zA-Z0-9_$,]*)` and handle empty string.\\n\\nAlso `y(3)` works. `x()` fails → ExtractorError. Patch: change regex and argvals handling.\\n\\nRegex: r'^(?P<func>%s)\\\\((?P<args>[a-zA-Z0-9_$,]*)\\\\)$' — empty args gives argvals from ''.split(',') = [''] → int('') fails. Handle: if args == '': argvals = ().\\n\\nWrite test.</think>1. Với `x()` (hàm không đối số), regex `r'^(?P<func>%s)\\\\((?P<args>[a-zA-Z0-9_$,]+)\\\\)$'` không match vì `+` yêu cầu ít nhất 1 ký tự → rơi xuống `Unsupported JS expression` (ExtractorError). Mong đợi: trả về 5. Sửa: cho phép args rỗng và xử lý `argvals = ()`.\\n\\n```python\\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\\nfrom youtube_dl.jsinterp import JSInterpreter\\n\\n\\ndef test_call_function_without_args():\\n    code = 'function x(){return 2;} function y(a){return x()+a;} function z(){return y(3);}'\\n    interp = JSInterpreter(code)\\n    assert interp.call_function('z') == 5\\n```\\n\\n```diff\\n--- a/youtube_dl/jsinterp.py\\n+++ b/youtube_dl/jsinterp.py\\n@@ -195,10 +195,13 @@\\n         m = re.match(\\n-            r'^(?P<func>%s)\\\\((?P<args>[a-zA-Z0-9_$,]+)\\\\)$' % _NAME_RE, expr)\\n+            r'^(?P<func>%s)\\\\((?P<args>[a-zA-Z0-9_$,]*)\\\\)$' % _NAME_RE, expr)\\n         if m:\\n             fname = m.group('func')\\n-            argvals = tuple([\\n-                int(v) if v.isdigit() else local_vars[v]\\n-                for v in m.group('args').split(',')])\\n+            argstr = m.group('args')\\n+            if argstr == '':\\n+                argvals = tuple()\\n+            else:\\n+                argvals = tuple([\\n+                    int(v) if v.isdigit() else local_vars[v]\\n+                    for v in argstr.split(',')])\\n             if fname not in self._functions:\\n                 self._functions[fname] = self.extract_function(fname)\\n",
+    "attempt": 1,
+    "tokens": 4000,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 5.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

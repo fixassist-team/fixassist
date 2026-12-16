@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_bitcount",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_bitcount",
+    "diff": "diff --git a/qbugs/bitcount.py b/qbugs/bitcount.py\nindex cc14d0e..7c6c6a9 100644\n--- a/qbugs/bitcount.py\n+++ b/qbugs/bitcount.py\n@@ -2,7 +2,7 @@\n def bitcount(n):\n     count = 0\n     while n:\n-        n ^= n - 1\n+        n &= n - 1\n         count += 1\n     return count\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport subprocess\nimport sys\n\n\ndef run_bitcount(n):\n    code = \"from qbugs.bitcount import bitcount; print(bitcount(%d))\" % n\n    return subprocess.run(\n        [sys.executable, \"-c\", code],\n        capture_output=True,\n        text=True,\n        timeout=5,\n    )\n\n\ndef test_bitcount_examples():\n    for n, expected in [(127, 7), (128, 1), (0, 0), (1, 1), (6, 2)]:\n        proc = run_bitcount(n)\n        assert proc.returncode == 0, proc.stderr\n        assert proc.stdout.strip() == str(expected), (\n            \"bitcount(%d) = %s, expected %d\" % (n, proc.stdout.strip(), expected)\n        )\n",
+    "rationale": "Phân tích: `n ^= n - 1` sai (đúng phải là `n &= n - 1` để xóa bit 1 thấp nhất). Với mọi n, vòng lặp về n=1 rồi 1^0=1 → lặp vô hạn, không bao giờ trả kết quả. Test dùng subprocess + timeout để tránh treo pytest.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport subprocess\nimport sys\n\n\ndef run_bitcount(n):\n    code = \"from qbugs.bitcount import bitcount; print(bitcount(%d))\" % n\n    return subprocess.run(\n        [sys.executable, \"-c\", code],\n        capture_output=True,\n        text=True,\n        timeout=5,\n    )\n\n\ndef test_bitcount_examples():\n    for n, expected in [(127, 7), (128, 1), (0, 0), (1, 1), (6, 2)]:\n        proc = run_bitcount(n)\n        assert proc.returncode == 0, proc.stderr\n        assert proc.stdout.strip() == str(expected), (\n            \"bitcount(%d) = %s, expected %d\" % (n, proc.stdout.strip(), expected)\n        )\n```\n\n```diff\n--- a/qbugs/bitcount.py\n+++ b/qbugs/bitcount.py\n@@ -1,6 +1,6 @@\n def bitcount(n):\n     count = 0\n     while n:\n-        n ^= n - 1\n+        n &= n - 1\n         count += 1\n     return count\n```",
+    "attempt": 1,
+    "tokens": 1764,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 6.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

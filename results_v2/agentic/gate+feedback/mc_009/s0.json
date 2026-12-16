@@ -1,0 +1,154 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex b89599e..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -25,8 +25,6 @@ class Claim:\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n \n-_NO_DX: list = []\n-\n \n def _load_item(d: dict) -> LineItem:\n     return LineItem(\n@@ -45,7 +43,7 @@ def load_claim(d: dict) -> Claim:\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=list(d.get(\"diagnoses\", [])),\n     )\n \n \n",
+    "test_code": "from mini_claim.claims import load_claim, add_diagnosis\n\ndef _d(cid, dx=None):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    if dx is not None:\n        d[\"diagnoses\"] = dx\n    return d\n\ndef test_repro():\n    first = load_claim(_d(\"C1\"))\n    add_diagnosis(first, \"I10\")\n    second = load_claim(_d(\"C2\"))\n    assert second.diagnoses == []\n",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -25,11 +25,9 @@\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n \n-_NO_DX: list = []\n-\n \n def _load_item(d: dict) -> LineItem:\n     return LineItem(\n         code=d[\"code\"],\n@@ -44,7 +42,7 @@\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=list(d.get(\"diagnoses\", [])),\n     )\n \n \n def add_diagnosis(claim: Claim, code: str) -> None:\n```",
+    "attempt": 1,
+    "tokens": 50666,
+    "tool_calls": 12
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        first = load_claim(_d(\"C1\"))\n        add_diagnosis(first, \"I10\")\n        second = load_claim(_d(\"C2\"))\n>       assert second.diagnoses == []\nE       AssertionError: assert ['I10'] == []\nE         \nE         Left contains one more item: 'I10'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: assert ['I10'] =...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 31.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from mini_claim.claims import load_claim, add_diagnosis\n\ndef _d(cid, dx=None):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    if dx is not None:\n        d[\"diagnoses\"] = dx\n    return d\n\ndef test_repro():\n    first = load_claim(_d(\"C1\"))\n    add_diagnosis(first, \"I10\")\n    second = load_claim(_d(\"C2\"))\n    assert second.diagnoses == []\n",
+      "rationale": "A claim loaded without diagnoses shares the module-level _NO_DX list; after adding a diagnosis to it, a newly loaded claim (no diagnoses) incorrectly inherits that code.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        first = load_claim(_d(\"C1\"))\n        add_diagnosis(first, \"I10\")\n        second = load_claim(_d(\"C2\"))\n>       assert second.diagnoses == []\nE       AssertionError: assert ['I10'] == []\nE         \nE         Left contains one more item: 'I10'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert ['I10'] == []\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import copy\nfrom mini_claim.claims import load_claim, add_diagnosis\n\ndef _d(cid, dx=None):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    if dx is not None:\n        d[\"diagnoses\"] = dx\n    return d\n\ndef test_no_cross_contamination():\n    # For any sequence of loads and mutations, a claim loaded without diagnoses\n    # must never contain codes added to other claims.\n    codes = [\"I10\", \"E11\", \"J45\", \"K35\", \"N39\", \"M54\", \"R07\", \"B34\"]\n    for i, code in enumerate(codes):\n        c = load_claim(_d(f\"C{i}\"))\n        add_diagnosis(c, code)\n    fresh = load_claim(_d(\"CX\"))\n    assert fresh.diagnoses == []\n\ndef test_independent_lists():\n    # Each loaded claim owns its diagnoses list: mutating one never affects another.\n    a = load_claim(_d(\"A\", [\"E11\"]))\n    b = load_claim(_d(\"B\", [\"E11\"]))\n    add_diagnosis(a, \"I10\")\n    assert b.diagnoses == [\"E11\"]\n    assert a.diagnoses == [\"E11\", \"I10\"]\n\ndef test_no_shared_object_with_input():\n    d = _d(\"D\", [\"E11\"])\n    c = load_claim(d)\n    c.diagnoses.append(\"I10\")\n    assert d[\"diagnoses\"] == [\"E11\"]\n",
+      "rationale": "Property: diagnoses lists of separately loaded claims are independent; a claim loaded without diagnoses stays empty regardless of mutations to other claims, and mutating a claim's list does not leak into the input dict.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "= FAILURES ===================================\n_________________________ test_no_cross_contamination __________________________\n\n    def test_no_cross_contamination():\n        # For any sequence of loads and mutations, a claim loaded without diagnoses\n        # must never contain codes added to other claims.\n        codes = [\"I10\", \"E11\", \"J45\", \"K35\", \"N39\", \"M54\", \"R07\", \"B34\"]\n        for i, code in enumerate(codes):\n            c = load_claim(_d(f\"C{i}\"))\n            add_diagnosis(c, code)\n        fresh = load_claim(_d(\"CX\"))\n>       assert fresh.diagnoses == []\nE       AssertionError: assert ['I10', 'E11'...', 'M54', ...] == []\nE         \nE         Left contains 8 more items, first extra item: 'I10'\nE         Use -v to get more diff\n\ntest_fa_check_1.py:18: AssertionError\n_______________________ test_no_shared_object_with_input _______________________\n\n    def test_no_shared_object_with_input():\n        d = _d(\"D\", [\"E11\"])\n        c = load_claim(d)\n        c.diagnoses.append(\"I10\")\n>       assert d[\"diagnoses\"] == [\"E11\"]\nE       AssertionError: assert ['E11', 'I10'] == ['E11']\nE         \nE         Left contains one more item: 'I10'\nE         Use -v to get more diff\n\ntest_fa_check_1.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_no_cross_contamination - AssertionError: asse...\nFAILED test_fa_check_1.py::test_no_shared_object_with_input - AssertionError:...\n2 failed, 1 passed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "generalize",
+      "code": "from mini_claim.claims import load_claim, add_diagnosis\n\ndef _d(cid, dx=None):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []}\n    if dx is not None:\n        d[\"diagnoses\"] = dx\n    return d\n\ndef test_no_cross_contamination():\n    codes = [\"I10\", \"E11\", \"J45\", \"K35\", \"N39\", \"M54\", \"R07\", \"B34\"]\n    for i, code in enumerate(codes):\n        c = load_claim(_d(f\"C{i}\"))\n        add_diagnosis(c, code)\n    fresh = load_claim(_d(\"CX\"))\n    assert fresh.diagnoses == []\n\ndef test_independent_lists():\n    a = load_claim(_d(\"A\", [\"E11\"]))\n    b = load_claim(_d(\"B\", [\"E11\"]))\n    add_diagnosis(a, \"I10\")\n    assert b.diagnoses == [\"E11\"]\n    assert a.diagnoses == [\"E11\", \"I10\"]\n",
+      "rationale": "Core invariant only: diagnoses lists of separately loaded claims are independent; a claim loaded without diagnoses stays empty regardless of mutations to other claims. (This is a corrected, narrower replacement for the earlier generalize check; the earlier one's input-dict-copy assertion is not required by the bug description.)",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_no_cross_contamination __________________________\n\n    def test_no_cross_contamination():\n        codes = [\"I10\", \"E11\", \"J45\", \"K35\", \"N39\", \"M54\", \"R07\", \"B34\"]\n        for i, code in enumerate(codes):\n            c = load_claim(_d(f\"C{i}\"))\n            add_diagnosis(c, code)\n        fresh = load_claim(_d(\"CX\"))\n>       assert fresh.diagnoses == []\nE       AssertionError: assert ['I10', 'E11'...', 'M54', ...] == []\nE         \nE         Left contains 8 more items, first extra item: 'I10'\nE         Use -v to get more diff\n\ntest_fa_check_2.py:15: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_no_cross_contamination - AssertionError: asse...\n1 failed, 1 passed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from decimal import Decimal\nfrom mini_claim.claims import load_claim, add_diagnosis, total_cost, line_total\n\ndef _d(cid, dx=None, items=None):\n    d = {\"claim_id\": cid, \"policy_id\": \"P1\", \"facility_id\": \"F1\",\n         \"items\": items or []}\n    if dx is not None:\n        d[\"diagnoses\"] = dx\n    return d\n\ndef test_normal_load():\n    c = load_claim(_d(\"C1\", [\"E11\", \"I10\"]))\n    assert c.claim_id == \"C1\"\n    assert c.diagnoses == [\"E11\", \"I10\"]\n\ndef test_empty_dx():\n    c = load_claim(_d(\"C2\"))\n    assert c.diagnoses == []\n    add_diagnosis(c, \"I10\")\n    assert c.diagnoses == [\"I10\"]\n\ndef test_items_and_total():\n    c = load_claim(_d(\"C3\", [\"E11\"], [\n        {\"code\": \"X1\", \"description\": \"d\", \"amount\": \"10000\",\n         \"service_date\": \"2024-01-02\", \"quantity\": 2},\n    ]))\n    assert c.items[0].code == \"X1\"\n    assert total_cost(c.items) == Decimal(\"20000\")\n    assert line_total(c.items[0]) == Decimal(\"20000\")\n",
+      "rationale": "Normal loading behavior: diagnoses provided in the dict are kept in order, empty diagnoses start empty and can be appended, items and totals still work.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

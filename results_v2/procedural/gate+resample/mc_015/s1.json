@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..6d03a63 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, _ = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_returns_money_amount():\n    policy = Policy(\n        policy_id=\"P1\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        excluded_services=set(),\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-OK\",\n        items=[\n            LineItem(\n                code=\"DV01\",\n                description=\"Khám\",\n                amount=Decimal(\"50000\"),\n                service_date=date(2024, 3, 1),\n                quantity=2,\n            )\n        ],\n    )\n    result = compute_payout(claim, policy)\n    # 50000 * 2 = 100000; sau đồng chi trả 10% -> 90000\n    assert result == Decimal(\"90000\")\n",
+    "rationale": "**Phân tích:** `total_cost` trả về tuple `(total, n_items)`, nhưng `compute_payout` truyền nguyên tuple vào `apply_copay`, khiến phép nhân `tuple * Decimal` ném `TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'`. Sửa: unpack `covered, _ = total_cost(items)`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_returns_money_amount():\n    policy = Policy(\n        policy_id=\"P1\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"100000000\"),\n        excluded_services=set(),\n    )\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-OK\",\n        items=[\n            LineItem(\n                code=\"DV01\",\n                description=\"Khám\",\n                amount=Decimal(\"50000\"),\n                service_date=date(2024, 3, 1),\n                quantity=2,\n            )\n        ],\n    )\n    result = compute_payout(claim, policy)\n    # 50000 * 2 = 100000; sau đồng chi trả 10% -> 90000\n    assert result == Decimal(\"90000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -46,7 +46,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, _ = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 8501,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_compute_payout_returns_money_amount ___________________\n\n    def test_compute_payout_returns_money_amount():\n>       policy = Policy(\n            policy_id=\"P1\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"100000000\"),\n            excluded_services=set(),\n        )\nE       TypeError: Policy.__init__() missing 1 required positional argument: 'holder'\n\ntest_fixassist_agent.py:11: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_returns_money_amount - Ty...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_compute_payout_returns_money_amount ___________________\n\n    def test_compute_payout_returns_money_amount():\n>       policy = Policy(\n            policy_id=\"P1\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"100000000\"),\n            excluded_services=set(),\n        )\nE       TypeError: Policy.__init__() missing 1 required positional argument: 'holder'\n\ntest_fixassist_agent.py:11: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_returns_money_amount - Ty...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n             [100%]\n=================================== FAILURES ===================================\n___________________ test_compute_payout_returns_money_amount ___________________\n\n    def test_compute_payout_returns_money_amount():\n>       policy = Policy(\n            policy_id=\"P1\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"100000000\"),\n            excluded_services=set(),\n        )\nE       TypeError: Policy.__init__() missing 1 required positional argument: 'holder'\n\ntest_fixassist_agent.py:11: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_returns_money_amount - Ty...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 22.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

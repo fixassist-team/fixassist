@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_15",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_15",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'The bug: js_to_json regex matches `[0-9]+(?={skip}:)` for keys, but floats like `-3.885780586188048e-16` — the `e-16` part... Actually the number itself: regex alternatives don\\'t match numbers, so fix_kv gets called on... Let\\'s trace: for `{\"x\": -3.885780586188048e-16}`, the regex matches strings, comments, `[a-zA-Z_][.a-zA-Z_0-9]*` — \"e\" in the number matches `[a-zA-Z_]...`! So \"e\" gets quoted to `\"e\"`, producing `-3.885780586188048\"e\"-16` — invalid JSON. Similarly `4.2e1` → `4.2\"e\"1`.\\n\\nFix: add a number alternative to the regex before the identifier one, e.g. `-?\\\\d+(\\\\.\\\\d+)?[eE][-+]?\\\\d+` handled in fix_kv by returning as-is. Minimal: add alternative for floats with exponent and in fix_kv return v unchanged if it looks like a number.\\n\\nActual upstream fix: they added\\n```\\n(?P<float>[0-9]+\\\\.[0-9]+(?:[eE][-+]?[0-9]+)?)\\n```\\nHmm. Minimal patch: in the regex, add before identifier alternative:\\n`\\\\b[0-9.]+(?:[eE][-+]?[0-9]+)?\\\\b` — but need fix_kv to pass through. fix_kv: v not true/false/null, not comment/comma, v[0] not quote, INTEGER_TABLE won\\'t match, then returns \\'\"%s\"\\' % v — quotes it! So must handle in fix_kv: if it\\'s a number, return v.\\n\\nUpstream actual fix (commit for this issue) added:\\n\\n```python\\n        return \\'\"%s\"\\' % v\\n```\\nchanged to check `if not re.match(r\\'-?\\\\d\\', v)`... Actually the real youtube-dl fix:\\n\\n```python\\n    def fix_kv(m):\\n        v = m.group(0)\\n        if v in (\\'true\\', \\'false\\', \\'null\\'):\\n            return v\\n        elif v.startswith(\\'/*\\') or v.startswith(\\'//\\') or v == \\',\\':\\n            return \"\"\\n        ...\\n        for regex, base in INTEGER_TABLE:\\n            ...\\n        return \\'\"%s\"\\' % v\\n```\\nand regex added `(?P<sign>[-+])?...`. The actual commit (rg3/youtube-dl 0x...): they changed regex to include:\\n\\n```\\n        {comment}|,(?={skip}[\\\\]}}])|\\n        (?:\\n            -?0(?![0-9])[0-9]*... \\n```\\nI don\\'t need exact upstream; just minimal correct.\\n\\nP",
+    "attempt": 1,
+    "tokens": 38824,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 34.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

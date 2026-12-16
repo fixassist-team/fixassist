@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_013",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..ae0eb2e 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_no_typeerror():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"50000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-A01\",\n        items=[ClaimItem(code=\"DV-01\", service_date=\"2024-03-10\", cost=Decimal(\"100000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    # 100000 * 80% = 80000, dưới hạn mức\n    assert payout == Decimal(\"80000\")\n",
+    "rationale": "Phân tích: Trong `compute_payout`, lời gọi `round_vnd(min(after_copay, remaining))` thiếu tham số bắt buộc `unit`, nên mọi hồ sơ tính chi trả đều ném `TypeError: round_vnd() missing 1 required positional argument: 'unit'`. Mong đợi: trả về số tiền đã làm tròn đến đồng. Sửa: thêm `unit=1` vào lời gọi.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, ClaimItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_compute_payout_no_typeerror():\n    policy = Policy(\n        start=\"2024-01-01\",\n        end=\"2024-12-31\",\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"50000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-A01\",\n        items=[ClaimItem(code=\"DV-01\", service_date=\"2024-03-10\", cost=Decimal(\"100000\"))],\n    )\n    payout = compute_payout(claim, policy)\n    # 100000 * 80% = 80000, dưới hạn mức\n    assert payout == Decimal(\"80000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -47,4 +47,4 @@\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n```\n\nLưu ý: test giả định `ClaimItem` có các trường `code`, `service_date`, `cost` và `Claim`/`Policy` nhận các từ khóa tương ứng với thuộc tính được dùng trong `eligibility.py` (`facility_id`, `items`, `start`, `end`, `copay_percent`, `annual_limit`). Nếu tên hàm tạo khác, chỉ cần chỉnh phần khởi tạo trong test cho khớp, phần assert hành vi giữ nguyên.",
+    "attempt": 1,
+    "tokens": 2756,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 6.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

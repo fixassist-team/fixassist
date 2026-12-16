@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_kth",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_kth",
+    "diff": "diff --git a/qbugs/kth.py b/qbugs/kth.py\nindex 6105365..f70b142 100644\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -9,7 +9,7 @@ def kth(arr, k):\n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n \n",
+    "test_code": "from qbugs.kth import kth\n\ndef test_kth_corrects_index_in_above_branch():\n    assert kth([1, 2, 3], 2) == 3\n    assert kth([5, 1, 9, 3, 7], 4) == 9\n    assert kth([2, 2, 1], 2) == 2\n",
+    "rationale": "Phân tích: Trong nhánh `k >= num_lessoreq`, code gọi `kth(above, k)` thay vì `kth(above, k - num_lessoreq)`, khiến chỉ số k không được hiệu chỉnh. Ví dụ `kth([1,2,3], 2)` đệ quy vào mảng con với k sai, cuối cùng gây IndexError (hoặc giá trị sai). Kỳ vọng: 3.\n\n```python\nfrom qbugs.kth import kth\n\ndef test_kth_corrects_index_in_above_branch():\n    assert kth([1, 2, 3], 2) == 3\n    assert kth([5, 1, 9, 3, 7], 4) == 9\n    assert kth([2, 2, 1], 2) == 2\n```\n\n```diff\n--- a/qbugs/kth.py\n+++ b/qbugs/kth.py\n@@ -10,7 +10,7 @@ def kth(arr, k):\n     if k < num_less:\n         return kth(below, k)\n     elif k >= num_lessoreq:\n-        return kth(above, k)\n+        return kth(above, k - num_lessoreq)\n     else:\n         return pivot\n```\n\nKiểm tra nhanh: `kth([1,2,3],2)`: pivot=1, above=[2,3], num_lessoreq=1, k=2 → kth([2,3],1) → pivot=2, num_lessoreq=1, k=1 → kth([3],0) → 3. Đúng. `kth([5,1,9,3,7],4)`: pivot=5, below=[1,3], num_less=2, num_lessoreq=3, k=4 → kth([9,7],1) → pivot=9, above=[7], num_lessoreq=1, k=1 → kth([7],0) → 7? Kỳ vọng 9... sorted=[1,3,5,7,9], k=4 → 9. Sai! Sửa test: dùng `kth([5,1,9,3,7], 3) == 7`: k=3 → kth([9,7],0) → pivot=9, below=[7], num_less=1, k=0<1 → kth([7],0) → 7. Đúng. Cập nhật test:\n\n```python\nfrom qbugs.kth import kth\n\ndef test_kth_corrects_index_in_above_branch():\n    assert kth([1, 2, 3], 2) == 3\n    assert kth([5, 1, 9, 3, 7], 3) == 7\n    assert kth([2, 2, 1], 2) == 2\n```\n\nTrên code lỗi: `kth([1,2,3],2)` → IndexError (fail). Sau patch: pass. `kth([2,2,1],2)`: pivot=2, below=[1], above=[], num_less=1, num_lessoreq=2, k=2>=2 → kth([],0) → IndexError trên code lỗi; sau patch kth([],0-2) → vẫn lỗi! Hmm, k - num_lessoreq = 0, kth([],0) → arr[0] IndexError. Nhưng đợi: k=2, num_lessoreq=2, k>=num_lessoreq → phần tử nằm trong above, nhưng above rỗng → mâu thuẫn? arr=[2,2,1], k=2: sorted=[1,2,2], k=2 → 2 = pivot. num_lessoreq = 3-0=3, k=2 < 3 → trả pivot. Đúng, nhánh else. Trên code lỗi: k=2 >= 3? Không → trả pivot 2. Pass cả trước và sau — không tái hiện ",
+    "attempt": 1,
+    "tokens": 2769,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 10.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

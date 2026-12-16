@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..01682c0 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import threading\nimport math\nfrom qbugs.sqrt import sqrt\n\n\ndef test_sqrt_terminates_and_accurate():\n    result = {}\n\n    def run():\n        result['value'] = sqrt(2, 0.01)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(2.0)\n    assert not t.is_alive(), \"sqrt(2, 0.01) khong ket thuc (vong lap vo han)\"\n    assert abs(result['value'] - math.sqrt(2)) <= 0.01\n\n\ndef test_sqrt_4():\n    result = {}\n\n    def run():\n        result['value'] = sqrt(4, 0.01)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(2.0)\n    assert not t.is_alive(), \"sqrt(4, 0.01) khong ket thuc (vong lap vo han)\"\n    assert abs(result['value'] - 2.0) <= 0.01\n",
+    "rationale": "**Phân tích:** Điều kiện lặp `abs(x - approx) > epsilon` so sánh approx với x thay vì bình phương của nó. Vì approx hội tụ về √x (không phải x), `abs(x - approx)` không bao giờ ≤ epsilon với input như sqrt(2, 0.01) → vòng lặp vô hạn (test hiện tại sẽ treo). Sửa: so sánh `abs(x - approx*approx) > epsilon`.\n\n```python\nimport threading\nimport math\nfrom qbugs.sqrt import sqrt\n\n\ndef test_sqrt_terminates_and_accurate():\n    result = {}\n\n    def run():\n        result['value'] = sqrt(2, 0.01)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(2.0)\n    assert not t.is_alive(), \"sqrt(2, 0.01) khong ket thuc (vong lap vo han)\"\n    assert abs(result['value'] - math.sqrt(2)) <= 0.01\n\n\ndef test_sqrt_4():\n    result = {}\n\n    def run():\n        result['value'] = sqrt(4, 0.01)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(2.0)\n    assert not t.is_alive(), \"sqrt(4, 0.01) khong ket thuc (vong lap vo han)\"\n    assert abs(result['value'] - 2.0) <= 0.01\n```\n\n```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,5 +1,5 @@\n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n```",
+    "attempt": 1,
+    "tokens": 3825,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 19.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

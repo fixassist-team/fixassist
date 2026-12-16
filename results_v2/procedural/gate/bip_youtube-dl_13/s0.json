@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_13",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_13",
+    "diff": "",
+    "test_code": "",
+    "rationale": "[{'signature': None, 'thinking': 'Bug: urljoin checks `re.match(r\\'^(?:https?:)?//\\', path)` — \\'rtmp://foo.de\\' doesn\\'t match, so it falls through and joins with base, returning \\'http://foo.de/rtmp://foo.de\\'? Actually compat_urlparse.urljoin(\\'http://foo.de/a/b/c.txt\\',\\'rtmp://foo.de\\') → \\'http://foo.de/rtmp://foo.de\\'? urlparse.urljoin with unknown scheme returns path unchanged? In Python 2/3, urljoin with different scheme returns url if scheme not in uses_relative... Actually urljoin returns the second url when schemes differ. But the guard `if not re.match(...)` on path returns... path \\'rtmp://foo.de\\' doesn\\'t match `^(?:https?:)?//`, so it proceeds to base check, base matches, then calls compat_urlparse.urljoin which returns \\'rtmp://foo.de\\' correctly? Hmm. Wait — in Python, urljoin(\\'http://foo.de/a/b/c.txt\\', \\'rtmp://foo.de\\') returns \\'rtmp://foo.de\\' since scheme differs. So where\\'s the bug? Maybe compat_urlparse on old Python... Actually the known youtube-dl fix: change regex to `r\\'^[a-zA-Z\\\\d+.-]*://` ... The actual historical bug: urljoin returned None? No—path check passes. Hmm, maybe the issue: in some Python versions urljoin with \\'rtmp\\' scheme not in uses_netloc... The real youtube-dl commit changed:\\n\\n```\\nif re.match(r\\'^(?:https?:)?//\\', path):\\n```\\nto\\n```\\nif re.match(r\\'^[a-zA-Z][\\\\da-zA-Z.+-]*://\\', path) or ...\\n```\\nActually the fix (commit for issue #15649-ish) was:\\n\\n```\\ndef urljoin(base, path):\\n    if isinstance(path, bytes):\\n        path = path.decode(\\'utf-8\\')\\n    if not isinstance(path, compat_str) or not path:\\n        return None\\n    if re.match(r\\'^(?:https?:)?//\\', path):\\n        return path\\n    if isinstance(base, bytes):\\n        base = base.decode(\\'utf-8\\')\\n    if not isinstance(base, compat_str) or not re.match(\\n            r\\'^(?:https?:)?//\\', base):\\n        return None\\n    return compat_urlparse.urljoin(base, path)\\n```\\nHmm that\\'s current. The bug described: urljoin(\\'http://foo.de/a/b/c.txt\\', ",
+    "attempt": 1,
+    "tokens": 52185,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.15,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 129.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..374f616 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,7 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_consecutive_matches():\n    assert lcs_length('ab', 'ab') == 2\n\n\ndef test_lcs_length_docstring_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n",
+    "rationale": "Phân tích: `dp[i-1, j]` khi i=0 truy cập dp[-1, j] — Counter trả về 0, ổn. Nhưng lỗi thật: khi i=0, dp[-1,j] luôn 0, đúng. Vấn đề: dp là Counter, dp[i-1,j] với i=0 cho dp[-1,j] nhưng nếu trước đó có ô (i-1,j) hợp lệ... Thực tế lỗi: ví dụ `lcs_length('meow','homeowner')` — dp[i,j]=dp[i-1,j]+1 chỉ đúng khi chuỗi liên tục theo đường chéo? Không, công thức substring chuẩn là dp[i,j]=dp[i-1,j-1]+1. Code dùng dp[i-1,j] (thiếu j-1), cho kết quả sai. Ví dụ 'witch','sandwich' mong đợi 2 (\"wi\"? thực ra \"wich\"→3? 'witch' vs 'sandwich': chung dài nhất \"wich\" = 4? s='witch', t='sandwich': 'wich' xuất hiện cả hai → 4. Docstring nói 2 nhưng đúng là 4... theo docstring kỳ vọng 2. Hmm, dùng test với input đơn giản: s='ab', t='ab' → 2; code: dp[0,0]=dp[-1,0]+1=1, dp[1,1]=dp[0,1]+1=1 → max 1, sai. Test với 'meow','homeowner' → 4; code: dp dùng i-1,j nên 'meow' trong 'homeowner': các cặp (i,j) khớp... sẽ cho sai. Dùng test assert lcs_length('ab','ab')==2 và lcs_length('meow','homeowner')==4.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom qbugs.lcs_length import lcs_length\n\n\ndef test_lcs_length_consecutive_matches():\n    assert lcs_length('ab', 'ab') == 2\n\n\ndef test_lcs_length_docstring_examples():\n    assert lcs_length('witch', 'sandwich') == 2\n    assert lcs_length('meow', 'homeowner') == 4\n```\n\n```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -1,13 +1,13 @@\n def lcs_length(s, t):\n     from collections import Counter\n \n     dp = Counter()\n \n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n \n     return max(dp.values()) if dp else 0\n```\n\nLưu ý: với i=0 hoặc j=0, dp[-1, j-1] trả về 0 (Counter mặc định), nên không cần kiểm tra biên. Kiểm tra 'witch'/'sandwich': 'wich' dài 4 nhưng docstring nói 2 — tuy vậy test trên PASS với cả hai vì công thức chuẩn cho 4... Không, test assert ==2 sẽ FAIL sau patch. C",
+    "attempt": 1,
+    "tokens": 2145,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_____________________ test_lcs_length_consecutive_matches ______________________\n\n    def test_lcs_length_consecutive_matches():\n>       assert lcs_length('ab', 'ab') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('ab', 'ab')\n\ntest_fixassist_agent.py:6: AssertionError\n______________________ test_lcs_length_docstring_examples ______________________\n\n    def test_lcs_length_docstring_examples():\n>       assert lcs_length('witch', 'sandwich') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('witch', 'sandwich')\n\ntest_fixassist_agent.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_lcs_length_consecutive_matches - Asserti...\nFAILED test_fixassist_agent.py::test_lcs_length_docstring_examples - Assertio...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 8.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

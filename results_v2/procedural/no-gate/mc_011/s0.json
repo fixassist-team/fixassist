@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_011",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c321b99..247b267 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    after_copay = apply_copay(covered, policy.copay_percent)\n+    return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_copay_applied_before_annual_limit():\n    item = SimpleNamespace(\n        code=\"KHAM\",\n        service_date=date(2024, 6, 1),\n        cost=Decimal(\"10000000\"),\n    )\n    claim = SimpleNamespace(facility_id=\"BV-A\", items=[item])\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"10000000\"),\n        is_service_excluded=lambda code: False,\n    )\n    used = Decimal(\"5000000\")\n\n    payout = compute_payout(claim, policy, used)\n\n    # Sau copay: 8tr; hạn mức còn 5tr -> phải chi 5tr (không phải 4tr)\n    assert payout == Decimal(\"5000000\")\n",
+    "rationale": "Phân tích: Với hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr, code hiện tại tính min(covered, remaining)=5tr rồi mới áp copay → chi 4tr. Đúng ra phải áp copay trước (10tr → 8tr) rồi mới giới hạn bởi hạn mức còn lại (min(8tr, 5tr) = 5tr). Lỗi ở dòng return: thứ tự áp dụng copay và hạn mức bị đảo.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\nfrom types import SimpleNamespace\n\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_copay_applied_before_annual_limit():\n    item = SimpleNamespace(\n        code=\"KHAM\",\n        service_date=date(2024, 6, 1),\n        cost=Decimal(\"10000000\"),\n    )\n    claim = SimpleNamespace(facility_id=\"BV-A\", items=[item])\n    policy = SimpleNamespace(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"20\"),\n        annual_limit=Decimal(\"10000000\"),\n        is_service_excluded=lambda code: False,\n    )\n    used = Decimal(\"5000000\")\n\n    payout = compute_payout(claim, policy, used)\n\n    # Sau copay: 8tr; hạn mức còn 5tr -> phải chi 5tr (không phải 4tr)\n    assert payout == Decimal(\"5000000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -47,4 +47,5 @@\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    after_copay = apply_copay(covered, policy.copay_percent)\n+    return round_vnd(min(after_copay, remaining))\n```\n\nLưu ý: test dùng `SimpleNamespace` để không phụ thuộc vào constructor cụ thể của `Claim`/`Policy`/`Item` (chỉ cần các thuộc tính mà `compute_payout` thực sự truy cập: `facility_id`, `items`, `start`, `end`, `copay_percent`, `annual_limit`, `is_service_excluded`, `code`, `service_date`, `cost`). Nếu repo có dataclass bắt buộc kiểu, hãy thay bằng constructor thật với cùng giá trị — assertion vẫn giữ nguyên.",
+    "attempt": 1,
+    "tokens": 2379,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 8.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

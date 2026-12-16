@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_007",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex d2c367d..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -55,7 +55,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n \n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import LineItem, line_total, total_cost\n\n\ndef test_line_total_multiplies_quantity():\n    item = LineItem(\n        code=\"MED\",\n        description=\"Hộp thuốc\",\n        amount=Decimal(\"150000\"),\n        service_date=date(2024, 1, 1),\n        quantity=2,\n    )\n    assert line_total(item) == Decimal(\"300000\")\n\n\ndef test_total_cost_multiplies_quantity():\n    item = LineItem(\n        code=\"MED\",\n        description=\"Hộp thuốc\",\n        amount=Decimal(\"150000\"),\n        service_date=date(2024, 1, 1),\n        quantity=2,\n    )\n    assert total_cost([item]) == Decimal(\"300000\")\n",
+    "rationale": "line_total bỏ qua quantity: 2 × 150.000đ trả về 150.000đ thay vì 300.000đ. Cần nhân amount với quantity trước khi làm tròn.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import LineItem, line_total, total_cost\n\n\ndef test_line_total_multiplies_quantity():\n    item = LineItem(\n        code=\"MED\",\n        description=\"Hộp thuốc\",\n        amount=Decimal(\"150000\"),\n        service_date=date(2024, 1, 1),\n        quantity=2,\n    )\n    assert line_total(item) == Decimal(\"300000\")\n\n\ndef test_total_cost_multiplies_quantity():\n    item = LineItem(\n        code=\"MED\",\n        description=\"Hộp thuốc\",\n        amount=Decimal(\"150000\"),\n        service_date=date(2024, 1, 1),\n        quantity=2,\n    )\n    assert total_cost([item]) == Decimal(\"300000\")\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -58,7 +58,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n```\n",
+    "attempt": 1,
+    "tokens": 1884,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.61,
+        "log_tail": "        amount=Decimal(\"150000\"),\n            service_date=date(2024, 1, 1),\n            quantity=2,\n        )\n>       assert line_total(item) == Decimal(\"300000\")\nE       AssertionError: assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('150000') = line_total(LineItem(code='MED', description='Hộp thuốc', amount=Decimal('150000'), service_date=datetime.date(2024, 1, 1), quantity=2))\nE        +  and   Decimal('300000') = Decimal('300000')\n\ntest_fixassist_agent.py:16: AssertionError\n_____________________ test_total_cost_multiplies_quantity ______________________\n\n    def test_total_cost_multiplies_quantity():\n        item = LineItem(\n            code=\"MED\",\n            description=\"Hộp thuốc\",\n            amount=Decimal(\"150000\"),\n            service_date=date(2024, 1, 1),\n            quantity=2,\n        )\n>       assert total_cost([item]) == Decimal(\"300000\")\nE       AssertionError: assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('150000') = total_cost([LineItem(code='MED', description='Hộp thuốc', amount=Decimal('150000'), service_date=datetime.date(2024, 1, 1), quantity=2)])\nE        +  and   Decimal('300000') = Decimal('300000')\n\ntest_fixassist_agent.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_line_total_multiplies_quantity - Asserti...\nFAILED test_fixassist_agent.py::test_total_cost_multiplies_quantity - Asserti...\n2 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.58,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 4.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..95502d1 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -7,6 +7,9 @@ def wrap(text, cols):\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    if text:\n+        lines.append(text)\n+\n     return lines\n \n \"\"\"\n",
+    "test_code": "from qbugs.wrap import wrap\n\ndef test_wrap_appends_final_line():\n    assert wrap(\"hello world\", 11) == [\"hello world\"]\n\ndef test_wrap_keeps_remaining_text():\n    assert wrap(\"The quick brown fox\", 15) == [\"The quick brown\", \" fox\"]\n\ndef test_wrap_multi_line():\n    assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc dd\"]\n",
+    "rationale": "Phân tích: Vòng lặp `while len(text) > cols` dừng khi phần text còn lại có độ dài ≤ cols nhưng không bao giờ append phần đó, nên dòng cuối bị mất (ví dụ `wrap(\"hello world\", 11)` trả về `[]`). Patch: append text còn lại sau vòng lặp.\n\n```python\nfrom qbugs.wrap import wrap\n\ndef test_wrap_appends_final_line():\n    assert wrap(\"hello world\", 11) == [\"hello world\"]\n\ndef test_wrap_keeps_remaining_text():\n    assert wrap(\"The quick brown fox\", 15) == [\"The quick brown\", \" fox\"]\n\ndef test_wrap_multi_line():\n    assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc dd\"]\n```\n\n```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,12 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    if text:\n+        lines.append(text)\n+\n     return lines\n```\n\nKiểm tra test 3: \"aa bb cc dd\" (11) cols 5: rfind(' ',0,6)=5 → line \"aa bb\", text \" cc dd\" (6>5): rfind(' ',0,6)=3 → line \" cc\", text \" dd\" → append \" dd\". Kết quả [\"aa bb\", \" cc\", \" dd\"] — kỳ vọng sai. Sửa test 3:\n\n```python\ndef test_wrap_multi_line():\n    assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc\", \" dd\"]\n```\n\n```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,10 +1,12 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n         end = text.rfind(' ', 0, cols + 1)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n+    if text:\n+        lines.append(text)\n+\n     return lines\n```",
+    "attempt": 1,
+    "tokens": 2104,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "_________ test_wrap_appends_final_line _________________________\n\n    def test_wrap_appends_final_line():\n>       assert wrap(\"hello world\", 11) == [\"hello world\"]\nE       AssertionError: assert [] == ['hello world']\nE         \nE         Right contains one more item: 'hello world'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:4: AssertionError\n________________________ test_wrap_keeps_remaining_text ________________________\n\n    def test_wrap_keeps_remaining_text():\n>       assert wrap(\"The quick brown fox\", 15) == [\"The quick brown\", \" fox\"]\nE       AssertionError: assert ['The quick brown'] == ['The quick brown', ' fox']\nE         \nE         Right contains one more item: ' fox'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:7: AssertionError\n_____________________________ test_wrap_multi_line _____________________________\n\n    def test_wrap_multi_line():\n>       assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc dd\"]\nE       AssertionError: assert ['aa bb', ' cc'] == ['aa bb', ' cc dd']\nE         \nE         At index 1 diff: ' cc' != ' cc dd'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_wrap_appends_final_line - AssertionError...\nFAILED test_fixassist_agent.py::test_wrap_keeps_remaining_text - AssertionErr...\nFAILED test_fixassist_agent.py::test_wrap_multi_line - AssertionError: assert...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "..F                                                                      [100%]\n=================================== FAILURES ===================================\n_____________________________ test_wrap_multi_line _____________________________\n\n    def test_wrap_multi_line():\n>       assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc dd\"]\nE       AssertionError: assert ['aa bb', ' cc', ' dd'] == ['aa bb', ' cc dd']\nE         \nE         At index 1 diff: ' cc' != ' cc dd'\nE         Left contains one more item: ' dd'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_wrap_multi_line - AssertionError: assert...\n1 failed, 2 passed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n..F                                                                      [100%]\n=================================== FAILURES ===================================\n_____________________________ test_wrap_multi_line _____________________________\n\n    def test_wrap_multi_line():\n>       assert wrap(\"aa bb cc dd\", 5) == [\"aa bb\", \" cc dd\"]\nE       AssertionError: assert ['aa bb', ' cc', ' dd'] == ['aa bb', ' cc dd']\nE         \nE         At index 1 diff: ' cc' != ' cc dd'\nE         Left contains one more item: ' dd'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_wrap_multi_line - AssertionError: assert...\n1 failed, 2 passed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 7.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,107 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,11 +3,11 @@\n     if not a or not b:\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n",
+    "test_code": "from qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro():\n    # 'aa' is not a subsequence of 'a'; the correct LCS is 'a'\n    assert longest_common_subsequence('aa', 'a') == 'a'\n",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,11 +3,11 @@\n     if not a or not b:\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n```",
+    "attempt": 1,
+    "tokens": 229412,
+    "tool_calls": 12
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 473.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro():\n    # 'aa' is not a subsequence of 'a'; the correct LCS is 'a'\n    assert longest_common_subsequence('aa', 'a') == 'a'\n",
+      "rationale": "Original code recurses with full b after matching a[0]==b[0], allowing the same character of b to be reused, producing 'aa' instead of 'a'.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # 'aa' is not a subsequence of 'a'; the correct LCS is 'a'\n>       assert longest_common_subsequence('aa', 'a') == 'a'\nE       AssertionError: assert 'aa' == 'a'\nE         \nE         - a\nE         + aa\n\ntest_fa_check_0.py:5: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: assert 'aa' == 'a'\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.68,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import itertools\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef is_subseq(s, t):\n    it = iter(t)\n    return all(c in it for c in s)\n\ndef lcs_len(a, b):\n    m, n = len(a), len(b)\n    dp = [[0]*(n+1) for _ in range(m+1)]\n    for i in range(m):\n        for j in range(n):\n            dp[i+1][j+1] = dp[i][j]+1 if a[i]==b[j] else max(dp[i][j+1], dp[i][j])\n    return dp[m][n]\n\ndef test_generalize():\n    import random\n    random.seed(0)\n    cases = ['', 'a', 'aa', 'ab', 'ba', 'abc', 'aab', 'aba', 'xyz', 'aaaa', 'abab']\n    pairs = [(x, y) for x in cases for y in cases]\n    pairs += [(''.join(random.choice('ab') for _ in range(random.randint(0,6))),\n               ''.join(random.choice('ab') for _ in range(random.randint(0,6))))\n              for _ in range(40)]\n    for a, b in pairs:\n        r = longest_common_subsequence(a, b)\n        assert is_subseq(r, a) and is_subseq(r, b), (a, b, r)\n        assert len(r) == lcs_len(a, b), (a, b, r)\n",
+      "rationale": "For many inputs, the result must be a subsequence of both inputs and its length must equal the standard DP LCS length — an independent oracle. The buggy code reuses a matched character of b, breaking both properties.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        import random\n        random.seed(0)\n        cases = ['', 'a', 'aa', 'ab', 'ba', 'abc', 'aab', 'aba', 'xyz', 'aaaa', 'abab']\n        pairs = [(x, y) for x in cases for y in cases]\n        pairs += [(''.join(random.choice('ab') for _ in range(random.randint(0,6))),\n                   ''.join(random.choice('ab') for _ in range(random.randint(0,6))))\n                  for _ in range(40)]\n        for a, b in pairs:\n            r = longest_common_subsequence(a, b)\n            assert is_subseq(r, a) and is_subseq(r, b), (a, b, r)\n>           assert len(r) == lcs_len(a, b), (a, b, r)\nE           AssertionError: ('a', 'ab', 'a')\nE           assert 1 == 0\nE            +  where 1 = len('a')\nE            +  and   0 = lcs_len('a', 'ab')\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('a', 'ab', 'a')\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        import random\n        random.seed(0)\n        cases = ['', 'a', 'aa', 'ab', 'ba', 'abc', 'aab', 'aba', 'xyz', 'aaaa', 'abab']\n        pairs = [(x, y) for x in cases for y in cases]\n        pairs += [(''.join(random.choice('ab') for _ in range(random.randint(0,6))),\n                   ''.join(random.choice('ab') for _ in range(random.randint(0,6))))\n                  for _ in range(40)]\n        for a, b in pairs:\n            r = longest_common_subsequence(a, b)\n            assert is_subseq(r, a) and is_subseq(r, b), (a, b, r)\n>           assert len(r) == lcs_len(a, b), (a, b, r)\nE           AssertionError: ('a', 'ab', 'a')\nE           assert 1 == 0\nE            +  where 1 = len('a')\nE            +  and   0 = lcs_len('a', 'ab')\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: ('a', 'ab', 'a')\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve():\n    assert longest_common_subsequence('', '') == ''\n    assert longest_common_subsequence('', 'abc') == ''\n    assert longest_common_subsequence('abc', '') == ''\n    assert longest_common_subsequence('abc', 'abc') == 'abc'\n    assert longest_common_subsequence('headache', 'pentadactyl') == 'eadac'\n    assert longest_common_subsequence('abc', 'xyz') == ''\n    r = longest_common_subsequence('ab', 'ba')\n    assert len(r) == 1 and r in ('a', 'b')\n",
+      "rationale": "Correct behavior on empty inputs, identical strings, the docstring example, disjoint strings, and a tie case must be unchanged by the fix.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

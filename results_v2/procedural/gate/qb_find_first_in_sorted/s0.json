@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..a0b9c44 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -9,7 +9,7 @@ def find_first_in_sorted(arr, x):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\n\ndef test_find_first_in_sorted_x_greater_than_all():\n    # x không có trong arr và lớn hơn mọi phần tử -> phải trả về -1\n    assert find_first_in_sorted([1, 2, 3], 5) == -1\n\n\ndef test_find_first_in_sorted_docstring_example():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n",
+    "rationale": "1. Phân tích: Với x lớn hơn mọi phần tử (ví dụ [1,2,3], x=5), lo tiến tới 3, hi=3, mid=3 → IndexError (truy cập ngoài mảng). Nguyên nhân: `hi = mid` thay vì `hi = mid - 1` khiến biên không thu hẹp đúng.\n2. Test trước, patch sau.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\n\ndef test_find_first_in_sorted_x_greater_than_all():\n    # x không có trong arr và lớn hơn mọi phần tử -> phải trả về -1\n    assert find_first_in_sorted([1, 2, 3], 5) == -1\n\n\ndef test_find_first_in_sorted_docstring_example():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n```\n\n```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -8,7 +8,7 @@\n         if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n```\n\nLưu ý: test đầu tiên FAIL trên code hiện tại với IndexError (mid truy cập ngoài mảng khi x lớn hơn mọi phần tử); sau patch, hi giảm đúng nên vòng lặp kết thúc và trả về -1. Test thứ hai giữ nguyên hành vi đúng sẵn có (trả về 2) để đảm bảo patch không phá hợp đồng.",
+    "attempt": 1,
+    "tokens": 2055,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________ test_find_first_in_sorted_x_greater_than_all _________________\n\n    def test_find_first_in_sorted_x_greater_than_all():\n        # x không có trong arr và lớn hơn mọi phần tử -> phải trả về -1\n>       assert find_first_in_sorted([1, 2, 3], 5) == -1\n\ntest_fixassist_agent.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3], x = 5\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_first_in_sorted_x_greater_than_all\n1 failed, 1 passed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________ test_find_first_in_sorted_x_greater_than_all _________________\n\n    def test_find_first_in_sorted_x_greater_than_all():\n        # x không có trong arr và lớn hơn mọi phần tử -> phải trả về -1\n>       assert find_first_in_sorted([1, 2, 3], 5) == -1\n\ntest_fixassist_agent.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3], x = 5\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_first_in_sorted_x_greater_than_all\n1 failed, 1 passed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nf test_find_first_in_sorted_x_greater_than_all():\n        # x không có trong arr và lớn hơn mọi phần tử -> phải trả về -1\n>       assert find_first_in_sorted([1, 2, 3], 5) == -1\n\ntest_fixassist_agent.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3], x = 5\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_first_in_sorted_x_greater_than_all\n1 failed, 1 passed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 7.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

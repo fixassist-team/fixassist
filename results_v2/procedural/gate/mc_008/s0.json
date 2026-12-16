@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_008",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_008",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex fe680ca..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import LineItem, dedupe_items\n\n\ndef test_dedupe_keeps_same_code_different_dates():\n    items = [\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 10)),\n    ]\n    result = dedupe_items(items)\n    assert len(result) == 2\n    assert [it.service_date for it in result] == [date(2025, 3, 3), date(2025, 3, 10)]\n\n\ndef test_deduke_removes_exact_duplicates():\n    items = [\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n    ]\n    assert len(dedupe_items(items)) == 1\n",
+    "rationale": "`dedupe_items` chỉ dùng `code` làm key, nên hai lần khám khác ngày (KB01 ngày 3/3 và 10/3) bị gộp thành 1 dòng dù docstring nói chỉ bỏ dòng trùng hoàn toàn (code, service_date, amount, quantity).\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import LineItem, dedupe_items\n\n\ndef test_dedupe_keeps_same_code_different_dates():\n    items = [\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 10)),\n    ]\n    result = dedupe_items(items)\n    assert len(result) == 2\n    assert [it.service_date for it in result] == [date(2025, 3, 3), date(2025, 3, 10)]\n\n\ndef test_deduke_removes_exact_duplicates():\n    items = [\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n        LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                 service_date=date(2025, 3, 3)),\n    ]\n    assert len(dedupe_items(items)) == 1\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -76,9 +76,10 @@\n def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     \"\"\"Bỏ dòng trùng HOÀN TOÀN (code, service_date, amount, quantity); giữ dòng đầu và thứ tự.\"\"\"\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n     return out\n```",
+    "attempt": 1,
+    "tokens": 2037,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.61,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________ test_dedupe_keeps_same_code_different_dates __________________\n\n    def test_dedupe_keeps_same_code_different_dates():\n        items = [\n            LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                     service_date=date(2025, 3, 3)),\n            LineItem(code=\"KB01\", description=\"Tái khám\", amount=Decimal(\"50000\"),\n                     service_date=date(2025, 3, 10)),\n        ]\n        result = dedupe_items(items)\n>       assert len(result) == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Tái khám', amount=Decimal('50000'), service_date=datetime.date(2025, 3, 3), quantity=1)])\n\ntest_fixassist_agent.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_dedupe_keeps_same_code_different_dates\n1 failed, 1 passed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

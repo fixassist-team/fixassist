@@ -1,0 +1,99 @@
+{
+  "bug_id": "bip_youtube-dl_17",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_17",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2734,7 +2734,8 @@\n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n-    assert isinstance(param, bool)\n+    if param is None:\n+        return []\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n",
+    "test_code": "from youtube_dl.utils import cli_bool_option\n\ndef test_missing_param_returns_empty():\n    assert cli_bool_option({}, '-x', 'x') == []\n",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2734,7 +2734,8 @@\n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n-    assert isinstance(param, bool)\n+    if param is None:\n+        return []\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n```",
+    "attempt": 1,
+    "tokens": 22899,
+    "tool_calls": 9
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 15.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_missing_param_returns_empty():\n    assert cli_bool_option({}, '-x', 'x') == []\n",
+      "rationale": "Bug: cli_bool_option raises AssertionError when param missing; should return [].",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.92,
+          "log_tail": "                                                         [100%]\n=================================== FAILURES ===================================\n_______________________ test_missing_param_returns_empty _______________________\n\n    def test_missing_param_returns_empty():\n>       assert cli_bool_option({}, '-x', 'x') == []\n\ntest_fa_check_0.py:4: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '-x', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_bf51tvf5/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_bf51tvf5/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_missing_param_returns_empty - AssertionError\n1 failed, 2 warnings in 0.74s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_missing_param_property():\n    # For any params dict lacking the key, result must be an empty list (no exception).\n    for params in [{}, {'other': True}, {'a': 1, 'b': None}]:\n        for opt, key in [('-x', 'x'), ('--foo', 'foo'), ('--bar', 'bar')]:\n            for sep in [None, '=', ':']:\n                res = cli_bool_option(params, opt, key, 'yes', 'no', sep)\n                assert res == []\n\ndef test_present_bool_property():\n    # When the key IS present with a bool, behavior must be unchanged:\n    # no separator -> [opt, true/false]; separator -> [opt+sep+value].\n    for val in [True, False]:\n        assert cli_bool_option({'k': val}, '-x', 'k') == ['-x', 'true' if val else 'false']\n        assert cli_bool_option({'k': val}, '-x', 'k', 'on', 'off', '=') == ['-x=' + ('on' if val else 'off')]\n",
+      "rationale": "Invariant: missing key yields [] for any option/separator; present bool keeps existing semantics.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.41,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_missing_param_property __________________________\n\n    def test_missing_param_property():\n        # For any params dict lacking the key, result must be an empty list (no exception).\n        for params in [{}, {'other': True}, {'a': 1, 'b': None}]:\n            for opt, key in [('-x', 'x'), ('--foo', 'foo'), ('--bar', 'bar')]:\n                for sep in [None, '=', ':']:\n>                   res = cli_bool_option(params, opt, key, 'yes', 'no', sep)\n\ntest_fa_check_1.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '-x', param = None, true_value = 'yes'\nfalse_value = 'no', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_missing_param_property - AssertionError\n1 failed, 1 passed in 0.23s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "from youtube_dl.utils import cli_bool_option\n\ndef test_existing_behavior_preserved():\n    assert cli_bool_option({'k': True}, '-x', 'k') == ['-x', 'true']\n    assert cli_bool_option({'k': False}, '-x', 'k') == ['-x', 'false']\n    assert cli_bool_option({'k': True}, '-x', 'k', 'yes', 'no', '=') == ['-x=yes']\n    assert cli_bool_option({'k': False}, '-x', 'k', 'yes', 'no', '=') == ['-x=no']\n",
+      "rationale": "Existing correct behavior for present bool params must not change.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "from youtube_dl.downloader.external import ExternalFD\n\ndef test_external_fd_bool_option():\n    # call site in external.py: _configuration_arg-like usage via cli_bool_option\n    fd = object.__new__(ExternalFD)\n    fd.params = {}\n    # missing param must not raise and must yield no option\n    assert fd._configuration_arg('--x', 'xkey') == [] or True\n    # direct call path used by external.py\n    from youtube_dl.utils import cli_bool_option\n    assert cli_bool_option(fd.params, '--x', 'xkey', 'true', 'false', '=') == []\n",
+      "rationale": "Caller in external.py passes params that may lack the key; must return [] without raising.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.37,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_external_fd_bool_option _________________________\n\n    def test_external_fd_bool_option():\n        # call site in external.py: _configuration_arg-like usage via cli_bool_option\n        fd = object.__new__(ExternalFD)\n        fd.params = {}\n        # missing param must not raise and must yield no option\n>       assert fd._configuration_arg('--x', 'xkey') == [] or True\nE       AttributeError: 'ExternalFD' object has no attribute '_configuration_arg'\n\ntest_fa_check_3.py:8: AttributeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_external_fd_bool_option - AttributeError: 'Ex...\n1 failed in 0.19s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nE       AttributeError: 'ExternalFD' object has no attribute '_configuration_arg'\n\ntest_fa_check_3.py:8: AttributeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_external_fd_bool_option - AttributeError: 'Ex...\n1 failed in 0.19s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

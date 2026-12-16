@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_010",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..c0ffaef 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "from decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, Item\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_respects_used_annual_limit():\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK\",\n        items=[Item(code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"5000000\"))],\n    )\n    payout = compute_payout(claim, policy, used=Decimal(\"8000000\"))\n    assert payout == Decimal(\"2000000\")\n",
+    "rationale": "Phân tích: `compute_payout` nhận `used` nhưng bỏ qua nó — `remaining = policy.annual_limit` thay vì `annual_limit - used`. Với used=8tr, limit=10tr, hồ sơ 5tr, code trả 5tr thay vì 2tr còn lại. Sửa: `remaining = max(policy.annual_limit - used, Decimal(\"0\"))`.\n\n```python\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, Item\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\n\ndef test_payout_respects_used_annual_limit():\n    policy = Policy(\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        copay_percent=Decimal(\"0\"),\n        annual_limit=Decimal(\"10000000\"),\n    )\n    claim = Claim(\n        facility_id=\"BV-OK\",\n        items=[Item(code=\"DV-01\", service_date=date(2024, 6, 1), cost=Decimal(\"5000000\"))],\n    )\n    payout = compute_payout(claim, policy, used=Decimal(\"8000000\"))\n    assert payout == Decimal(\"2000000\")\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -38,7 +38,7 @@\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```\n\nLưu ý: nếu constructor của `Claim`/`Item`/`Policy` khác (tên tham số), hãy điều chỉnh phần khởi tạo trong test cho khớp chữ ký thực tế trong `mini_claim/claims.py` và `mini_claim/policy.py`; phần assert và patch không đổi.",
+    "attempt": 1,
+    "tokens": 6081,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.76,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_noab4gyb/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, Item\nE   ImportError: cannot import name 'Item' from 'mini_claim.claims' (/tmp/fa_wt_noab4gyb/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.12s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.76,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_1ari6kqd/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, Item\nE   ImportError: cannot import name 'Item' from 'mini_claim.claims' (/tmp/fa_wt_1ari6kqd/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n===================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\nImportError while importing test module '/tmp/fa_wt_1ari6kqd/test_fixassist_agent.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fixassist_agent.py:4: in <module>\n    from mini_claim.claims import Claim, Item\nE   ImportError: cannot import name 'Item' from 'mini_claim.claims' (/tmp/fa_wt_1ari6kqd/mini_claim/claims.py)\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 16.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

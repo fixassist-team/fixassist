@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..01682c0 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "from qbugs.sqrt import sqrt\nimport math\nimport pytest\n\n@pytest.mark.timeout(5)\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert abs(r - math.sqrt(2)) <= 0.01, r\n",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n```",
+    "attempt": 1,
+    "tokens": 43653,
+    "tool_calls": 10
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 5.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    @pytest.mark.timeout(5)\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>5.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - Failed: Timeout (>5.0s) from pyt...\n1 failed in 5.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 174.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "from qbugs.sqrt import sqrt\nimport math\nimport pytest\n\n@pytest.mark.timeout(5)\ndef test_repro():\n    r = sqrt(2, 0.01)\n    assert abs(r - math.sqrt(2)) <= 0.01, r\n",
+      "rationale": "sqrt(2, 0.01) never terminates on the original code (loop condition uses approx instead of approx*approx), so the spec'd output within [sqrt(2)-0.01, sqrt(2)+0.01] is never produced.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 5.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    @pytest.mark.timeout(5)\n    def test_repro():\n>       r = sqrt(2, 0.01)\n\ntest_fa_check_0.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>5.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - Failed: Timeout (>5.0s) from pytest-t...\n1 failed in 5.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "from qbugs.sqrt import sqrt\nimport math\nimport pytest\n\n@pytest.mark.timeout(5)\n@pytest.mark.parametrize(\"x,eps\", [(2,0.01),(3,0.001),(10,0.05),(100,0.1),(1.5,0.005),(1e6,1.0),(7,0.0001)])\ndef test_generalize(x, eps):\n    r = sqrt(x, eps)\n    assert abs(r - math.sqrt(x)) <= eps, (x, eps, r)\n",
+      "rationale": "Spec: output must lie in [sqrt(x)-epsilon, sqrt(x)+epsilon]. Checked against math.sqrt as an independent oracle over many inputs spanning small, large, and tight-tolerance cases; the original code hangs on all of them.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 35.66,
+          "log_tail": "_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1000000.0, epsilon = 1.0\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>5.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n__________________________ test_generalize[7-0.0001] ___________________________\n\nx = 7, eps = 0.0001\n\n    @pytest.mark.timeout(5)\n    @pytest.mark.parametrize(\"x,eps\", [(2,0.01),(3,0.001),(10,0.05),(100,0.1),(1.5,0.005),(1e6,1.0),(7,0.0001)])\n    def test_generalize(x, eps):\n>       r = sqrt(x, eps)\n\ntest_fa_check_1.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 7, epsilon = 0.0001\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>5.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize[2-0.01] - Failed: Timeout (>5.0s) ...\nFAILED test_fa_check_1.py::test_generalize[3-0.001] - Failed: Timeout (>5.0s)...\nFAILED test_fa_check_1.py::test_generalize[10-0.05] - Failed: Timeout (>5.0s)...\nFAILED test_fa_check_1.py::test_generalize[100-0.1] - Failed: Timeout (>5.0s)...\nFAILED test_fa_check_1.py::test_generalize[1.5-0.005] - Failed: Timeout (>5.0...\nFAILED test_fa_check_1.py::test_generalize[1000000.0-1.0] - Failed: Timeout (...\nFAILED test_fa_check_1.py::test_generalize[7-0.0001] - Failed: Timeout (>5.0s...\n7 failed in 35.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".......                                                                  [100%]\n7 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "from qbugs.sqrt import sqrt\nimport math\nimport pytest\n\n@pytest.mark.timeout(5)\n@pytest.mark.parametrize(\"x,eps\", [(1,0.5),(4,2.0),(1,1.0),(9,6.0),(2,1.0)])\ndef test_preserve(x, eps):\n    r = sqrt(x, eps)\n    assert abs(r - math.sqrt(x)) <= eps, (x, eps, r)\n",
+      "rationale": "Cases where the original code already terminates and satisfies the spec (large epsilon relative to x - sqrt(x)) must keep working after the fix.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".....                                                                    [100%]\n5 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".....                                                                    [100%]\n5 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

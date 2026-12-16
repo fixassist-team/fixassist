@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..a0b9c44 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -9,7 +9,7 @@ def find_first_in_sorted(arr, x):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n",
+    "test_code": "import threading\n\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\n\ndef test_find_first_missing_value_smaller_than_all():\n    result = {}\n\n    def run():\n        result[\"value\"] = find_first_in_sorted([1, 2, 3], 0)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(timeout=5)\n    assert not t.is_alive(), \"find_first_in_sorted did not terminate (infinite loop)\"\n    assert result[\"value\"] == -1\n\n\ndef test_find_first_still_correct_on_docstring_example():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n",
+    "rationale": "Phân tích: Khi x nhỏ hơn mọi phần tử (ví dụ arr=[1,2,3], x=0), nhánh `x <= arr[mid]` gán `hi = mid`, khiến mid không đổi và vòng lặp chạy vô hạn (không trả về -1). Nguyên nhân: thiếu `- 1` khi thu hẹp biên phải. Test dùng thread daemon + timeout để chuyển vòng lặp vô hạn thành AssertionError.\n\n```python\nimport threading\n\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\n\ndef test_find_first_missing_value_smaller_than_all():\n    result = {}\n\n    def run():\n        result[\"value\"] = find_first_in_sorted([1, 2, 3], 0)\n\n    t = threading.Thread(target=run, daemon=True)\n    t.start()\n    t.join(timeout=5)\n    assert not t.is_alive(), \"find_first_in_sorted did not terminate (infinite loop)\"\n    assert result[\"value\"] == -1\n\n\ndef test_find_first_still_correct_on_docstring_example():\n    assert find_first_in_sorted([3, 4, 5, 5, 5, 5, 6], 5) == 2\n```\n\n```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -9,7 +9,7 @@ def find_first_in_sorted(arr, x):\n         if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n             return mid\n \n         elif x <= arr[mid]:\n-            hi = mid\n+            hi = mid - 1\n \n         else:\n             lo = mid + 1\n```",
+    "attempt": 1,
+    "tokens": 2559,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 26.73,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n________________ test_find_first_missing_value_smaller_than_all ________________\n\n    def test_find_first_missing_value_smaller_than_all():\n        result = {}\n    \n        def run():\n            result[\"value\"] = find_first_in_sorted([1, 2, 3], 0)\n    \n        t = threading.Thread(target=run, daemon=True)\n        t.start()\n        t.join(timeout=5)\n>       assert not t.is_alive(), \"find_first_in_sorted did not terminate (infinite loop)\"\nE       AssertionError: find_first_in_sorted did not terminate (infinite loop)\nE       assert not True\nE        +  where True = is_alive()\nE        +    where is_alive = <Thread(Thread-1 (run), started daemon 140247978382912)>.is_alive\n\ntest_fixassist_agent.py:15: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_first_missing_value_smaller_than_all\n1 failed, 1 passed in 26.07s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 37.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

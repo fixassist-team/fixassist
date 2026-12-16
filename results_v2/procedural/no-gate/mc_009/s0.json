@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_009",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -40,7 +40,6 @@\n     facility_id: str\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n-_NO_DX: list = []\n \n \n def _load_item(d: dict) -> LineItem:\n@@ -56,7 +55,7 @@\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_inherit_previous_diagnoses():\n    base = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(base)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(dict(base, claim_id=\"C2\"))\n    assert second.diagnoses == []\n    add_diagnosis(second, \"I10\")\n    assert second.diagnoses == [\"I10\"]\n    assert first.diagnoses == [\"E11\"]\n",
+    "rationale": "Lỗi: `load_claim` dùng `_NO_DX` (list dùng chung) làm giá trị mặc định khi thiếu `diagnoses`. List này bị mutate qua `add_diagnosis`, nên hồ sơ sau kế thừa chẩn đoán của hồ sơ trước. Mong đợi: hồ sơ mới không có diagnoses → list rỗng riêng.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom mini_claim.claims import load_claim, add_diagnosis\n\n\ndef test_new_claim_does_not_inherit_previous_diagnoses():\n    base = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [],\n    }\n    first = load_claim(base)\n    add_diagnosis(first, \"E11\")\n\n    second = load_claim(dict(base, claim_id=\"C2\"))\n    assert second.diagnoses == []\n    add_diagnosis(second, \"I10\")\n    assert second.diagnoses == [\"I10\"]\n    assert first.diagnoses == [\"E11\"]\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -40,7 +40,6 @@\n     facility_id: str\n     items: list[LineItem]\n     diagnoses: list[str] = field(default_factory=list)\n-_NO_DX: list = []\n \n \n def _load_item(d: dict) -> LineItem:\n@@ -56,7 +55,7 @@\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```",
+    "attempt": 1,
+    "tokens": 1938,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 2.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}
