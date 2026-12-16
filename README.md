@@ -51,6 +51,7 @@ fixer ─► precheck ─► validator ─► run_checks ─► gate1 ─► dec
 | Pilot mô phỏng (reviewer là LLM) | `pilot/llm_reviewer_sim/` | xem README trong thư mục |
 | Số liệu hiện trạng từ git | `docs/asis_gitstats.{md,csv}` | `python tools/asis_gitstats.py <repo> --since ... --until ...` |
 | Bộ QuixBugs | `benchmark_proxy/bugs/qb_*` | `python tools/build_quixbugs.py <QuixBugs gốc>` |
+| Kho mini-claim (15 lỗi, commit B/G) | https://github.com/fixassist-team/mini-claim (công khai) | `git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-claim` |
 
 Kiểm thử: `PYTHONPATH=. python -m pytest -q` (144 test; cần `pip install -e ".[agentic,ci]"`).
 
