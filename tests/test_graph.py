@@ -104,3 +104,35 @@ def test_unusable_diff_on_last_attempt_ends(toy):
 def test_no_gate_stops_after_validator(toy):
     s, fbs, vc = run(toy, [toy.diff(*FIX)], [("repro", REPRO)], gated=False)
     assert len(vc) == 1 and "gate1" not in s and s["checks"][0].valid and s["checks"][0].role == ""
+
+
+# ── Hồi quy lỗi floor diff thô (đánh giá lần 2, ý 1): sàn phải là diff ĐÃ qua precheck ──
+import re  # noqa: E402
+from fixassist.gate1_bsg import Worktree  # noqa: E402
+
+
+def _miscount(d):
+    """Diff kiểu LLM: sai số dòng ở header hunk. git apply thường bỏ qua, nhưng khi
+    có ngữ cảnh phía sau thì áp cụt/hỏng; precheck (--recount/rebuild) sửa được."""
+    return re.sub(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@",
+                  lambda m: f"@@ -{m[1]},{int(m[2])+2} +{m[3]},{int(m[4])+2} @@", d, count=1)
+
+
+def _applies(toy, diff):
+    with Worktree(str(toy.path), toy.B) as wt:
+        return Worktree.apply(wt, diff)
+
+
+def test_no_gate_floor_is_prechecked_diff(toy):
+    """no-gate agentic phải trả diff ĐÃ chuẩn hoá (áp được), không phải diff thô.
+    Lỗi cũ: floor lưu diff thô ở n_fixer → revert về nó → test ẩn (Worktree.apply) fail → 'không sửa'."""
+    raw = _miscount(toy.diff(*FIX))
+    s, _, _ = run(toy, [raw], [("repro", REPRO), ("preserve", PRESERVE)], attempts=1, gated=False)
+    assert _applies(toy, s["patch"].diff), "bản vá no-gate không áp được → bị chấm sai là 'không sửa'"
+
+
+def test_gate_rejected_floor_is_prechecked_diff(toy):
+    """Khi Cổng 1 từ chối (repro yếu), revert về sàn vẫn phải là diff chuẩn, áp được."""
+    raw = _miscount(toy.diff(*FIX))
+    s, _, _ = run(toy, [raw], [("repro", WEAK)], attempts=1, gated=True)
+    assert not s["proposed"] and _applies(toy, s["patch"].diff)

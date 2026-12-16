@@ -47,8 +47,8 @@ def generate_procedural(cfg: Config, bug: BugSpec, wt: Path, mode: str):
             break
         feedback = g1.feedback if mode == "gate+feedback" else ""   # resample: sinh lại, không bơm lý do
     else:
-        if floor_patch is not None:                 # hết vòng, không lượt nào qua cổng → revert về sàn
-            patch, g1 = floor_patch, floor_g1        # (gate+feedback/resample không bao giờ tệ hơn gate)
+        if floor_patch is not None:                 # hết vòng, không lượt nào qua cổng → revert về lượt đầu
+            patch, g1 = floor_patch, floor_g1        # (không tệ hơn LƯỢT ĐẦU của chính lần chạy này, KHÔNG phải ≥ gate)
     return replace(patch, tokens=tokens), g1, [], None
 
 
@@ -59,11 +59,15 @@ def generate_agentic(cfg: Config, bug: BugSpec, wt: Path, mode: str):
     if mode == "gate+resample":
         # đối chứng: sinh lại tối đa max_attempts lần, mỗi lần độc lập (max_attempts=1, không feedback),
         # dừng khi Cổng 1 đạt; wt vẫn ở B giữa các lần (run_bug mới áp patch sau), nên các lần độc lập.
-        s = None
+        s = s0 = None
         for _ in range(cfg.max_attempts):
             s = run_agentic(replace(cfg, max_attempts=1), bug, wt, gated=True)
+            if s0 is None:
+                s0 = s                                          # lượt đầu = sàn (đối xứng gate+feedback & procedural)
             if s.get("gate1") and s["gate1"].ok:
                 break
+        else:
+            s = s0                                              # không lượt nào qua cổng → về lượt đầu, không giữ lượt cuối
     else:
         attempts = cfg.max_attempts if mode == "gate+feedback" else 1
         s = run_agentic(replace(cfg, max_attempts=attempts), bug, wt, gated=mode != "no-gate")

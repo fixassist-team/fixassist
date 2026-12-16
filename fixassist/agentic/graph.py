@@ -67,7 +67,7 @@ class AgentState(TypedDict, total=False):
     patch: Patch
     precheck_error: str
     changed: list[str]              # hàm bị patch sửa
-    floor_patch: Patch              # bản vá lượt ĐẦU (sàn): feedback không đạt → revert về sàn (gate+feedback ≥ gate)
+    floor_patch: Patch              # bản vá lượt ĐẦU đã qua precheck (diff chuẩn, áp được); feedback không đạt → revert về đây
     checks: list[GeneratedCheck]
     gate1: Gate1Result | None
     gate2: Gate2Result | None       # chỉ khi bật vòng feedback Cổng 2 (cfg.gate2_feedback)
@@ -94,8 +94,7 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
         p = fixer(cfg, s["bug"], Path(s["workdir"]), s.get("feedback", ""), attempt=k)
         if "patch" in s:                                         # token / tool call cộng dồn qua mọi vòng
             p = replace(p, tokens=p.tokens + s["patch"].tokens, tool_calls=p.tool_calls + s["patch"].tool_calls)
-            return {"attempt": k, "patch": p}
-        return {"attempt": k, "patch": p, "floor_patch": p}     # lượt đầu: lưu làm sàn
+        return {"attempt": k, "patch": p}                        # sàn lưu SAU precheck (xem n_precheck)
 
     def n_precheck(s: AgentState):
         pc = precheck(cfg, s["bug"].B, s["patch"].diff)
@@ -103,7 +102,11 @@ def build_graph(cfg: Config, fixer: Callable | None = None, validator: Callable 
             log.info("%s attempt=%d precheck: %s", s["bug"].id, s["attempt"], pc.error)
             return {"precheck_error": pc.error, "proposed": False, "gate1": None,   # bỏ kết quả vòng cũ
                     "feedback": f"Patch not usable ({pc.error}). Return a correctly formatted diff that applies cleanly."}
-        return {"precheck_error": "", "patch": replace(s["patch"], diff=pc.diff), "changed": pc.changed}
+        patch = replace(s["patch"], diff=pc.diff)                # diff CHUẨN HOÁ (--recount/rebuild), áp được bằng git apply
+        out = {"precheck_error": "", "patch": patch, "changed": pc.changed}
+        if "floor_patch" not in s:      # sàn = lượt ĐẦU đã qua precheck (diff chuẩn), KHÔNG phải diff thô của LLM
+            out["floor_patch"] = patch  # (trước đây lưu diff thô ở n_fixer → revert về nó khiến git apply fail → tính "không sửa")
+        return out
 
     def n_validator(s: AgentState):
         old = s.get("checks", [])
@@ -183,11 +186,12 @@ def run_agentic(cfg: Config, bug: BugSpec, workdir: Path, **kw) -> AgentState:
             log.info("[%s] ✔ %s", bug.id, ", ".join(chunk))   # node vừa chạy xong
         else:
             state = chunk
-    # Fallback về sàn: nếu không lượt nào qua cổng (proposed=False) thì giữ bản vá lượt đầu thay vì lượt cuối
-    # (feedback có thể đã làm hỏng bản vá vốn đúng). Giữ token/tool cộng dồn để chi phí vẫn phản ánh mọi vòng.
+    # Fallback về sàn: nếu không lượt nào qua cổng (proposed=False) thì giữ bản vá LƯỢT ĐẦU của chính lần chạy này
+    # (feedback có thể đã làm hỏng bản vá vốn đúng) thay vì lượt cuối. KHÔNG bảo đảm ≥ gate: sàn là lượt đầu của
+    # chính feedback, một mẫu độc lập với lần chạy gate. Giữ token/tool cộng dồn để chi phí phản ánh mọi vòng.
     if state and not state.get("proposed") and "floor_patch" in state and state.get("patch"):
         cur = state["patch"]
         if cur.diff != state["floor_patch"].diff:
-            log.info("[%s] feedback không đạt → revert về bản vá lượt đầu (gate+feedback ≥ gate)", bug.id)
+            log.info("[%s] feedback không đạt → revert về bản vá lượt đầu của chính lần chạy này", bug.id)
             state["patch"] = replace(state["floor_patch"], tokens=cur.tokens, tool_calls=cur.tool_calls)
     return state
