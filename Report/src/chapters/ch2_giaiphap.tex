@@ -1,0 +1,357 @@
+% ═══════════════════════════ CHƯƠNG 2 ═══════════════════════════
+\section*{CHƯƠNG 2: KHẢO SÁT HIỆN TRẠNG VÀ GIẢI PHÁP ĐỀ XUẤT}
+\setcounter{section}{2}\setcounter{subsection}{0}
+\addcontentsline{toc}{section}{CHƯƠNG 2: KHẢO SÁT HIỆN TRẠNG VÀ GIẢI PHÁP ĐỀ XUẤT}
+
+% [Phụ trách: Nguyễn Thị Huê]
+\subsection{Hiện trạng quy trình xử lý lỗi tại GreenNode (as-is)}
+Theo phỏng vấn người phụ trách kỹ thuật tại GreenNode, quy trình xử lý lỗi hiện tại bắt đầu khi BE báo lỗi qua nhóm chat. Thông tin lỗi được ghi lại ngay trong nhóm chat thay vì một hệ thống theo dõi lỗi thống nhất; nội dung thường gồm triệu chứng, dữ liệu đầu vào hoặc tệp được cho là liên quan. Dev nhận thông tin, dùng debugger để tái hiện lỗi trên mã nguồn, sau đó đọc mã và sửa thủ công. Trong một số trường hợp dev sử dụng Claude để hỗ trợ tìm vị trí lỗi hoặc đề xuất bản vá, nhưng bản vá vẫn phải được đọc và kiểm tra lại bởi con người.
+
+Sau khi sửa, dev thường viết thêm kiểm thử tái hiện và chạy kiểm thử trên cả phiên bản mã bị lỗi lẫn phiên bản đã sửa. Bước chạy trên mã cũ nhằm xác nhận kiểm thử thực sự bắt được lỗi, còn bước chạy trên mã mới nhằm kiểm tra bản vá. Tuy nhiên, mức độ đầy đủ của kiểm thử phụ thuộc vào từng người và từng loại lỗi. Dev commit thay đổi, mở Merge Request (MR), rồi chuyển sang bước review. Leader hoặc reviewer đọc diff, dùng IDE để tìm các nơi gọi hàm, có thể checkout mã về máy để chạy thử và debug thủ công trước khi quyết định.
+
+Quy trình này có ba điểm nghẽn. Thứ nhất, việc tái hiện lỗi và xác nhận kiểm thử bắt đúng lỗi vẫn cần nhiều thao tác thủ công. Thứ hai, review ảnh hưởng tới module hoặc caller khác chưa có checklist cố định; reviewer phải tự đọc mã và lần theo lời gọi. Thứ ba, regression có thể chỉ được phát hiện khi chạy các kiểm thử sau merge. Vì vậy, rủi ro lớn nhất không chỉ là bản vá không sửa được lỗi ban đầu, mà còn là bản vá có vẻ đúng trên ca kiểm thử đơn lẻ nhưng làm thay đổi hành vi ở phần khác của repository.
+
+% [Phụ trách: Nguyễn Thị Huê]
+\subsection{Quy trình đề xuất (to-be)}
+Quy trình đề xuất giữ lại điểm bắt đầu quen thuộc là thông tin lỗi do dev/BE cung cấp, nhưng chuẩn hóa đầu vào bằng issue có nhãn \code{[fixassist]}. Một dịch vụ intake theo dõi issue này, dựng một worktree tách biệt tại phiên bản mã bị lỗi và chuyển mô tả lỗi, commit liên quan cùng các tệp gợi ý cho engine FixAssist. Engine agentic đọc repository bằng các công cụ chỉ-đọc, sinh bản vá và kiểm thử tái hiện; validator độc lập kiểm tra xem kiểm thử có thực sự mô tả lỗi hay không.
+
+Sau bước sinh bản vá, hệ thống chạy hai cổng kiểm chứng. Cổng 1 chạy cùng một kiểm thử trên mã trước sửa $B$ và mã sau sửa $S$: kiểm thử hợp lệ phải FAIL@B và PASS@S. Cổng 2 so sánh chữ ký bằng AST, truy vết caller và gắn nhãn ảnh hưởng \code{LOW}, \code{REVIEW}, \code{HIGH} hoặc \code{INCONCLUSIVE}. Nếu bằng chứng chưa đạt, hệ thống ghi rõ nguyên nhân để dev bổ sung thông tin hoặc yêu cầu agent sinh lại. Lỗi môi trường hoặc timeout phải được ghi nhận là lỗi thực thi riêng, không được dùng làm bằng chứng để kết luận bản vá đã sửa đúng lỗi.
+
+Khi kết quả đủ điều kiện, FixAssist tạo MR nháp chứa bản vá và kiểm thử tái hiện, đồng thời gửi comment/báo cáo cho reviewer. Khi không đủ bằng chứng, hệ chỉ gửi thư giải thích trạng thái và thông tin còn thiếu, không tạo MR giả tạo. Ở cả hai trường hợp, FixAssist \textbf{chỉ hỗ trợ và bình luận, không bao giờ tự hợp nhất}; reviewer vẫn là người đánh giá cuối cùng và quyết định merge.
+
+\begin{figure}[H]\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=4mm,
+  every node/.style={font=\small, align=center},
+  io/.style={rectangle, rounded corners=2pt, draw=black!60, fill=gray!10,
+    text width=8.5cm, minimum height=8mm, inner sep=4pt},
+  proc/.style={rectangle, rounded corners=2pt, draw=black!70, fill=black!5,
+    text width=8.5cm, minimum height=9mm, inner sep=4pt},
+  gate/.style={rectangle, rounded corners=2pt, draw=black!70, fill=black!8,
+    text width=8.5cm, minimum height=9mm, inner sep=4pt},
+  decision/.style={rectangle, rounded corners=2pt, draw=black!70, fill=black!5,
+    text width=8.5cm, minimum height=9mm, inner sep=4pt},
+  side/.style={rectangle, rounded corners=2pt, draw=black!60, fill=gray!10,
+    text width=4.2cm, minimum height=9mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  lab/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt}
+]
+\node[io] (issue) {Issue có nhãn \code{[fixassist]}\\mô tả lỗi, dữ liệu và commit liên quan};
+\node[proc, below=of issue] (intake) {Intake dựng worktree tại mã lỗi\\và chuyển đầu vào cho FixAssist};
+\node[proc, below=of intake] (agent) {Agent sinh patch + test\\Validator kiểm tra độc lập};
+\node[gate, below=of agent] (gates) {Cổng 1: FAIL@B / PASS@S\\Cổng 2: phân tích signature và caller};
+\node[decision, below=of gates] (check) {Đủ bằng chứng để đề xuất?};
+\node[proc, below=of check] (mr) {Tạo Draft MR + comment kết quả\\và gửi thông báo};
+\node[io, below=of mr] (review) {Reviewer kiểm tra và quyết định\\sửa lại hoặc merge};
+\node[side, left=6mm of check] (mail) {Không tạo MR\\Gửi thư giải thích thông tin còn thiếu};
+\draw[arr] (issue)--(intake);
+\draw[arr] (intake)--(agent);
+\draw[arr] (agent)--(gates);
+\draw[arr] (gates)--(check);
+\draw[arr] (check)--node[lab,left]{Có}(mr);
+\draw[arr] (mr)--(review);
+\draw[arr] (check.west)--node[lab,above]{Không}(mail.east);
+\draw[arr] (review.east) |- node[lab,right]{Cần sửa} (agent.east);
+\end{tikzpicture}}
+\caption{Luồng tổng thể của FixAssist: từ issue tới bình luận trên MR.}
+\label{fig:flow}
+\end{figure}
+
+% [Phụ trách: Bùi Minh Đức]
+\subsection{Kiến trúc tổng thể FixAssist}
+FixAssist gồm một harness điều phối (tất định) và hai engine sinh bản vá chạy chung Cổng 1, Cổng 2 và chấm ẩn \code{test\_g}. Lệnh \code{run.py} với tùy chọn \code{--engine} chọn giữa hai engine \code{agentic} và \code{procedural}. Phần ``agent'' chỉ nằm trong vòng ReAct của fixer và validator; điều phối bên ngoài là định tuyến tất định.
+
+% [Phụ trách: Bùi Minh Đức]
+\subsection{Tác tử fixer và validator}
+\textbf{Fixer} nhận issue và tên file gợi ý, tự đọc mã bằng công cụ chỉ đọc (\code{read\_file}, \code{grep}, \code{find\_callers}), trả về diff. \textbf{Validator} độc lập với fixer, viết kiểm thử pytest loại \textit{repro}, \textit{preserve}, \textit{caller}, \textit{generalize}; \textbf{chỉ được chạy thử trên B}, không bao giờ trên S -- nên không thể chỉnh kiểm thử cho khớp bản vá.
+
+% [Phụ trách: Trương Thanh Hùng]
+\subsection{Cổng 1 -- Bằng chứng kiểm thử và cơ chế generalize}
+Harness chạy từng kiểm thử trên B và S rồi gán một trong bốn nhãn: \textit{failing}, \textit{bug\_discriminating}, \textit{regression\_only} hoặc \textit{misleading}.
+
+Một kiểm thử \textit{bug\_discriminating} phải FAIL@B và PASS@S; cần ít nhất một kiểm thử như vậy để bản vá có bằng chứng.
+\subsubsection{Cơ chế generalize chống quá khớp}
+Kiểm thử \textit{generalize} kiểm tra bản vá trên nhiều đầu vào cùng kiểu lỗi / một bất biến / một oracle tham chiếu. Chỉ phương pháp tự kiểm được (\textit{property}, \textit{differential}) mới được quyền lật trạng thái proposed; phương pháp \textit{literal} chỉ cảnh báo. Khi lấy ensemble, chặn theo đa số tuyệt đối, giảm chặn nhầm do mô hình ``bịa'' giá trị kỳ vọng.
+
+% [Phụ trách: Nguyễn Thanh Tùng]
+\subsection{Cổng 2 -- Phân tích tác động}
+\label{sec:gate2}
+Cổng~1 trả lời câu hỏi ``kiểm thử có thực sự phân biệt được lỗi không''. Cổng~2 trả lời câu hỏi thứ hai mà người rà soát vẫn phải tự kiểm tra: \textit{bản vá có phá vỡ tính tương thích của các nơi gọi (caller) trong kho mã không}. Trong quy trình hiện tại tại GreenNode, người rà soát phải truy vết nơi gọi bằng tay để đánh giá phạm vi ảnh hưởng của một MR; nghiên cứu \cite{ripple2026} cho thấy đây là rủi ro thực với mã do LLM sinh (7,3\% bản tái cấu trúc làm hỏng nơi gọi). Cổng~2 tự động hóa bước truy vết này dựa trên các khái niệm ở Mục~\ref{sec:ast}: so chữ ký trước--sau bản vá bằng AST, tìm mọi nơi gọi, kiểm tra từng lời gọi còn khớp chữ ký mới hay không, rồi gắn một trong bốn nhãn rủi ro. Mã nguồn nằm trong gói \code{fixassist/gate2\_impact/} (\code{impact.py} cho tầng luật, \code{llm\_judge.py} cho tầng LLM).
+
+Cổng~2 được thiết kế theo hai tầng (Hình~\ref{fig:gate2}): tầng rule tất định, không tốn token, cho nhãn ban đầu; tầng LLM (tùy chọn, bật mặc định) chỉ được hỏi một lần khi nhãn luật khác LOW, nhằm bắt các thay đổi ngữ nghĩa mà luật bỏ sót. Kết quả cuối quyết định bản vá được đề xuất ngay, hay được gửi ngược lại fixer để sinh lại.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  font=\small,
+  node distance=5mm,
+  proc/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!4, text width=3.7cm, align=center, minimum height=8mm, inner sep=4pt},
+  io/.style={rectangle, rounded corners=3pt, draw=black!55, fill=gray!10, text width=3.7cm, align=center, minimum height=7mm, inner sep=4pt},
+  dec/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!8, text width=3.2cm, align=center, minimum height=7mm, inner sep=3pt},
+  lab/.style={rectangle, rounded corners=2pt, draw, text width=3.3cm, align=center, minimum height=7mm, inner sep=3pt, font=\footnotesize\bfseries},
+  llm/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!4, text width=3.6cm, align=center, minimum height=8mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=black!75},
+  yes/.style={font=\scriptsize\itshape, fill=white, inner sep=1.5pt}]
+% ---- tầng luật (cột trái) ----
+\node[io] (in) {Bản vá: các tệp trước ($B$) và sau ($S$)};
+\node[proc, below=of in] (s1) {\textbf{(1) So chữ ký} hàm, method công khai, lớp cha trên AST của $B$ và $S$};
+\node[dec, below=of s1] (d1) {Chữ ký công khai đổi?};
+\node[proc, below=of d1] (s2) {\textbf{(2) Truy vết nơi gọi} trên $S$: import, alias, \code{self}, \code{obj = C()}, \code{C.f(obj)}};
+\node[dec, below=of s2] (d2) {Lời gọi phân tích tĩnh được?};
+\node[proc, below=of d2] (s3) {\textbf{(3) Gắn đối số} của lời gọi vào chữ ký mới (vị trí, từ khóa, mặc định, \code{self})};
+\node[dec, below=of s3] (d3) {Có lời gọi gãy?};
+% ---- nhãn (cột giữa) ----
+\coordinate (lx) at (5.2,0);
+\node[lab, fill=black!10]  (low)  at (d1 -| lx) {LOW};
+\node[lab, fill=black!12] (inc)  at (d2 -| lx) {INCONCLUSIVE};
+\node[lab, fill=black!12]    (high) at (d3 -| lx) {HIGH};
+\node[lab, fill=black!15] (rev)  at ($(d3 -| lx)+(0,-1.35)$) {REVIEW};
+\draw[arr] (in) -- (s1);  \draw[arr] (s1) -- (d1);
+\draw[arr] (d1) -- node[yes, right] {Có} (s2);  \draw[arr] (s2) -- (d2);
+\draw[arr] (d2) -- node[yes, right] {Có} (s3);  \draw[arr] (s3) -- (d3);
+\draw[arr] (d1) -- node[yes, above] {Không} (low);
+\draw[arr] (d2) -- node[yes, above] {Không} (inc);
+\draw[arr] (d3) -- node[yes, above] {Có} (high);
+\draw[arr] (d3) |- node[yes, pos=0.25, left] {Không} (rev);
+% ---- gộp nhãn + LLM + hành động (cột phải) ----
+\coordinate (bus) at (7.05,0);
+\node[llm, anchor=west] (agg) at ($(low.east)+(1.15,0)$) {\textbf{Gộp nhãn mọi nơi gọi}\\lấy mức nặng nhất: LOW $\prec$ REVIEW $\prec$ INCONCL. $\prec$ HIGH};
+\node[llm, below=of agg] (judge) {\textbf{Tầng LLM} (một lượt, chỉ khi nhãn $\neq$ LOW): diff + $\pm2$ dòng quanh mỗi nơi gọi $\to$ luật kết hợp};
+\node[dec, below=of judge, text width=3.4cm] (d4) {HIGH/INCONCL. và còn lượt?};
+\node[llm, below=of d4, fill=black!5] (fb) {\textbf{Phản hồi về fixer}: lý do, nơi gọi bị ảnh hưởng, chỉ dẫn giữ chữ ký $\to$ sinh lại bản vá};
+\node[llm, below=of fb, fill=black!5] (out) {\textbf{Đề xuất bản vá} + bình luận MR: nhãn, chữ ký trước/sau, checklist nơi gọi};
+\foreach \n in {low, inc, high, rev} \draw[semithick, draw=black!65] (\n.east) -- (\n.east -| bus);
+\draw[semithick, draw=black!65] (bus |- rev.east) -- (bus |- low.east);
+\draw[arr] (bus |- low.east) -- (agg.west);
+\draw[arr] (agg) -- (judge);  \draw[arr] (judge) -- (d4);
+\draw[arr] (d4) -- node[yes, right] {Có} (fb);
+\draw[arr] (d4.east) -- ++(0.3,0) |- node[yes, pos=0.25, right] {Không} (out.east);
+\end{tikzpicture}
+\caption{Cổng 2: tầng rule (trái) so chữ ký trước/sau bản vá trên AST, truy vết nơi gọi và gắn đối số để ra nhãn cho từng lời gọi; nhãn được gộp theo mức nặng nhất, kiểm chứng bởi tầng LLM, rồi quyết định phản hồi về fixer hay đề xuất bản vá.}
+\label{fig:gate2}
+\end{figure}
+
+\subsubsection{Tầng rule: phân tích tĩnh trên AST}
+Tầng rule làm việc trên module \code{ast} của Python qua ba bước, tương ứng ba khối bên trái Hình~\ref{fig:gate2}.
+
+\textbf{Bước 1 -- So chữ ký.} Với mỗi tệp bị bản vá sửa, hệ thống phân tích AST của bản trước và bản sau, trích chữ ký của mọi hàm cấp module, mọi method công khai (tên không bắt đầu bằng \code{\_}) và danh sách lớp cha của mỗi lớp. Một symbol được coi là \textit{thay đổi} nếu bị xóa hoặc có chữ ký khác đi; đây chính là tập $\Delta$ ở Mục~\ref{sec:ast}. Nếu $\Delta$ rỗng (bản vá chỉ sửa thân hàm), Cổng~2 kết luận LOW ngay. Ba trường hợp đặc biệt được xử lý riêng: tệp bị xóa và lớp đổi danh sách lớp cha được gắn REVIEW (bản hiện tại chưa truy vết lời gọi qua lớp con); tệp có lỗi cú pháp khiến AST không dựng được thì cả bản vá là INCONCLUSIVE.
+
+\textbf{Bước 2 -- Truy vết nơi gọi.} Hệ thống duyệt AST của mọi tệp \code{.py} trong kho mã \textit{sau} bản vá bằng một \code{NodeVisitor}. Visitor ghi nhận bảng import của từng tệp, và một nút \code{Call} chỉ được tính là nơi gọi khi tên được gọi gắn với module đích qua một trong các cách: import tên (\code{from m import f}), import module (\code{import m} rồi \code{m.f()}), import tương đối, bí danh (\code{import f as g}); với method thì gọi qua \code{self}, qua biến được gán \code{obj = C()}, hoặc qua chính lớp (\code{C.f(obj)}, \code{C().f()}). Nhờ vậy một hàm trùng tên định nghĩa ở module khác không bị đếm nhầm. Lời gọi dùng \code{getattr} động, truyền \code{*args}/\code{**kwargs}, hay gọi method trên đối tượng không rõ kiểu được gắn INCONCLUSIVE.
+
+\textbf{Bước 3 -- Kiểm tra lời gọi còn khớp chữ ký mới.} Mỗi lời gọi được ``gắn thử'' vào chữ ký mới theo đúng luật gắn đối số của Python: đối số vị trí, từ khóa, chỉ vị trí, chỉ từ khóa, giá trị mặc định, và \code{self} được truyền ngầm hay tường minh. Lời gọi là HIGH khi gặp một trong các lỗi mà Python sẽ ném \code{TypeError} lúc chạy (thừa đối số vị trí, tham số bị truyền hai lần, từ khóa không còn trong chữ ký, thiếu tham số bắt buộc) hoặc khi symbol đã bị xóa nhưng vẫn được gọi; ngược lại lời gọi là REVIEW (chữ ký đổi nhưng vẫn tương thích). Symbol thay đổi mà không có nơi gọi nào cũng được gắn REVIEW.
+
+Một bản vá có thể đổi nhiều symbol và mỗi symbol có nhiều nơi gọi; nhãn của cả bản vá là nhãn nặng nhất theo thứ tự LOW $\prec$ REVIEW $\prec$ INCONCLUSIVE $\prec$ HIGH. Bảng~\ref{tab:gate2-labels} tóm tắt ý nghĩa bốn nhãn.
+
+\begin{table}[H]\centering
+\caption{Bốn mức rủi ro của Cổng 2.}\label{tab:gate2-labels}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
+\toprule
+\textbf{Nhãn} & \textbf{Ý nghĩa} & \textbf{Ví dụ} \\
+\midrule
+LOW & Chữ ký công khai không đổi & Chỉ sửa thân hàm \\
+REVIEW & Chữ ký đổi nhưng mọi lời gọi vẫn khớp, hoặc chưa có lời gọi nào; đổi lớp cha; xóa tệp & \code{f(s)} thành \code{f(s, sep='.')}, nơi gọi \code{f('1')} \\
+INCONCLUSIVE & Vượt khả năng phân tích tĩnh & Nơi gọi dùng \code{*args}/\code{**kwargs}, \code{getattr} động, đối tượng không rõ kiểu; lỗi cú pháp \\
+HIGH & Có lời gọi chắc chắn gãy & Thêm tham số bắt buộc; đổi tên từ khóa; xóa hàm vẫn còn được gọi \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Tầng LLM và luật kết hợp}
+Phép gắn đối số chỉ xét \textit{số lượng} và \textit{tên} đối số, nên tầng luật bỏ sót hai loại thay đổi ngữ nghĩa (Bảng~\ref{tab:breaking}): bản vá đổi thứ tự tham số trong khi nơi gọi truyền theo vị trí (lời gọi vẫn khớp nhưng giá trị rơi nhầm chỗ), và bản vá đổi kiểu trả về trong khi chữ ký giữ nguyên. Tầng LLM chạy \textit{sau} tầng luật và được hỏi đúng \textit{một lần} khi nhãn luật là HIGH, REVIEW hoặc INCONCLUSIVE; mặc định không hỏi khi luật ra LOW để không tốn token cho các bản vá chỉ sửa thân hàm.
+
+Ngữ cảnh gửi cho LLM gồm diff trước--sau của bản vá (tối đa 6.000 ký tự) và đoạn mã $\pm 2$ dòng quanh \textit{mọi} lời gọi mà AST tìm được (tối đa 30 lời gọi). Ba quyết định thiết kế đứng sau ngữ cảnh này:
+\begin{itemize}
+  \item \textit{Vị trí nơi gọi lấy từ AST, không để LLM tự tìm.} Mỗi lần hỏi là một lượt đơn, không có công cụ duyệt kho mã. Quan trọng hơn, tập vị trí từ AST là danh sách dùng để \textit{kiểm tra} câu trả lời: LLM chỉ được kết luận HIGH khi trích đúng \code{file:line} có trong danh sách; vị trí do LLM tự bịa ra bị loại.
+  \item \textit{Gửi cả những lời gọi mà luật cho là vẫn khớp}, vì lỗi đổi thứ tự tham số nằm đúng ở những lời gọi này.
+  \item \textit{Chỉ $\pm 2$ dòng}: đủ thấy biểu thức đối số và cách giá trị trả về được dùng ngay sau đó, mà chi phí chỉ khoảng 2.200 token mỗi lần hỏi.
+\end{itemize}
+LLM trả về JSON gồm nhãn, độ tin cậy, danh sách nơi gọi gãy, danh sách nơi gọi an toàn và lý do. Bảng~\ref{tab:gate2-combine} là luật kết hợp, theo nguyên tắc: LLM bắt lỗi ngữ nghĩa mà luật bỏ sót, và chỉ được hạ HIGH khi rất chắc chắn. Lý do: bỏ sót một nơi gọi gãy tốn kém hơn nhiều so với một cảnh báo thừa. Khi LLM lỗi, trả JSON hỏng hoặc chưa cấu hình khóa API, hệ thống giữ nguyên nhãn của luật -- Cổng~2 không bao giờ hỏng chỉ vì LLM.
+
+\begin{table}[H]\centering
+\caption{Luật kết hợp nhãn của tầng luật và tầng LLM.}\label{tab:gate2-combine}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}p{0.21\textwidth}p{0.74\textwidth}@{}}
+\toprule
+\textbf{Luật ra} & \textbf{Cách kết hợp} \\
+\midrule
+HIGH & LLM kiểm chứng. Đồng ý thì giữ HIGH, kèm các nơi gọi gãy ngữ nghĩa LLM tìm thêm. LLM chỉ được \textit{hạ} khi độ tin cậy $\geq 0{,}9$ \textit{và} chỉ rõ mọi nơi gọi mà luật đánh HIGH là an toàn; hạ tối đa về REVIEW, vì việc chữ ký đã đổi là sự thật. \\
+LOW, REVIEW & LLM chỉ được \textit{nâng} nhãn, khi độ tin cậy $\geq 0{,}6$. \\
+INCONCLUSIVE & Theo nhãn của LLM nếu độ tin cậy $\geq 0{,}6$; ngược lại giữ INCONCLUSIVE. \\
+Mọi trường hợp & Muốn ra HIGH, LLM phải trích đúng \code{file:line} của một nơi gọi có thật. LLM lỗi hoặc trả JSON hỏng thì giữ nhãn của luật. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Hành động theo nhãn và vòng phản hồi}
+Trong engine agentic, Cổng~2 là một nút của đồ thị LangGraph, đặt sau bước \textit{Decide}: chỉ bản vá đã đủ bằng chứng ở Cổng~1 mới được chuyển sang Cổng~2 (chưa đạt thì quay lại fixer theo vòng phản hồi của Cổng~1). Bảng~\ref{tab:gate2-action} nêu hành động ứng với từng nhãn.
+
+\begin{table}[H]\centering
+\caption{Hành động ứng với nhãn Cổng 2 trong engine agentic.}\label{tab:gate2-action}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}p{0.22\textwidth}p{0.73\textwidth}@{}}
+\toprule
+\textbf{Nhãn} & \textbf{Hành động} \\
+\midrule
+LOW & Dừng vòng, đề xuất bản vá. \\
+REVIEW & Dừng vòng, đề xuất bản vá; bình luận nêu rõ chữ ký đã đổi để người rà soát kiểm tra. \\
+HIGH, INCONCLUSIVE & Còn lượt: quay lại fixer kèm phản hồi (lý do, nơi gọi bị ảnh hưởng, chỉ dẫn giữ chữ ký). Hết lượt: vẫn đề xuất vì đã qua Cổng~1, kèm cờ rủi ro. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Với HIGH hoặc INCONCLUSIVE, nếu còn lượt (tối đa ba lần thử), hệ thống gửi lý do ngược lại cho fixer để sinh lại bản vá. Phản hồi gồm lý do của Cổng~2, danh sách nơi gọi bị ảnh hưởng và một chỉ dẫn: \textit{ưu tiên bản sửa không đổi chữ ký công khai} (chỉ sửa thân hàm, hoặc thêm tham số tùy chọn có giá trị mặc định) và \textit{không tự sửa nơi gọi}. Chỉ dẫn này có chủ đích: để fixer tự sửa nơi gọi sẽ làm bản vá lan ra ngoài phạm vi lỗi -- chính là rủi ro mà Cổng~2 muốn ngăn. Vòng này bật bằng cờ \code{gate2\_feedback} (mặc định bật) trong chế độ gate+feedback. Khi tắt cờ, hoặc với engine procedural, Cổng~2 bản luật chạy sau khi sinh bản vá và chỉ dùng để báo cáo.
+
+Cổng~2 bổ sung cho các kiểm thử loại \textit{caller} do validator sinh: kiểm thử caller là kiểm tra \textit{động} cho một vài nơi gọi (validator tìm chúng bằng chính hàm \code{find\_callers} của Cổng~2), phải PASS trên cả $B$ và $S$; còn Cổng~2 phân tích tĩnh \textit{toàn bộ} nơi gọi trong kho mã mà không cần chạy.
+
+\subsubsection{Gợi ý sửa nơi gọi và đầu ra trên MR}
+Với mỗi nơi gọi bị HIGH, Cổng~2 in ra \code{file:line}, lời gọi cụ thể và một gợi ý sửa sinh từ chính lỗi gắn đối số. Hệ thống chỉ gợi ý, không tự sửa:
+\begin{itemize}
+  \item thiếu tham số bắt buộc: truyền thêm tham số đó, hoặc cho tham số mới giá trị mặc định để giữ tương thích;
+  \item từ khóa không còn trong chữ ký: nếu bản vá chỉ thêm đúng một tham số mới, gợi ý đổi sang tên đó (nhiều khả năng tham số đã được đổi tên);
+  \item thừa đối số vị trí: nêu số đối số còn được nhận và các tham số đã bị bỏ;
+  \item hàm bị xóa: nếu cùng phạm vi có đúng một symbol mới (ưu tiên symbol có chữ ký giống hệt), gợi ý đổi lời gọi sang tên mới hoặc giữ bí danh tên cũ.
+\end{itemize}
+Ví dụ trên benchmark mini-claim: một bản vá thêm vào hàm \code{line\_total} một tham số bắt buộc mới là \code{quantity} nhưng không sửa nơi gọi. Cổng~2 cho kết quả như sau:
+\begin{center}\small
+\begin{minipage}{0.92\textwidth}
+\begin{verbatim}
+- def line_total(item):
++ def line_total(item, quantity):
+Gate 2: HIGH
+  line_total: signature (item) -> (item, quantity)
+  HIGH: line_total @ mini_claim/claims.py:63:
+        thiếu tham số bắt buộc 'quantity'
+  GỢI Ý: mini_claim/claims.py:63 `line_total(it)` -> truyền thêm
+        'quantity', hoặc cho 'quantity' giá trị mặc định
+\end{verbatim}
+\end{minipage}
+\end{center}
+Trong bình luận MR, các gợi ý hiện thành một checklist ``Caller cần rà/sửa'' để người rà soát đánh dấu sau khi kiểm tra từng nơi gọi. Ngoài bản vá do FixAssist sinh, Cổng~2 còn chạy độc lập cho MR bất kỳ do lập trình viên tạo qua bot \code{ci/gate\_mr.py}: bot lấy diff của MR, dựng một \code{git worktree} tạm tại commit gốc rồi áp diff (kho mã gốc không bị đụng tới), chạy Cổng~2 bản kết hợp (tự lùi về bản luật nếu không có LLM) và đăng bình luận. Bình luận luôn kết thúc bằng dòng ``Gợi ý tự động -- người review quyết định. Không auto-merge'', và bot trả mã thoát~0 với mọi nhãn nên nhãn HIGH không chặn pipeline.
+
+\subsubsection{Đánh giá riêng Cổng 2}
+Nhóm đo riêng Cổng~2 trên 18 ca có nhãn đúng, dựng từ 5 lỗi của mini-claim. Mỗi lỗi có bốn loại ca: commit gây lỗi, bản sửa gốc, bản sửa ``cám dỗ'' (đổi chữ ký mà không sửa nơi gọi) và bản đổi chữ ký nhưng vẫn tương thích. Nhãn đúng lấy theo đặc tả mini-claim và đã được xác nhận bằng cách chạy thật, độc lập với Cổng~2; lớp dương tính là HIGH.
+
+\begin{table}[H]\centering
+\caption{Cổng 2 trên 18 ca mini-claim, \textit{lần chạy sơ bộ} với tầng LLM là \code{gemini-3.5-flash} (lớp dương tính: HIGH). Kết quả chính thức trên 42 ca ở Bảng~\ref{tab:gate2-eval}.}\label{tab:gate2-pre}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}lcccccccr@{}}
+\toprule
+\textbf{Cổng 2} & \textbf{TP} & \textbf{FP} & \textbf{FN} & \textbf{TN} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Token} \\
+\midrule
+Luật (AST) & 3 & 0 & 3 & 12 & 1,00 & 0,50 & 0,67 & 0 \\
+Luật + LLM & 5 & 1 & 1 & 11 & 0,83 & 0,83 & 0,83 & 17.952 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:gate2-pre} cho thấy tầng luật không báo nhầm ca nào (precision 1,00) nhưng chỉ bắt được một nửa số ca HIGH. Bản kết hợp nâng recall lên 0,83 nhờ bắt được cả hai ca đổi thứ tự tham số. Cái giá là một ca báo nhầm: diff có chứa một dòng lỗi \textit{đã có từ trước} và LLM quy lỗi đó cho bản vá. Ca còn sót là đổi kiểu trả về; ca này bị luật gắn LOW nên theo mặc định LLM không được hỏi. Ở cả ba ca luật ra HIGH, LLM đều xác nhận HIGH, nên không ca HIGH đúng nào bị hạ nhầm. Đây là kết quả sơ bộ (một lần chạy, một mô hình \code{gemini-3.5-flash} khác với GLM dùng trong thực nghiệm toàn hệ thống, chỉ 6 ca HIGH); kết quả Cổng~2 trong thực nghiệm toàn hệ thống được trình bày ở Chương~3.
+
+% [Phụ trách: Phan Trọng Cường]
+\subsection{Vòng phản hồi (feedback) và so sánh engine}
+\label{sec:feedback}
+Hai cổng chỉ có quyền \textit{từ chối}: bản vá không đủ bằng chứng sẽ không được đề xuất. Nếu dừng ở đó, mỗi lần bị từ chối là một lỗi bị bỏ dở, dù lý do từ chối thường rất cụ thể và có thể sửa được (kiểm thử chưa chạm vào lỗi, diff không áp được, một nơi gọi bị gãy). Vòng phản hồi biến lý do từ chối thành chỉ dẫn cho lần sinh tiếp theo. Mục này mô tả nội dung phản hồi, cách vòng lặp vận hành trong từng engine, và engine procedural dùng làm baseline.
+
+\subsubsection{Ba chế độ chạy}
+Mọi thực nghiệm dùng ba chế độ, khác nhau ở việc có chấm và có sinh lại hay không:
+\begin{itemize}
+  \item \textbf{no-gate}: engine sinh một bản vá và đề xuất luôn, không qua cổng. Đây là cách các công cụ sinh bản vá thông thường hoạt động.
+  \item \textbf{gate}: bản vá qua Cổng~1 và Cổng~2; chỉ đề xuất khi có ít nhất một kiểm thử \textit{bug\_discriminating}. Không sinh lại.
+  \item \textbf{gate+feedback}: như gate, nhưng khi bị từ chối thì gửi lý do về engine để sinh lại, tối đa \code{max\_attempts}~$=3$ lượt.
+\end{itemize}
+Ngoài ra nhóm có chế độ đối chứng \textbf{gate+resample}: cũng thử lại tối đa ba lượt nhưng \textit{không} gửi lý do, mỗi lượt sinh lại từ đầu. So gate+feedback với gate+resample tách được tác động của \textit{nội dung phản hồi} khỏi tác động thuần túy của \textit{số lần thử}.
+
+\subsubsection{Nội dung phản hồi}
+Phản hồi được harness soạn tất định từ kết quả chấm, không nhờ LLM tóm tắt, để engine nhận đúng sự thật đã quan sát. Bảng~\ref{tab:feedback} liệt kê các loại phản hồi.
+
+\begin{table}[H]\centering
+\caption{Các loại phản hồi gửi về engine khi bản vá bị từ chối.}\label{tab:feedback}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}@{}}
+\toprule
+\textbf{Tình huống} & \textbf{Nội dung phản hồi} \\
+\midrule
+Kiểm thử \textit{regression\_only} (PASS cả trên B) & Kiểm thử không chứng minh được lỗi đã được sửa; yêu cầu viết kiểm thử FAIL trên mã hiện tại. \\
+Kiểm thử \textit{failing} (vẫn FAIL trên S) & Phần cuối log pytest khi chạy trên S (tối đa 800 ký tự), để engine thấy assert nào còn sai. \\
+Diff không áp được & Báo \code{git apply} thất bại; yêu cầu kiểm tra định dạng, đường dẫn và số dòng trong header \code{@@}. \\
+Quá thời gian, lỗi môi trường & Báo timeout hoặc phần cuối log lỗi. \\
+Kiểm thử giữ hành vi bị phá & Danh sách kiểm thử \textit{preserve}/\textit{caller} PASS trên B nhưng FAIL trên S, tức bản vá làm hỏng hành vi cũ. \\
+Kiểm thử \textit{generalize} thất bại & Đầu vào cùng loại lỗi mà bản vá chưa xử lý (chỉ với phương pháp property/differential). \\
+Cổng~2: HIGH hoặc INCONCLUSIVE & Lý do, danh sách nơi gọi bị ảnh hưởng, chỉ dẫn giữ nguyên chữ ký công khai và không tự sửa nơi gọi (Mục~\ref{sec:gate2}). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Vận hành vòng lặp}
+Hình~\ref{fig:feedback} mô tả vòng lặp chung cho cả hai engine. Mỗi lượt gồm sinh bản vá, chấm qua hai cổng, rồi quyết định: đề xuất nếu đạt, gửi phản hồi và sinh lại nếu còn lượt, hoặc dừng nếu hết lượt.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  font=\small, node distance=6mm and 9mm,
+  box/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!4, text width=3.0cm, align=center, minimum height=9mm, inner sep=4pt},
+  dec/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!8, text width=2.6cm, align=center, minimum height=8mm, inner sep=3pt},
+  term/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!5, text width=3.0cm, align=center, minimum height=9mm, inner sep=4pt},
+  fb/.style={rectangle, rounded corners=3pt, draw=black!70, fill=black!5, text width=3.0cm, align=center, minimum height=9mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=black!75},
+  lbl/.style={font=\scriptsize\itshape, fill=white, inner sep=1.5pt}]
+\node[box] (issue) {Issue + mã lỗi B};
+\node[box, right=of issue] (gen) {\textbf{Sinh bản vá}\\diff + kiểm thử\\(lượt $k$)};
+\node[box, right=of gen] (gate) {\textbf{Cổng 1} (B, S)\\\textbf{Cổng 2} (AST)};
+\node[dec, below=of gate] (ok) {Đủ bằng chứng?};
+\node[term, right=of ok] (prop) {\textbf{Đề xuất}\\bình luận MR};
+\node[dec, below=of ok] (more) {$k < 3$?};
+\node[fb, left=of more] (fbk) {\textbf{Soạn phản hồi}\\từ kết quả chấm\\(Bảng~\ref{tab:feedback})};
+\node[term, right=of more, fill=gray!10, draw=black!55] (floor) {\textbf{Giữ bản vá lượt 1}\\không đề xuất};
+\draw[arr] (issue) -- (gen);
+\draw[arr] (gen) -- (gate);
+\draw[arr] (gate) -- (ok);
+\draw[arr] (ok) -- node[lbl, above] {Có} (prop);
+\draw[arr] (ok) -- node[lbl, right] {Không} (more);
+\draw[arr] (more) -- node[lbl, above] {Có} (fbk);
+\draw[arr] (more) -- node[lbl, above] {Không} (floor);
+\draw[arr] (fbk) -| node[lbl, pos=0.75, left] {$k \leftarrow k+1$} (gen);
+\end{tikzpicture}
+\caption{Vòng phản hồi trong chế độ gate+feedback. Lý do bị từ chối được gửi về engine để sinh lại; hết lượt mà vẫn không đạt thì quay về bản vá của lượt đầu.}
+\label{fig:feedback}
+\end{figure}
+
+Hai chi tiết cài đặt quan trọng:
+\begin{itemize}
+  \item \textbf{Giữ sàn ở lượt đầu.} Phản hồi có thể khiến engine sửa quá tay, biến một bản vá vốn đúng (chỉ thiếu kiểm thử tốt) thành bản vá sai. Vì vậy nếu hết ba lượt mà không lượt nào đạt, hệ thống trả về bản vá của \textit{lượt đầu} (đã chuẩn hoá diff) thay vì bản vá của lượt cuối. Nhờ đó gate+feedback không tệ hơn \textit{lượt đầu của chính nó}. Cơ chế này không bảo đảm gate+feedback không kém một lần chạy gate riêng: hai lần chạy là hai lần gọi LLM độc lập, nên so sánh giữa hai chế độ vẫn phải ghép cặp và kiểm định (chương~3).
+  \item \textbf{Cộng dồn chi phí.} Token, số lần gọi công cụ và thời gian được cộng qua mọi lượt, kể cả khi bản vá cuối là bản của lượt đầu. Chi phí báo cáo vì vậy phản ánh đúng mọi lượt đã chạy.
+\end{itemize}
+
+\textbf{Trong engine agentic}, vòng phản hồi là các cạnh có điều kiện của đồ thị LangGraph: nút \textit{decide} sau Cổng~1 quay về nút \textit{fixer} khi chưa đạt, và nút Cổng~2 quay về \textit{fixer} khi ra HIGH/INCONCLUSIVE. Phản hồi được chèn vào hội thoại của fixer, nên fixer giữ được ngữ cảnh đã đọc ở lượt trước và có thể dùng công cụ để đọc thêm mã trước khi sửa. Ngoài ra còn một nút \textit{precheck} trước validator: diff không áp được thì quay về fixer ngay (vẫn tính một lượt) mà không phải sinh và chạy kiểm thử. Validator \textit{không} nhận phản hồi; khi đã có một kiểm thử tái hiện hợp lệ trên B, kiểm thử đó được dùng lại ở các lượt sau vì hành vi trên B không phụ thuộc bản vá. Nhờ vậy fixer không thể ``thương lượng'' để kiểm thử dễ hơn, giữ nguyên tính độc lập đã nêu ở trên.
+
+\subsubsection{Engine procedural (baseline)}
+Engine procedural (\code{fixassist/agent/repair.py}) là cách tiếp cận \textit{một lượt} đơn giản nhất:
+\begin{enumerate}
+  \item Đọc toàn bộ nội dung các tệp được liệt kê trong \code{bug.json}.
+  \item Ghép mô tả issue, mã nguồn và phản hồi lần trước (nếu có) vào một prompt cố định (\code{prompts/repair\_v1.txt}). Prompt yêu cầu phân tích ngắn nguyên nhân, viết kiểm thử \textit{trước} rồi mới viết bản vá, giữ nguyên hợp đồng của hàm công khai, và trả về đúng hai khối mã \code{python} (kiểm thử) và \code{diff} (bản vá).
+  \item Gọi LLM \textit{một lần}, tách hai khối mã bằng biểu thức chính quy.
+\end{enumerate}
+Engine không có công cụ, không tự tìm tệp, không tìm nơi gọi và không có tác tử kiểm thử độc lập: cùng một lời gọi LLM sinh cả bản vá lẫn kiểm thử. Trong chế độ gate+feedback, phản hồi được chèn vào prompt dưới mục ``Phản hồi lần trước'' kèm hướng dẫn xử lý từng loại lỗi, và mỗi lượt là một lời gọi mới, không giữ hội thoại cũ.
+
+Để so sánh công bằng, hai engine dùng chung mọi thứ trừ phần sinh bản vá: cùng mô hình và client LLM (cùng \code{reasoning\_effort}), cùng harness, cùng Cổng~1, Cổng~2, cùng số lượt tối đa và cùng kiểm thử ẩn \code{test\_g} để chấm. Bảng~\ref{tab:engines} tóm tắt khác biệt.
+
+\begin{table}[H]\centering
+\caption{So sánh engine agentic và engine procedural.}\label{tab:engines}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}@{}}
+\toprule
+& \textbf{Agentic} & \textbf{Procedural} \\
+\midrule
+Số lời gọi LLM / lượt & Nhiều (vòng ReAct của fixer và validator) & Một \\
+Ngữ cảnh mã & Tự đọc bằng công cụ (\code{read\_file}, \code{grep}, \code{find\_callers}) & Toàn bộ các tệp trong \code{bug.json} \\
+Sinh kiểm thử & Validator độc lập, chỉ chạy thử trên B & Cùng lời gọi với bản vá \\
+Loại kiểm thử & repro, preserve, caller, generalize & Một kiểm thử tái hiện \\
+Phản hồi & Chèn vào hội thoại, giữ ngữ cảnh & Chèn vào prompt mới \\
+Cổng~2 trong vòng lặp & Có (cờ \code{gate2\_feedback}) & Không; chỉ báo cáo \\
+Chi phí & Cao (khoảng 10 lần token) & Thấp \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Giữ engine procedural giúp trả lời RQ2: phần chất lượng tăng thêm của agentic có xứng với chi phí token và thời gian hay không. Kết quả so sánh được trình bày ở Chương~3.
+\newpage
+

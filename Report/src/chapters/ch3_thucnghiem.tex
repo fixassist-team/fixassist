@@ -1,0 +1,216 @@
+% ═══════════════════════════ CHƯƠNG 3 ═══════════════════════════
+\section*{CHƯƠNG 3: CÀI ĐẶT, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+\setcounter{section}{3}\setcounter{subsection}{0}
+\addcontentsline{toc}{section}{CHƯƠNG 3: CÀI ĐẶT, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+
+% [Phụ trách: Nguyễn Quang Minh]
+\subsection{Thiết lập thực nghiệm và chỉ số đánh giá}
+\label{sec:setup}
+
+\subsubsection{Câu hỏi thực nghiệm}
+Chương này trả lời bốn câu hỏi nghiên cứu, mỗi câu gắn với một thành phần của hệ thống: \textbf{RQ1} -- Cổng 1 (bằng chứng kiểm thử) có cải thiện độ chính xác của đề xuất so với agent không cổng không; \textbf{RQ2} -- vòng phản hồi có nâng tỉ lệ sửa đúng so với chỉ thử lại không có phản hồi không, và chi phí ra sao; \textbf{RQ3} -- Cổng 2 phát hiện bản vá làm vỡ nơi gọi chính xác đến đâu; \textbf{RQ4} -- khi đưa vào quy trình thật tại GreenNode (replay, shadow, pilot), hệ thống cung cấp được bằng chứng ở mức nào và người rà soát hưởng lợi ra sao.
+
+\subsubsection{Môi trường và cấu hình}
+Hệ thống hiện thực bằng Python; engine agentic dùng LangGraph/LangChain \cite{langgraph}. Mô hình sinh bản vá là \code{z-ai/glm-5.3} gọi qua hạ tầng nội bộ GreenNode (giao thức tương thích Anthropic), với \code{reasoning\_effort} đặt mức thấp, \code{max\_tokens}~$=16384$ và số lượt tối đa \code{max\_attempts}~$=3$. Cả hai engine dùng chung một client LLM, một mô hình, cùng hai cổng và cùng cách chấm ẩn. Ma trận thực nghiệm chạy ngày 08--09/12/2026. Mỗi cấu hình chạy \textbf{hai lượt lặp} trên cả hai engine.
+
+\subsubsection{Dữ liệu}
+Thực nghiệm dùng \textbf{74 lỗi hợp lệ} thuộc bốn tập: mini-claim (15 lỗi nghiệp vụ bảo hiểm do nhóm xây), QuixBugs (29 hàm kinh điển sai một dòng \cite{quixbugs2017}), BugsInPy (16 lỗi thật của \code{youtube-dl} \cite{bugsinpy2020}) và GreenNode (14 lỗi thật của dự án Agent Bảo hiểm -- dịch vụ nội bộ của đơn vị triển khai). Mỗi lỗi đều qua kiểm tra hợp lệ: kiểm thử ẩn FAIL trên bản lỗi B và PASS trên bản sửa chuẩn G, ổn định qua nhiều lần chạy.
+
+\subsubsection{Chỉ số đánh giá}
+Tỉ lệ sửa đúng tính thô không tách được hai vai của cổng, nên nhóm dùng một ma trận nhầm lẫn giữa \textit{được đề xuất} và \textit{đúng} (theo kiểm thử ẩn \code{test\_g}):
+\begin{itemize}
+  \item \textbf{fix\%}: tỉ lệ bản vá đúng trên toàn bộ lỗi, kèm khoảng tin cậy Wilson 95\%.
+  \item \textbf{Độ chính xác đề xuất} $= P(\text{đúng}\mid\text{được đề xuất})$: thước đo trực tiếp giá trị lọc của cổng.
+  \item \textbf{Tỉ lệ chấp nhận sai} $= P(\text{được đề xuất}\mid\text{sai})$: trong các bản vá sai, tỉ lệ lọt qua cổng. Đại lượng này khác $1-$độ chính xác đề xuất (mẫu số là số lượt sai, không phải số lượt đề xuất).
+  \item \textbf{Tỉ lệ từ chối sai} $= P(\text{không đề xuất}\mid\text{đúng})$: bản vá đúng bị cổng chặn nhầm.
+  \item \textbf{Chi phí}: token, số lần gọi công cụ, thời gian (trung bình mỗi lượt chạy; trung vị token được nêu thêm khi cần).
+\end{itemize}
+Nhóm \textit{không} dùng hiệu proposed $-$ fix làm chỉ số quá khớp: hai tập không lồng nhau và hiệu hai tỉ lệ tổng lẫn cả biến thiên lấy mẫu của LLM. Để so sánh fix\% giữa hai chế độ một cách công bằng, nhóm ghép cặp kết quả theo \textit{cùng} (lỗi, lượt) và dùng kiểm định \textbf{McNemar} hai phía. Mỗi ``lượt lặp'' là một lần chạy độc lập với nhiệt độ 0,2; \code{run.py} không truyền seed cho LLM nên các lượt tái lập được về phân phối chứ không tái lập từng token.
+
+\subsubsection{Các chế độ}
+Bốn chế độ: \textit{no-gate} (không cổng), \textit{gate} (hai cổng), \textit{gate+feedback} (hai cổng + sinh lại $\le 3$ lần, kèm lý do từ chối) và \textit{gate+resample} (sinh lại $\le 3$ lần \textit{không} kèm lý do -- nhánh đối chứng để tách phần cải thiện do nội dung phản hồi khỏi phần do đơn thuần thử lại). Ở gate+feedback, nếu sau các lượt không bản vá nào qua cổng, hệ thống lùi về bản vá của lượt đầu (cơ chế \textit{giữ sàn}). Cơ chế này chỉ bảo đảm gate+feedback không kém hơn \textit{lượt đầu của chính nó}; nó không bảo đảm không kém hơn một lần chạy gate riêng, vì hai lần chạy là hai lần gọi LLM độc lập. Vì vậy so sánh gate với gate+feedback vẫn phải ghép cặp và kiểm định (Mục~\ref{sec:results}).
+
+% [Phụ trách: Nguyễn Quang Minh]
+\subsection{Giá trị lọc của cổng và vòng phản hồi (RQ1, RQ2)}
+\label{sec:results}
+\textit{Đính chính.} Bản nộp ngày 14/12 báo độ chính xác đề xuất của agentic ở no-gate chỉ 25--74\%. Đánh giá lần 2 chỉ ra, và nhóm đã xác nhận, đó là lỗi của bộ chấm: khi bản vá không được đề xuất (luôn đúng ở no-gate), engine agentic trả về diff \textit{thô} của LLM ở nhánh giữ sàn thay vì diff đã chuẩn hoá, rồi chấm bằng \code{git apply} không có \code{--recount}, nên bản vá đúng nhưng sai số dòng bị tính là không sửa. Nhóm sửa mã (\code{fixassist/agentic/graph.py}, thêm hai kiểm thử hồi quy) và \textit{chấm lại đúng các lượt đã chạy} bằng \code{eval/rescore\_floor.py}: không gọi lại LLM, lấy diff đã lưu, chuẩn hoá rồi chạy lại kiểm thử ẩn. Kết quả: 87/122 lượt agentic từng bị tính ``không sửa'' thực ra đúng. Số của engine procedural không bị ảnh hưởng. Mọi số agentic trong chương này là số đã chấm lại; bảng cũ đặt cạnh bảng mới ở Mục~\ref{sec:threats}.
+
+Bảng~\ref{tab:bench} trình bày engine agentic trên bốn benchmark, Bảng~\ref{tab:engine-cmp} gộp hai engine. Hai engine khác nhau ở chỗ cổng có việc để làm: procedural ở no-gate còn nhiều bản vá sai, nên cổng lọc được nhiều; agentic ở no-gate đã đúng khoảng chín phần mười, nên phần lọc được nhỏ và cái giá từ chối nhầm hiện rõ hơn.
+
+\begin{table}[H]\centering
+\caption{Engine agentic theo benchmark và chế độ (hai lượt lặp, đã chấm lại). fix\% kèm Wilson 95\%; Đ.c.x.\ = độ chính xác đề xuất; CNS = chấp nhận sai $P(\text{đề xuất}\mid\text{sai})$; TCS = từ chối sai $P(\text{không đề xuất}\mid\text{đúng})$; định nghĩa ở Mục~\ref{sec:setup}. ``--'' là không có lượt sai nào.}\label{tab:bench}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Chế độ} & \textbf{fix\% [KTC]} & \textbf{Đ.c.x.} & \textbf{CNS} & \textbf{TCS} \\
+\midrule
+mini-claim (15) & no-gate       & 97 [83;99]  & 97  & 1/1 & 0/29 \\
+                & gate          & 100 [89;100] & 100 & --  & 2/30 \\
+                & gate+feedback & 100 [89;100] & 100 & --  & 3/30 \\
+\midrule
+QuixBugs (29)   & no-gate       & 95 [86;98]  & 95  & 3/3 & 0/55 \\
+                & gate          & 95 [86;98]  & 100 & 0/3 & 7/55 \\
+                & gate+feedback & 98 [91;100] & 98  & 1/1 & 7/57 \\
+\midrule
+BugsInPy (16)   & no-gate       & 91 [76;97]  & 91  & 3/3 & 0/29 \\
+                & gate          & 88 [72;95]  & 95  & 1/4 & 8/28 \\
+                & gate+feedback & 97 [84;99]  & 97  & 1/1 & 2/31 \\
+\midrule
+\rowcolor{black!6}\textbf{GreenNode (14)} & no-gate & 89 [73;96] & 89 & 3/3 & 0/25 \\
+\rowcolor{black!6} & gate          & 89 [73;96] & 100 & 0/3 & 4/25 \\
+\rowcolor{black!6} & gate+feedback & 93 [77;98] & 96  & 1/2 & 2/26 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Cổng lọc được gì (RQ1)}
+Giá trị của hai cổng là \textit{lọc}, không phải tự nâng chất lượng sinh bản vá. Với \textbf{procedural}, no-gate đề xuất mọi bản vá nên 20\% đề xuất là sai (độ chính xác 80\%, 119/148); bật gate đẩy độ chính xác lên 93\% và giảm tỉ lệ bản vá sai lọt qua từ 100\% xuống 32\% (8/25). Lợi ích này rõ nhất trên GreenNode, nơi độ chính xác đề xuất của procedural tăng từ 50\% lên 79\%. Với \textbf{agentic}, bản vá ở no-gate đã đúng 93\% (138/148), nên cổng chỉ nâng độ chính xác lên 99\% (117/118) và chặn được 9 trong 10 bản vá sai. Cái giá của cổng là \textit{từ chối sai}: 15\% bản vá đúng của agentic và 19\% của procedural không được đề xuất vì kiểm thử tái hiện chưa đạt FAIL ở B (cột TCS, Bảng~\ref{tab:bench} và~\ref{tab:engine-cmp}).
+
+Không phép so no-gate với gate nào có ý nghĩa thống kê về fix\% (Bảng~\ref{tab:mcnemar}). Đây là điều nên kỳ vọng: ở chế độ gate agent chỉ chạy một lượt như no-gate, cổng chỉ quyết định bản vá có được \textit{đề xuất} hay không chứ không sửa nội dung bản vá; phần chênh lệch fix\% giữa hai chế độ chủ yếu là biến thiên lấy mẫu, còn thước đo đúng của cổng là độ chính xác đề xuất và tỉ lệ chấp nhận sai. Câu trả lời cho RQ1: cổng có giá trị lọc, rõ nhất khi bộ sinh còn yếu (procedural); với bộ sinh mạnh (agentic), lợi ích lọc nhỏ và phải trả bằng từ chối nhầm.
+
+\subsubsection{Vòng phản hồi và cơ chế giữ sàn (RQ2)}
+Tác dụng chính của vòng phản hồi là \textit{giảm từ chối nhầm}: lý do từ chối (ví dụ ``kiểm thử cần FAIL trên mã lỗi'') giúp validator viết lại kiểm thử tái hiện, nên tỉ lệ từ chối sai giảm từ 19\% xuống 4\% ở procedural và từ 15\% xuống 10\% ở agentic, và fix\% của procedural tăng từ 83\% lên 92\% (Bảng~\ref{tab:engine-cmp}). Mức tăng fix\% chỉ có ý nghĩa thống kê ở procedural trên BugsInPy (McNemar 7 cặp phản hồi thắng, 0 cặp thua, $p=0{,}016$). Với agentic, sau khi chấm lại, không benchmark nào có chênh lệch gate/gate+feedback đạt $p<0{,}05$ (trên BugsInPy: phản hồi thắng 4 cặp, gate thắng 1, $p=0{,}375$); kết luận $p=0{,}021$ trên BugsInPy ở bản trước là hệ quả của lỗi chấm và đã được rút lại. Cơ chế giữ sàn chỉ bảo đảm gate+feedback không kém hơn lượt đầu của chính nó, không bảo đảm không kém hơn một lần chạy gate riêng, nên mọi so sánh giữa hai chế độ ở đây đều dựa trên ghép cặp và kiểm định.
+
+\begin{table}[H]\centering
+\caption{So sánh ghép cặp fix\% theo (lỗi, lượt) bằng McNemar (agentic đã chấm lại). Hai cột giữa là số cặp một chế độ đúng còn chế độ kia sai (``A hơn'' là số cặp A đúng mà B sai); dấu * đánh dấu $p<0{,}05$.}\label{tab:mcnemar}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Benchmark} & \textbf{So sánh (A vs B)} & \textbf{A hơn} & \textbf{B hơn} & \textbf{$p$} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Agentic}}\\
+mini-claim & no-gate vs gate       & 0 & 1 & 1{,}000 \\
+QuixBugs   & no-gate vs gate       & 1 & 1 & 1{,}000 \\
+BugsInPy   & no-gate vs gate       & 3 & 2 & 1{,}000 \\
+GreenNode  & no-gate vs gate       & 2 & 2 & 1{,}000 \\
+BugsInPy   & gate vs gate+feedback & 1 & 4 & 0{,}375 \\
+BugsInPy   & gate+resample vs gate+feedback & 0 & 3 & 0{,}250 \\
+\multicolumn{5}{@{}l}{\textit{Procedural}}\\
+GreenNode  & no-gate vs gate       & 1 & 6 & 0{,}125 \\
+BugsInPy   & gate vs gate+feedback & 0 & 7 & 0{,}016* \\
+GreenNode  & gate vs gate+feedback & 1 & 3 & 0{,}625 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Chế độ đối chứng gate+resample (thử lại không kèm phản hồi) dùng để tách tác dụng của \textit{nội dung} phản hồi khỏi việc đơn thuần thử lại. Gate+feedback cao hơn gate+resample ở mọi benchmark, nhưng không chênh lệch nào có ý nghĩa ($p\ge0{,}25$), nên chỉ có thể nói phản hồi có \textit{xu hướng} tốt hơn thử lại đơn thuần. Đánh đổi là tỉ lệ bản vá sai lọt qua cổng tăng khi bật phản hồi (procedural từ 32\% lên 50\%, agentic từ 10\% lên 75\%), nhưng trên mẫu số rất nhỏ (12 và 4 lượt sai) nên số ca tuyệt đối chỉ 6 và 3. Vì hệ thống chỉ bình luận, một bản vá sai lọt qua vẫn còn người rà soát chặn.
+
+% [Phụ trách: Nguyễn Thanh Tùng]
+\subsection{Đánh giá Cổng 2 trên tập có ground truth (RQ3)}
+\label{sec:gate2-eval}
+Bảng~\ref{tab:bench} không thử thách được Cổng 2 (HIGH\% $=0$ ở mọi ô, vì các lỗi chủ yếu sửa thân hàm). Để đo trực tiếp, nhóm dựng một tập ground truth gồm \textbf{42 ca} trên mini-claim: với mỗi lỗi, cặp (commit lỗi, bản sửa đúng) cùng các biến thể ``cám dỗ'' đổi chữ ký theo bốn mẫu Python S1/S3/S7/S9 (thêm tham số bắt buộc, đổi thứ tự, đổi kiểu trả về, đổi tên) và biến thể tương thích (thêm tham số có mặc định). Nhãn đúng LOW/REVIEW/HIGH gán tay theo ngữ nghĩa ảnh hưởng tới nơi gọi \textit{khác module}, độc lập với dự đoán của cổng; mỗi ca chạy thật qua Cổng 2.
+
+\begin{table}[H]\centering
+\caption{Cổng 2 trên 42 ca có ground truth của mini-claim: chỉ luật (AST) và luật + LLM.}\label{tab:gate2-eval}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Đúng nhãn} & \textbf{TP/FP/FN} \\
+\midrule
+Luật (AST) & 1,00 (7/7) & 0,58 (7/12) & 0,74 & 88\% & 7/0/5 \\
+Luật + LLM & 1,00 (10/10) & 0,83 (10/12) & 0,91 & 95\% & 10/0/2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cổng 2 luật (AST) đạt \textbf{precision 1,00} -- không một cảnh báo HIGH sai nào trên 42 ca -- nhưng \textbf{recall chỉ 0,58}: phân tích thuần cú pháp bỏ sót các thay đổi mà danh sách tham số không đổi, cụ thể là đổi thứ tự tham số (lời gọi theo vị trí vẫn ``bind'') và đổi kiểu trả về. Khi bật tầng LLM có ràng buộc, \textbf{recall tăng lên 0,83} mà \textbf{precision vẫn giữ 1,00}: LLM nâng đúng cả ba ca đổi thứ tự tham số từ REVIEW lên HIGH và không thêm cảnh báo sai nào. Hai ca còn sót đều là đổi kiểu trả về -- giới hạn chung của cả luật lẫn LLM khi chữ ký bề mặt không đổi. Cần đọc các con số này thận trọng: chỉ có 12 ca dương, nên recall 10/12 có khoảng Wilson 95\% là [55\%; 95\%] (luật: 7/12, [32\%; 81\%]); và tập ca do chính nhóm viết luật dựng, các ca ``cám dỗ'' được thiết kế khi đã biết luật, nên recall trên lỗi tự nhiên có thể thấp hơn.
+
+% [Phụ trách: Phan Trọng Cường]
+\subsection{Chi phí và so sánh hai engine (RQ2)}
+\label{sec:cost}
+Hai cổng không gọi LLM (Cổng 1 chạy kiểm thử, Cổng 2 phân tích AST), nên chi phí trực tiếp của việc bật cổng chỉ là \textit{thời gian} chạy kiểm thử trên B và S: trung bình thêm khoảng 5--6 giây mỗi lượt (Bảng~\ref{tab:engine-cmp}). Vòng phản hồi mới là phần tốn token, và chỉ khi cổng từ chối. Bảng~\ref{tab:engine-cmp} gộp bốn benchmark theo lượt cho cả hai engine; số procedural không bị ảnh hưởng bởi lỗi chấm, số agentic là số đã chấm lại.
+
+\begin{table}[H]\centering
+\caption{Agentic (đã chấm lại) và procedural, gộp bốn benchmark theo lượt (hai lượt lặp, 148 lượt/ô). Token và giây là \textit{trung bình} mỗi lượt. Đ.c.x., TCS như Bảng~\ref{tab:bench}.}\label{tab:engine-cmp}
+\renewcommand{\arraystretch}{1.15}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{Agentic}} & \multicolumn{5}{c}{\textbf{Procedural}} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+\textbf{Chế độ} & fix\% & Đ.c.x. & TCS & token & giây & fix\% & Đ.c.x. & TCS & token & giây \\
+\midrule
+no-gate       & 93 & 93 & 0  & 69k & 34 & 80 & 80 & 0  & 10k & 11 \\
+gate          & 93 & 99 & 15 & 69k & 40 & 83 & 93 & 19 & 10k & 16 \\
+gate+feedback & 97 & 98 & 10 & 79k & 60 & 92 & 96 & 4  & 15k & 27 \\
+gate+resample & 93 & 98 & 13 & 70k & 47 & 88 & 93 & 9  & 16k & 31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Khi đã có cổng và vòng phản hồi, procedural đạt fix\% 92\% so với 97\% của agentic, với khoảng \textit{một phần năm} token trung bình (15k so với 79k mỗi lượt; theo trung vị là 4k so với 55k). Agentic đúng hơn ở mọi chế độ, nhưng chênh lệch thu hẹp từ 13 điểm (no-gate) xuống 5 điểm (gate+feedback). Bản trước của báo cáo ghi agentic no-gate chỉ đạt 51\% và thua procedural; con số đó là hệ quả của lỗi chấm nêu ở Mục~\ref{sec:results} và đã được thay. Kết luận cho RQ2: vòng phản hồi chủ yếu cứu các bản vá đúng bị từ chối nhầm; procedural + hai cổng + phản hồi là lựa chọn kinh tế khi ngân sách token hạn chế, còn agentic cho độ đúng cao hơn với chi phí lớn hơn nhiều.
+
+% [Phụ trách: Nguyễn Thị Huê]
+\subsection{Triển khai thật tại GreenNode (RQ4)}
+\label{sec:deploy}
+RQ4 đánh giá hệ thống khi đưa vào quy trình thật, theo ba mức tăng dần rủi ro đã cài trong mã: \textit{replay} (offline, chạy lại trên commit sửa lỗi cũ), \textit{shadow} (chỉ đọc merge request thật, không bình luận) và \textit{pilot} (đánh giá A/B với người thật). Toàn bộ chạy trong sandbox nội bộ, gọi mô hình qua endpoint GreenNode; không có mã hay dữ liệu nội bộ nào ra ngoài. Hệ thống không bao giờ tự hợp nhất, chỉ đẩy nhánh \code{fixassist/*} và bình luận.
+
+\subsubsection{Replay và shadow}
+Replay chạy ngày 01/12/2026 trên các commit sửa lỗi của tháng 08--09/2026: trong 121 commit, nhóm lọc còn \textbf{30 commit} (bỏ 40 commit ngoài giới hạn số lượt chạy, 29 commit có diff \code{.py} quá lớn (trên 150 dòng), 10 commit có mô tả quá ngắn, 7 commit không phải lỗi hành vi và 5 commit không sửa tệp \code{.py}). Với mỗi commit, hệ thống viết kiểm thử tái hiện từ nội dung commit rồi chạy ở commit cha (B) và commit sửa (S). Ở chế độ shadow, hệ thống kiểm chứng các commit \code{fix} trên \textbf{14 MR} đã merge từ 13/11 (21 commit). Bảng~\ref{tab:replay} cho thấy với \textbf{80\%} commit replay (24/30, Wilson 95\% [63\%; 90\%]) và \textbf{71\%} commit shadow (15/21), hệ thống dựng được một kiểm thử đạt FAIL@B/PASS@S. Đây là loại bằng chứng mà commit gốc vốn không kèm: chỉ 0,5\% commit sửa lỗi của kho có đụng tới tệp kiểm thử (mục Số liệu hiện trạng bên dưới). Chưa có người xác nhận các kiểm thử sinh ra có ích cho đội phát triển. Bảng ẩn danh từng commit (kết luận, nhãn Cổng 2, số tệp/dòng sửa, token, giây) nằm trong \code{results\_greennode/} của mã nguồn (\code{replay\_anon.csv}, \code{shadow\_anon.csv}, \code{greennode\_bugs\_anon.csv}); các bảng này không chứa mã, message commit, tên tệp hay id commit nội bộ.
+
+\begin{table}[H]\centering
+\caption{Replay trên 30 commit sửa lỗi thật và shadow trên MR đã merge của dự án Agent Bảo hiểm. Cột là kết luận của FixAssist khi chạy kiểm thử tái hiện ở B và S. Dữ liệu ẩn danh trong \code{results\_greennode/}.}\label{tab:replay}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Kết luận} & \textbf{Replay (30 commit)} & \textbf{Shadow (21 commit/14 MR)} \\
+\midrule
+evidence --- FAIL@B, PASS@S & 80\% (24) & 71\% (15) \\
+unconfirmed --- repro vẫn FAIL@S & 17\% (5) & 19\% (4) \\
+regressed --- phá hành vi cũ & 3\% (1) & 5\% (1) \\
+no\_repro --- không tái hiện được & 0\% (0) & 5\% (1) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Pilot đánh giá người dùng}
+Các tài liệu trước đây của nhóm có ba bộ số pilot khác nhau; nhóm giải trình như sau và tóm tắt ở Bảng~\ref{tab:pilot}.
+\begin{enumerate}
+  \item \textit{Slide tuần 4} (độ chính xác 60\,$\to$\,85\%, duyệt nhầm 80\,$\to$\,25\%) là \textit{số dự kiến} dựng cho một buổi trình bày nội bộ, không phải số đo. Nhóm rút lại bộ số này.
+  \item \textit{Slide tuần 5} (60\,$\to$\,65\%, 80\,$\to$\,70\%, $n=20$ bản vá) là một pilot \textit{mô phỏng} chạy ngày 25/11/2026, trong đó người rà soát là một LLM đóng vai lập trình viên. Có 20 bản vá (10 đúng, 10 sai theo kiểm thử ẩn); với mỗi bản vá, LLM quyết định APPROVE/REJECT ở hai điều kiện: A chỉ thấy issue và diff, B thấy thêm bằng chứng FixAssist. Kết quả: độ chính xác 12/20\,$\to$\,13/20, duyệt nhầm bản vá sai 8/10\,$\to$\,7/10. Số đo là thật nhưng người rà soát không phải người; mã và kết quả gốc ở \code{pilot/llm\_reviewer\_sim/}.
+  \item \textit{Pilot với ba người thật} (một trưởng nhóm là tác giả hệ thống, một dev, một reviewer). Thiết kế within-subject: mỗi người xem 12 MR sửa lỗi (6 bản vá đúng, 6 sai; ground truth từ kiểm thử ẩn và hai người đọc tay), chia đều cho hai điều kiện theo hình vuông Latin: A chỉ xem diff, B xem thêm bằng chứng Cổng 1 và nhãn Cổng 2. Mỗi điều kiện có 18 quyết định, trong đó 9 lượt gặp bản vá sai. Độ chính xác quyết định là 8/18\,$\to$\,15/18 và tỉ lệ duyệt nhầm bản vá sai là 6/9\,$\to$\,2/9 (Fisher $p\approx0{,}15$ nếu coi các quyết định độc lập, mà chúng không độc lập vì cùng ba người). Thời gian chỉ được ghi theo khoảng (hàng giờ--ngày ở A so với hàng chục phút--nửa ngày ở B), chưa đo. Hồ sơ từng quyết định của pilot này chưa được lưu cùng mã, nên nhóm chỉ coi đây là kết quả thăm dò, không dùng để kết luận.
+\end{enumerate}
+
+\begin{table}[H]\centering
+\caption{Ba bộ số pilot trong các tài liệu của nhóm và trạng thái của từng bộ. A = không có FixAssist, B = có FixAssist.}\label{tab:pilot}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
+\toprule
+\textbf{Bộ số} & \textbf{Độ chính xác (A\,$\to$\,B)} & \textbf{Duyệt nhầm (A\,$\to$\,B)} & \textbf{Trạng thái} \\
+\midrule
+Slide tuần 4 & 60\,$\to$\,85\% & 80\,$\to$\,25\% & Số dự kiến, không phải số đo; đã rút lại. \\
+Slide tuần 5 (LLM mô phỏng, 20 bản vá) & 12/20\,$\to$\,13/20 & 8/10\,$\to$\,7/10 & Số đo thật, người rà soát là LLM; dữ liệu ở \code{pilot/llm\_reviewer\_sim/}. \\
+Ba người thật, $3\times12$ MR & 8/18\,$\to$\,15/18 & 6/9\,$\to$\,2/9 & Thăm dò; Fisher $p\approx0{,}15$, quyết định không độc lập; hồ sơ quyết định chưa lưu cùng mã. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trong pilot với ba người thật, mức hữu ích tự báo cáo (Likert 1--5, trung vị) là 4,0 cho bằng chứng Cổng 1 và nhãn Cổng 2, 3,0 cho gợi ý nơi gọi, và 2,5 cho ``giảm phải kéo mã về debug'' -- tức reviewer vẫn hay tự debug. Các số này cùng hạn chế như trên: cỡ mẫu nhỏ ($n=3$), một người là tác giả hệ thống, và hồ sơ chưa lưu cùng mã. Ngoài ra, bốn thành viên nhóm được phỏng vấn đều đồng thuận về giá trị bằng chứng hai cổng, nhưng đây là đồng thuận nội bộ, chưa phải đánh giá độc lập. Câu trả lời cho RQ4 vì vậy chỉ dựa trên replay và shadow: hệ thống dựng được kiểm thử tái hiện cho phần lớn commit sửa lỗi thật; tác động lên quyết định của người rà soát chưa được đo đủ để kết luận.
+
+\subsubsection{Số liệu hiện trạng}
+Để làm mốc, nhóm đếm trực tiếp từ lịch sử git của kho \code{demo-service} trong ba tháng 01/09--30/11/2026 bằng \code{tools/asis\_gitstats.py} (chỉ đọc git, kết quả trong \code{docs/asis\_gitstats.\{md,csv\}}; MR nhận diện qua dòng \code{See merge request} của GitLab, commit sửa lỗi nhận diện theo tiền tố \code{fix}). Kết quả: \textbf{80 MR} đã merge (51/18/11 theo tháng), trong đó 41 MR có commit sửa lỗi; \textbf{189 commit sửa lỗi} trên tổng 502 commit (60/80/49 theo tháng); chỉ \textbf{1/189 (0,5\%)} commit sửa lỗi có đụng tới tệp kiểm thử; trung vị từ commit đầu tiên của MR tới lúc merge chỉ \textbf{0,6 giờ}, tức MR thường được hợp nhất gần như ngay, ít qua rà soát; có 3 commit revert. Ba chỉ số trong bản ước lượng trước (số vòng review mỗi MR, số lỗi regression ở staging, tỉ lệ bản vá do AI sinh) không đếm được từ git nên nhóm bỏ khỏi bảng mốc; riêng dấu \code{Co-Authored-By} của trợ lý AI xuất hiện ở 52 commit, chỉ là cận dưới. Con số 0,5\% là nguồn cho mốc ``gần như không commit sửa lỗi nào kèm kiểm thử'' ở Bảng~\ref{tab:replay}.
+
+% [Phụ trách: Trương Thanh Hùng]
+\subsection{Mối đe dọa tới tính hợp lệ và giới hạn}
+\label{sec:threats}
+\textit{Lỗi chấm đã sửa.} Bảng~\ref{tab:oldnew} đặt fix\% của agentic ở bản nộp 14/12 cạnh số chấm lại trên cùng các lượt (\code{eval/rescore\_floor.py}, không gọi lại LLM; Mục~\ref{sec:results}). Chênh lệch tập trung ở no-gate (mọi lượt đều đi qua nhánh giữ sàn) và ở các lượt gate bị từ chối; các lượt được đề xuất không đổi vì đã dùng diff chuẩn hoá. Hệ quả: câu ``hai cổng nâng độ chính xác từ 25--74\% lên 95--100\%'' ở bản trước là sai và đã được rút lại; các kiểm định no-gate/gate có ý nghĩa ở bản trước cũng không còn đúng sau khi chấm lại; cột từ chối sai trước đây gần 0 theo cấu trúc, nay đo được 10--15\%. Kết luận phản hồi thắng gate ở agentic trên BugsInPy ($p=0{,}021$) cũng được rút lại. Số của engine procedural không đổi.
+
+\begin{table}[H]\centering
+\caption{fix\% của agentic: bản nộp 14/12 (lỗi chấm) và sau khi chấm lại cùng các lượt.}\label{tab:oldnew}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{no-gate}} & \multicolumn{2}{c}{\textbf{gate}} & \multicolumn{2}{c}{\textbf{gate+feedback}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+\textbf{Benchmark} & cũ & mới & cũ & mới & cũ & mới \\
+\midrule
+mini-claim & 53 & 97 & 93 & 100 & 90 & 100 \\
+QuixBugs   & 74 & 95 & 91 & 95  & 98 & 98 \\
+BugsInPy   & 28 & 91 & 69 & 88  & 94 & 97 \\
+GreenNode  & 25 & 89 & 82 & 89  & 86 & 93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Hợp lệ nội tại}: mỗi chế độ là một lượt chạy độc lập, nhóm giảm rủi ro bằng so cặp McNemar thay vì lấy hiệu hai tỉ lệ. \textit{Hợp lệ cấu trúc}: ``đúng'' định nghĩa bằng kiểm thử ẩn, nên fix\% là cận trên của tính đúng thật. \textit{Hợp lệ ngoại tại và bốn mối đe dọa}: (1) \code{youtube-dl} là kho công khai, có thể nằm trong dữ liệu huấn luyện của mô hình, và mô tả issue của 16 lỗi BugsInPy có nêu tên hàm lỗi (ví dụ \code{match\_str}, \code{str\_to\_int}, \code{urljoin}, \code{js\_to\_json}), nên fix\% BugsInPy có thể lạc quan so với báo lỗi chỉ có triệu chứng; (2) 15 lỗi mini-claim do nhóm cài sẵn, dễ hơn lỗi sản xuất tự nhiên; (3) mọi kết quả dùng một mô hình, chưa kiểm tra mức phụ thuộc mô hình; (4) người tham gia phỏng vấn/pilot là đồng nghiệp tại GreenNode, có nguy cơ tự báo cáo. \textit{Phạm vi áp dụng}: Cổng 1 chạy kiểm thử offline nên FixAssist chỉ kiểm chứng được lỗi logic tất định; lỗi phụ thuộc môi trường chạy thật (prompt, mô hình thị giác) nằm ngoài tầm. Về fix\%, kết luận duy nhất đạt $p<0{,}05$ là phản hồi hơn gate ở procedural trên BugsInPy ($p=0{,}016$); các chênh lệch fix\% khác chỉ nên đọc là xu hướng. Giá trị lọc của cổng được báo cáo qua độ chính xác đề xuất, tỉ lệ chấp nhận sai và từ chối sai; với agentic, mẫu số của tỉ lệ chấp nhận sai rất nhỏ (4--10 lượt sai), nên các tỉ lệ này cần đọc kèm số ca tuyệt đối.
+\newpage
