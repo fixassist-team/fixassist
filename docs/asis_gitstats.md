@@ -17,6 +17,7 @@ Mọi commit (không chỉ commit nằm trong MR; nhiều commit được đẩy
 | 2026-11 | 144 | 49 (34%) | 0 (0%) |
 
 - Tổng: 80 MR, 41 MR có commit sửa lỗi; trung vị commit đầu → merge 0.6 giờ (MR sửa lỗi: 0.3 giờ).
-- Commit sửa lỗi: 193, trong đó 1 (0.5%) có đụng tới tệp test.
+- Commit sửa lỗi nằm trong các MR (đếm theo MR, một commit có thể thuộc nhiều MR): 193, trong đó 1 có đụng tới tệp test.
+- Commit sửa lỗi toàn kho: 189, trong đó 1 (0.5%) có đụng tới tệp test.
 - Commit revert trong giai đoạn: 3.
 - Commit có dấu AI trong message (Co-Authored-By Claude / Generated with …): 52 (cận dưới; phần lớn công cụ AI không để dấu nên không đo được tỉ lệ bản vá do AI sinh từ git).

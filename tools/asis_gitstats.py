@@ -99,7 +99,9 @@ def main():
     fx = [r["lead_hours"] for r in rows if r["is_fix"]]
     lines += ["", f"- Tổng: {len(rows)} MR, {sum(r['is_fix'] for r in rows)} MR có commit sửa lỗi; trung vị commit đầu → merge "
               f"{statistics.median(r['lead_hours'] for r in rows):.1f} giờ (MR sửa lỗi: {statistics.median(fx) if fx else 0:.1f} giờ).",
-              f"- Commit sửa lỗi: {fc}, trong đó {ft} ({ft / fc * 100 if fc else 0:.1f}%) có đụng tới tệp test.",
+              f"- Commit sửa lỗi nằm trong các MR (đếm theo MR, một commit có thể thuộc nhiều MR): {fc}, trong đó {ft} có đụng tới tệp test.",
+              f"- Commit sửa lỗi toàn kho: {sum(v[1] for v in cm.values())}, trong đó {sum(v[2] for v in cm.values())} "
+              f"({sum(v[2] for v in cm.values()) / max(1, sum(v[1] for v in cm.values())) * 100:.1f}%) có đụng tới tệp test.",
               f"- Commit revert trong giai đoạn: {reverts}.",
               f"- Commit có dấu AI trong message (Co-Authored-By Claude / Generated with …): {sum(r['ai_marked'] for r in rows)} "
               "(cận dưới; phần lớn công cụ AI không để dấu nên không đo được tỉ lệ bản vá do AI sinh từ git)."]
