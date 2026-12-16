@@ -1,6 +1,6 @@
 # Kế hoạch kiểm thử FixAssist — bản rút gọn
 
-Phạm vi: quy trình sau họp (v2). **Các ca dưới đây là kế hoạch, chưa phải kết quả đã chạy.**
+Phạm vi: quy trình sau họp (v2). Phần đầu là kế hoạch kiểm thử; trạng thái đã chạy ghi ở bảng cuối tệp. Kết quả thực nghiệm RQ1–RQ2 nằm ở `results_v2/` (lần chạy 08–09/12), `results_v2_rescored/` (chấm lại sau khi sửa lỗi sàn diff thô) và `results_v3/` (chạy lại 16/12 với mã đã sửa).
 
 ## 1. Mục tiêu và chuẩn bị
 
@@ -15,7 +15,7 @@ Kiểm tra hai cổng, giới hạn số lần thử và báo cáo trên Merge R
 
 ## 2. Cổng 1: test phải FAIL trên B, PASS trên S
 
-Chạy **cùng một test** trên B và S. Tối đa **3 lần thử** (`max_attempts: 3` trong config); đạt thì dừng sớm. Ở chế độ `gate+feedback`, nếu hết 3 lần vẫn chưa lượt nào qua cổng thì **lùi về bản vá của lượt đầu** (cơ chế giữ sàn) thay vì trả lỗi. Lượt đã bắt đầu nhưng timeout vẫn tính vào ngân sách, kể cả chỉ sinh lại test.
+Chạy **cùng một test** trên B và S. Tối đa **3 lần thử** (`max_attempts: 3` trong config); đạt thì dừng sớm. Ở chế độ `gate+feedback`, nếu hết 3 lần vẫn chưa lượt nào qua cổng thì **lùi về bản vá của lượt đầu, đã chuẩn hoá diff** (cơ chế giữ sàn) thay vì trả lỗi. Cơ chế này chỉ bảo đảm không kém lượt đầu của chính lần chạy, không bảo đảm không kém một lần chạy gate riêng. Lượt đã bắt đầu nhưng timeout vẫn tính vào ngân sách, kể cả chỉ sinh lại test.
 
 | ID | Tình huống kiểm tra | Kết quả mong đợi |
 |---|---|---|
@@ -67,7 +67,7 @@ python -m pytest tests/test_gate1.py tests/test_gate2.py tests/test_gate_mr.py -
 python -m pytest -q
 ```
 
-Các lệnh này chưa đủ chứng minh luồng v2 đã hoàn thành. Ca về Validator trong luồng mới, 3 lần thử (giữ sàn) và LLM Cổng 2 cần được bổ sung khi triển khai.
+Ngày 16/12/2026: `PYTHONPATH=. python -m pytest -q` đạt 144/144 (gồm 2 test hồi quy cho lỗi sàn diff thô trong `tests/test_graph.py`). Bộ test chưa có ca cho LLM Cổng 2 thật (cần endpoint); Cổng 2 lai được đo riêng bằng `eval/gate2_eval.py --llm`.
 
 | Mã ca | Kết quả thực tế / link log | Trạng thái | Người chạy / ngày |
 |---|---|---|---|
