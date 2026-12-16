@@ -1,0 +1,357 @@
+% ═══════════════════════════ CHƯƠNG 1 ═══════════════════════════
+\section*{CHƯƠNG 1: TỔNG QUAN VÀ CƠ SỞ LÝ THUYẾT}
+\setcounter{section}{1}\setcounter{subsection}{0}
+\addcontentsline{toc}{section}{CHƯƠNG 1: TỔNG QUAN VÀ CƠ SỞ LÝ THUYẾT}
+
+% [Phụ trách: Phạm Gia Khánh]
+\subsection{Tổng quan sửa lỗi chương trình tự động và hướng dùng LLM}
+\label{sec:apr}
+Sửa lỗi chương trình tự động (Automated Program Repair, APR) nhận một chương trình lỗi cùng đặc tả của lỗi, thường là kiểm thử thất bại hoặc mô tả issue, rồi sinh bản vá để chương trình thỏa đặc tả. Các hướng truyền thống chia làm ba nhóm. Hướng \textit{tìm kiếm} biến đổi mã trong một không gian sửa rồi chạy kiểm thử để lọc (sinh-và-kiểm). Hướng \textit{dựa trên ngữ nghĩa} suy ràng buộc từ kiểm thử rồi giải ràng buộc để tổng hợp bản vá. Hướng \textit{dựa trên mẫu} áp các mẫu sửa rút ra từ lịch sử sửa lỗi. Cả ba đều dùng kiểm thử vừa làm đặc tả vừa làm tiêu chí chấp nhận, nên bản vá chỉ tốt đến mức bộ kiểm thử cho phép.
+
+LLM đọc được mô tả lỗi bằng ngôn ngữ tự nhiên và hiểu được ngữ cảnh mã, nên ngày càng được dùng để sửa lỗi. Khảo sát~\cite{survey2026} hệ thống hóa 66 hệ thống APR dùng LLM công bố từ 01/2022 đến 04/2026. Khảo sát này và hai nghiên cứu~\cite{bsgva2026,ripple2026} mà đề tài dựa vào cùng cho thấy LLM đã sinh được bản vá và bản tái cấu trúc, nhưng việc kiểm thử đi qua hay mã gọn hơn chưa đủ làm bằng chứng để hợp nhất thay đổi.
+
+\subsubsection{Phương pháp tổng quan}
+Nhóm tìm tài liệu theo các từ khóa: \textit{automated program repair}, sửa lỗi bằng LLM, tác tử dùng công cụ (\textit{tool-augmented agent}), kiểm chứng bản vá (\textit{patch validation}), bản vá quá khớp (\textit{overfitting}), kiểm thử tái hiện lỗi (\textit{reproduction test}), phân tích tác động thay đổi (\textit{change impact analysis}) và rà soát có con người tham gia. Tài liệu nền là ba bài báo do giảng viên chọn~\cite{survey2026,bsgva2026,ripple2026}. Các công trình khác được lấy từ danh mục tham khảo của khảo sát~\cite{survey2026} theo cách tra ngược (\textit{backward snowballing}), và nhóm chỉ giữ những bài gắn với một quyết định thiết kế cụ thể của FixAssist. Số trang (tr.) trích dẫn trong chương này theo bản arXiv của từng bài.
+
+\subsubsection{Taxonomy bốn paradigm sửa lỗi bằng LLM}
+Khảo sát~\cite{survey2026} phân loại mỗi hệ thống bằng hai câu hỏi nối tiếp (tr.~13--15, Hình~\ref{fig:taxonomy}). Câu thứ nhất hỏi năng lực sửa lỗi có nằm chủ yếu trong tham số được huấn luyện lại hay không. Nếu có, hệ thống thuộc nhóm \textbf{fine-tuning}. Nếu không, câu thứ hai xét cơ chế nào điều khiển quá trình sửa lúc chạy. Ở nhóm \textbf{prompting}, prompt và ngữ cảnh mang cơ chế sửa chính, với một hoặc vài lần gọi LLM và không có vòng điều khiển. Ở nhóm \textbf{procedural}, người thiết kế cố định thứ tự bước, công cụ, chính sách thử lại và ngân sách dừng; LLM chỉ chạy tại các điểm đã định. Ở nhóm \textbf{agentic}, LLM tự chọn hành động hay công cụ, rẽ nhánh, sinh lại hoặc dừng. Bốn nhóm lần lượt có 21, 17, 15 và 13 hệ thống. Khảo sát phân biệt hai nhóm cuối bằng một câu: \textit{``when handwritten logic selects the next action, the approach is procedural, whereas a model-driven choice makes it agentic''} (tr.~31). Một hệ thống procedural vẫn có thể có mô-đun phân tích, chấm điểm hay kiểm chứng; theo khảo sát, các mô-đun có giới hạn như vậy không làm đổi paradigm chính (tr.~15).
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=1.8mm]}, node distance=7mm and 4mm,
+  q/.style={draw, rounded corners=6pt, fill=gray!10, align=center, inner sep=3pt, text width=#1},
+  q/.default=60mm,
+  leaf/.style={draw, align=center, inner sep=3pt, text width=33mm, minimum height=15mm, fill=black!5},
+  lab/.style={font=\scriptsize, inner sep=1pt}]
+  \node[q] (q1) {\textbf{Câu 1.} Năng lực sửa lỗi nằm trong\\tham số được huấn luyện lại?};
+  \node[leaf, right=12mm of q1] (ft) {\textbf{Fine-tuning} (21)\\trọng số mô hình};
+  \node[q, below=of q1] (q2) {\textbf{Câu 2.} Cơ chế nào điều khiển\\quá trình sửa lúc chạy?};
+  \node[leaf, below=9mm of q2] (pr) {\textbf{Procedural} (15)\\quy trình do\\người viết};
+  \node[leaf, left=of pr] (pm) {\textbf{Prompting} (17)\\prompt và ngữ cảnh};
+  \node[leaf, right=of pr, fill=black!10] (ag) {\textbf{Agentic} (13)\\LLM chọn bước\\tiếp theo};
+  \draw[->] (q1) -- node[lab, above] {có} (ft);
+  \draw[->] (q1) -- node[lab, right] {không} (q2);
+  \draw[->] (q2.south) -- ++(0,-3mm) -| (pm.north);
+  \draw[->] (q2.south) -- (pr.north);
+  \draw[->] (q2.south) -- ++(0,-3mm) -| (ag.north);
+  \node[lab, below=1.5mm of pr, text width=33mm, align=center] {engine baseline\\của FixAssist};
+  \node[lab, below=1.5mm of ag, text width=33mm, align=center] {engine chính\\của FixAssist};
+\end{tikzpicture}
+\caption{Hai câu hỏi phân loại hệ thống sửa lỗi bằng LLM theo~\cite{survey2026} (trong ngoặc: số hệ thống trong 66 hệ thống được khảo sát) và vị trí hai engine của FixAssist.}
+\label{fig:taxonomy}
+\end{figure}
+
+Bảng~\ref{tab:paradigms} so sánh bốn paradigm theo các trục khảo sát dùng: mức khớp với tác vụ, chi phí, khả năng kiểm soát và phạm vi nhiều tệp. Xét theo bối cảnh, agentic chiếm 8/13 hệ thống sửa lỗi ở mức kho mã (\textit{repository-level}), còn lỗi cục bộ trên benchmark nhỏ chủ yếu được xử lý bằng fine-tuning và prompting (Bảng~9, tr.~35).
+
+\begin{table}[H]\centering
+\caption{Đánh đổi giữa bốn paradigm sửa lỗi bằng LLM, tổng hợp từ~\cite{survey2026}.}\label{tab:paradigms}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
+\toprule
+\textbf{Paradigm} & \textbf{Năng lực / điều khiển} & \textbf{Điểm mạnh} & \textbf{Hạn chế} \\
+\midrule
+Fine-tuning & Trọng số mô hình & Khớp tác vụ cao khi có đủ dữ liệu sửa lỗi & Cần dữ liệu và hạ tầng huấn luyện; 19/21 hệ thống dùng mô hình mở \\
+Prompting & Prompt, ngữ cảnh & Rẻ, đơn giản & Một lượt; phụ thuộc ngữ cảnh do người chuẩn bị; không tự kiểm chứng \\
+Procedural & Quy trình do người viết & Chi phí dự đoán được, kết quả tái lập được & Phụ thuộc định vị lỗi do người chuẩn bị; số vòng cố định có thể khám phá chưa đủ \\
+Agentic & LLM chọn bước tiếp theo & Tự chọn ngữ cảnh cần đọc, nhiều bước, nhiều tệp & Tốn token, độ trễ công cụ, trôi ngữ cảnh, vòng điều khiển kém ổn định, khó tái lập \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Bài toán quá khớp (overfitting) và oracle không hoàn chỉnh}
+\label{sec:overfit}
+Một bản vá \textit{quá khớp} khi làm tập kiểm thử sẵn có đi qua nhưng vẫn sai so với đặc tả thực, ở đây biểu diễn bằng kiểm thử ẩn. Nguyên nhân là oracle không hoàn chỉnh: tập kiểm thử tái hiện thường nhỏ và không phủ hết các trường hợp. Để nói chính xác hơn, gọi $T$ là tập kiểm thử mà hệ thống sửa lỗi thấy được và $T_g$ là kiểm thử ẩn biểu diễn đặc tả. Bản vá $p$ áp lên mã lỗi $B$ cho phiên bản $S = B \oplus p$. Ta gọi $p$ là \textit{hợp lý} (plausible) nếu mọi kiểm thử trong $T$ đi qua trên $S$, và là \textit{đúng} nếu mọi kiểm thử trong $T_g$ đi qua trên $S$. Bản vá quá khớp là bản vá hợp lý nhưng không đúng.
+
+Hiện tượng này đã được ghi nhận từ thời APR truyền thống. Smith và cộng sự~\cite{smith2015cure} cho thấy bản vá của các công cụ sinh-và-kiểm thường chỉ khớp với bộ kiểm thử dùng để sửa, và một bộ kiểm thử độc lập phát hiện ra chức năng bị bản vá làm hỏng. Với LLM, khảo sát~\cite{survey2026} vẫn xếp quá khớp vào các thách thức còn mở về độ tin cậy đánh giá: \textit{``Weak test suites let a patch pass if all tests succeed \ldots\ the LLM produces a plausible patch that passes all available tests yet still contains hidden defects''} (tr.~41). Khi tác tử tự viết kiểm thử để tự kiểm tra, vấn đề nặng hơn, vì kiểm thử đó có thể đi qua mà không chạm tới lỗi (Mục~\ref{sec:bsg}). Trong thực nghiệm của đề tài, hệ thống chỉ thấy mô tả issue, còn $T_g$ (tệp \code{test\_g}) được giữ kín. Mức bản vá sai lọt cổng được đo bằng \textit{tỉ lệ chấp nhận sai} --- bản vá được đề xuất nhưng không qua $T_g$ (RQ1) --- thay cho hiệu proposed$-$fix vốn không hợp lệ vì tập đề xuất và tập đúng không lồng nhau.
+
+Quá khớp là vấn đề đã biết, vậy mà chỉ 10/66 hệ thống trong khảo sát có cổng chấp nhận tường minh; 56 hệ thống còn lại không có (Bảng~20, tr.~42). Khảo sát khuyến nghị \textit{``separate generation from acceptance more sharply by combining independent validation signals, such as stronger tests, static or dynamic analysis''} (tr.~43). FixAssist làm theo khuyến nghị này bằng hai cổng: Cổng~1 dùng tín hiệu động, tức chạy kiểm thử trên $B$ và $S$ (Mục~\ref{sec:bsg}), còn Cổng~2 dùng tín hiệu tĩnh từ phân tích AST (Mục~\ref{sec:ast}).
+
+% [Phụ trách: Phạm Gia Khánh / Trương Thanh Hùng]
+\subsection{Khung bằng chứng kiểm thử BSG}
+\label{sec:bsg}
+Bài báo~\cite{bsgva2026} hỏi: trong các kiểm thử mà tác tử sửa lỗi tự chạy và thấy \textit{đi qua}, bao nhiêu kiểm thử thực sự kiểm tra đúng lỗi? Ví dụ mở đầu của bài là một lỗi xử lý locale khi định dạng ngày. Tác tử viết kiểm thử chỉ khẳng định ``kết quả là một chuỗi''. Kiểm thử này đi qua trên bản vá và cũng đi qua trên mã lỗi, nên nó là bằng chứng có thật nhưng không nói gì về lỗi.
+
+Bài báo đề xuất khung bằng chứng \textbf{BSG} với ba trạng thái mã: B (buggy, mã lỗi), S (patched, tức B cộng bản vá của tác tử) và G (gold, bản sửa chuẩn của lập trình viên). Mỗi lệnh kiểm thử mà tác tử đã chạy được \textit{phát lại} (replay) trên cả ba phiên bản. Khi phát lại, chỉ phần kiểm thử (tệp kiểm thử, script, dữ liệu tạm) được mang theo, phần sửa mã nguồn thì không. Phát lại trên B rẻ, trung vị 11 giây mỗi lượt chạy, nên có thể chạy trực tuyến để phản hồi ngay cho tác tử.
+
+\subsubsection{Vai bằng chứng của một kiểm thử}
+Với một kiểm thử $t$ đi qua ổn định trên S, vai bằng chứng của $t$ phụ thuộc vào kết quả của nó trên B và trên G (Bảng~\ref{tab:bsg-roles}). Gọi $o_X(t) \in \{\textrm{PASS}, \textrm{FAIL}\}$ là kết quả của $t$ trên phiên bản $X$. Kiểm thử chỉ là bằng chứng về lỗi khi $o_B(t) = \textrm{FAIL}$ và $o_S(t) = \textrm{PASS}$, nghĩa là nó nhận ra một tính chất có ở mã lỗi và không còn ở bản vá. Nếu $o_B(t) = \textrm{PASS}$ thì dù đi qua bao nhiêu lần trên S, kiểm thử cũng chỉ chứng tỏ bản vá không làm hỏng điều gì. Ngoài bốn vai trong bảng, bài báo còn ba vai bị loại khỏi phân tích: kiểm thử không cho kết quả dương, kiểm thử chập chờn (phát lại trên S không khớp kết quả gốc) và kiểm thử không so sánh được (B hoặc G không chạy được, chẳng hạn vì lỗi import khi kiểm thử gọi một hàm chỉ có trong bản vá).
+
+\begin{table}[H]\centering
+\caption{Bốn vai bằng chứng của một kiểm thử đi qua trên S theo~\cite{bsgva2026} và vai tương ứng trong Cổng~1 của FixAssist.}\label{tab:bsg-roles}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}cc>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}@{}}
+\toprule
+\textbf{Vai trong~\cite{bsgva2026}} & \textbf{B} & \textbf{G} & \textbf{Ý nghĩa} & \textbf{Vai trong FixAssist} \\
+\midrule
+Gold-aligned bug-discriminating & FAIL & PASS & Bằng chứng mạnh nhất: phân biệt được lỗi và khớp bản sửa chuẩn & \code{bug\_discriminating} \\
+Candidate-specific & FAIL & FAIL & Phân biệt được lỗi nhưng phụ thuộc chi tiết riêng của bản vá & \code{misleading} \\
+Regression-only & PASS & PASS & Chỉ chứng tỏ bản vá không làm hỏng gì & \code{regression\_only} \\
+Misleading & PASS & FAIL & Mâu thuẫn với bản sửa chuẩn & \code{regression\_only} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Kết quả chính}
+Nghiên cứu chạy 643 lượt sửa lỗi (rollout) của tác tử trên 110 tác vụ Python (55 từ SWE-bench Verified, 55 từ SWE-rebench) và thu được 3.730 sự kiện kiểm thử. Đề tài dựa vào ba kết quả sau:
+\begin{itemize}
+  \item 46,0\% bằng chứng dương so sánh được chỉ là regression-only hoặc misleading. Gần một nửa số lần ``kiểm thử đi qua'' vì thế không nói gì về lỗi.
+  \item Ở nhánh không can thiệp, 23,8\% lượt chạy kết thúc ở trạng thái EIC (\textit{evidence-inadequate closure}, đóng khi thiếu bằng chứng): tác tử nộp bản vá khi có kiểm thử đi qua nhưng không kiểm thử nào phân biệt được lỗi.
+  \item Phản hồi \textit{bug-contrast} chạy lại ngay kiểm thử vừa đi qua trên B và báo cho tác tử biết kiểm thử có phân biệt được hai phiên bản hay không. Trong thí nghiệm có kiểm soát với ba nhánh, phản hồi này giảm EIC 7,79 điểm phần trăm so với một lời nhắc chung không có thông tin B ($p = 0{,}0029$), và 10,45 điểm so với không can thiệp (từ 23,8\% xuống 13,6\%). Khoảng một phần ba mức cải thiện đến từ chính lời nhắc chung.
+\end{itemize}
+
+\subsubsection{Từ khung BSG đến Cổng 1}
+Cổng~1 của FixAssist đưa các phát hiện trên vào một cổng chấp nhận theo bốn cách:
+\begin{enumerate}[label=(\roman*)]
+  \item Kiểm thử đi qua trên S là chưa đủ. Một kiểm thử \textit{tái hiện} hợp lệ phải FAIL trên B và PASS trên S, còn các kiểm thử \textit{giữ hành vi} (preserve) phải PASS cả trước và sau khi vá. Bản vá chỉ được đề xuất khi có ít nhất một kiểm thử \code{bug\_discriminating}.
+  \item Validator viết kiểm thử và chỉ được chạy thử trên B; harness mới là bên chạy trên S và gắn vai. Validator không chạy được kiểm thử trên bản vá nên khó chỉnh kiểm thử cho khớp bản vá (vai candidate-specific).
+  \item Khi chưa đủ bằng chứng, harness gửi kết quả trên B và S về fixer trong vòng phản hồi (Mục~\ref{sec:feedback}), tương tự phản hồi bug-contrast.
+  \item Khi triển khai thật không có bản sửa chuẩn, nên Cổng~1 chỉ kết luận được kiểm thử ``phân biệt được B và S''. G chỉ dùng khi chấm trên benchmark.
+\end{enumerate}
+Tên vai trong FixAssist không trùng hoàn toàn với bài báo (Bảng~\ref{tab:bsg-roles}). Vai \code{misleading} của FixAssist (FAIL trên B, PASS trên S, FAIL trên G) là vai candidate-specific của~\cite{bsgva2026}, còn \code{regression\_only} gộp hai vai regression-only và misleading vì cả hai đều PASS trên B. Ngoài ra, một phần ba hiệu quả trong~\cite{bsgva2026} đến từ lời nhắc chung, nên lợi ích của vòng phản hồi không thể quy hết cho nội dung bằng chứng. Nhóm thêm chế độ đối chứng gate+resample (Mục~\ref{sec:feedback}) để tách tác động của nội dung phản hồi khỏi tác động của số lần thử.
+
+% [Phụ trách: Nguyễn Thanh Tùng]
+\subsection{Phân tích tác động thay đổi dựa trên AST}
+\label{sec:ast}
+Một bản vá đúng về mặt cục bộ (làm kiểm thử tái hiện chuyển từ FAIL sang PASS) vẫn có thể gây hỏng ở nơi khác trong kho mã. Khi bản vá thay đổi \textit{chữ ký} hoặc \textit{hợp đồng} của một hàm, method hay lớp công khai, các lời gọi tới nó (gọi là \textit{nơi gọi} hay \textit{caller}) ở những module khác có thể không còn hợp lệ. Bài toán ước lượng tập phần tử chương trình chịu ảnh hưởng bởi một thay đổi được gọi là \textbf{phân tích tác động thay đổi} (change impact analysis). Có hai hướng chính: \textit{phân tích động} quan sát chương trình khi chạy (vết thực thi, độ phủ kiểm thử), và \textit{phân tích tĩnh} suy luận trực tiếp trên mã nguồn mà không cần chạy. FixAssist chọn hướng tĩnh trên cây cú pháp trừu tượng vì hai lý do: (1) không cần môi trường chạy đầy đủ của toàn bộ kho mã, và (2) xét được \textit{mọi} nơi gọi, kể cả những nơi không có kiểm thử nào chạm tới. Mục này trình bày các khái niệm nền tảng; thiết kế cụ thể của Cổng~2 nằm ở Mục~\ref{sec:gate2}.
+
+\subsubsection{Cây cú pháp trừu tượng (AST)}
+Cây cú pháp trừu tượng (Abstract Syntax Tree -- AST) là biểu diễn dạng cây của cấu trúc cú pháp chương trình: mỗi nút ứng với một cấu trúc ngôn ngữ (định nghĩa hàm, lời gọi, phép gán, câu lệnh import\ldots), còn các chi tiết bề mặt như khoảng trắng, chú thích hay dấu ngoặc bị lược bỏ. So với việc tìm kiếm theo chuỗi (ví dụ \code{grep}), AST phân biệt được một tên đang được \textit{định nghĩa}, được \textit{gọi}, hay chỉ xuất hiện trong chuỗi ký tự hoặc chú thích.
+
+Python cung cấp sẵn module \code{ast} trong thư viện chuẩn: \code{ast.parse} biến mã nguồn thành cây, và lớp \code{ast.NodeVisitor} cho phép duyệt cây theo từng loại nút. Các loại nút quan trọng cho phân tích tác động gồm \code{FunctionDef} (định nghĩa hàm, chứa nút \code{arguments} mô tả danh sách tham số), \code{ClassDef} (định nghĩa lớp và danh sách lớp cha), \code{Import}/\code{ImportFrom} (đưa tên từ module khác vào phạm vi hiện tại), \code{Assign} (phép gán) và \code{Call} (lời gọi, gồm biểu thức được gọi, đối số vị trí \code{args} và đối số từ khóa \code{keywords}). Hình~\ref{fig:ast-example} minh họa AST của một đoạn mã ngắn có một lời gọi hàm được import từ module khác.
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.5\textwidth}\small
+\begin{verbatim}
+from claims import line_total
+
+total = line_total(it)
+\end{verbatim}
+\end{minipage}\par\bigskip
+\begin{tikzpicture}[
+  every node/.style={draw, rounded corners=2pt, fill=gray!8, font=\scriptsize\ttfamily, inner sep=3pt},
+  level distance=1.05cm,
+  level 1/.style={sibling distance=6cm},
+  level 2/.style={sibling distance=3cm},
+  level 3/.style={sibling distance=3.8cm},
+  edge from parent/.style={draw, -{Stealth[length=1.6mm]}}]
+\node {Module}
+  child {node {ImportFrom(module='claims')}
+    child {node {alias(name='line\_total')}}}
+  child {node {Assign}
+    child {node {Name(id='total')}}
+    child {node[fill=black!8] {Call}
+      child {node {func=Name('line\_total')}}
+      child {node {args=[Name('it')]}}}};
+\end{tikzpicture}
+\caption{Đoạn mã Python (trên) và AST tương ứng (dưới). Nút \code{Call} cho biết tên được gọi và các đối số; nút \code{ImportFrom} cho biết tên \code{line\_total} gắn với module \code{claims}.}
+\label{fig:ast-example}
+\end{figure}
+
+\subsubsection{Chữ ký, hợp đồng và tính tương thích của lời gọi}
+\textbf{Chữ ký} (signature) của một hàm Python là danh sách tham số hình thức cùng loại của chúng. Python có năm loại tham số: \textit{chỉ-vị-trí} (positional-only, đứng trước \code{/}), \textit{vị-trí-hoặc-từ-khóa}, \textit{\code{*args}} gom đối số vị trí thừa, \textit{chỉ-từ-khóa} (keyword-only, đứng sau \code{*}) và \textit{\code{**kwargs}} gom đối số từ khóa thừa; mỗi tham số có thể có giá trị mặc định. Với method, tham số đầu tiên (\code{self}) được truyền ngầm khi gọi qua đối tượng (\code{obj.f(x)}) nhưng phải truyền tường minh khi gọi qua lớp (\code{C.f(obj, x)}).
+
+\textbf{Hợp đồng} (contract) rộng hơn chữ ký: ngoài số lượng và tên tham số còn có ý nghĩa và thứ tự của từng tham số, kiểu và ý nghĩa của giá trị trả về, các ngoại lệ có thể ném ra. Một thay đổi giữ nguyên chữ ký vẫn có thể phá vỡ hợp đồng. Bảng~\ref{tab:breaking} phân loại các thay đổi thường gặp theo ảnh hưởng tới nơi gọi và khả năng phát hiện bằng phân tích tĩnh trên chữ ký.
+
+\begin{table}[H]\centering
+\caption{Các loại thay đổi chữ ký/hợp đồng và ảnh hưởng tới nơi gọi.}\label{tab:breaking}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}@{}}
+\toprule
+\textbf{Thay đổi} & \textbf{Ảnh hưởng tới nơi gọi cũ} & \textbf{Phát hiện bằng so khớp chữ ký?} \\
+\midrule
+Chỉ sửa thân hàm & Không (về mặt cú pháp) & Không cần \\
+Thêm tham số có giá trị mặc định & Vẫn tương thích & Có \\
+Thêm tham số bắt buộc & \code{TypeError} khi chạy & Có \\
+Đổi tên tham số & Gãy nếu nơi gọi truyền theo từ khóa & Có \\
+Xóa tham số & Gãy nếu nơi gọi còn truyền nó & Có \\
+Xóa hoặc đổi tên hàm & \code{NameError}/\code{ImportError} & Có \\
+Đổi thứ tự tham số & Chạy được nhưng giá trị rơi nhầm chỗ & Không \\
+Đổi kiểu/ý nghĩa giá trị trả về & Chạy được nhưng sai ở bước sau & Không \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tính tương thích của một lời gọi với một chữ ký được xác định chính xác bằng \textbf{luật gắn đối số} (argument binding) của Python lúc chạy: các đối số vị trí lần lượt gắn vào tham số chỉ vị trí và vị trí hoặc từ khóa; đối số từ khóa gắn theo tên; tham số còn trống lấy giá trị mặc định. Lời gọi ném \code{TypeError} khi thừa đối số vị trí, khi một tham số bị gắn hai lần, khi có từ khóa không tồn tại, hoặc khi còn tham số bắt buộc chưa được gắn. Vì luật này chỉ phụ thuộc vào \textit{số lượng} và \textit{tên} đối số -- hai thông tin đọc được từ nút \code{Call} nên ta có thể mô phỏng nó hoàn toàn tĩnh trên AST mà không cần chạy chương trình.
+
+\subsubsection{Truy vết nơi gọi và phân giải tên}
+Để biết một thay đổi ảnh hưởng tới đâu, cần tìm mọi nút \code{Call} trong kho mã thực sự trỏ tới symbol bị thay đổi, tức là xây dựng một phần của \textit{đồ thị lời gọi} (call graph). Khó khăn chính ở Python là \textbf{phân giải tên}: cùng một hàm có thể được gọi qua nhiều đường (\code{from m import f}, \code{import m} rồi \code{m.f()}, import tương đối, bí danh \code{import f as g}); method có thể được gọi qua \code{self}, qua một biến được gán \code{obj = C()}, hay qua chính lớp; ngược lại, một hàm trùng tên ở module khác \textit{không} phải nơi gọi. Phân tích dựa trên tên thuần túy sẽ vừa bỏ sót vừa đếm nhầm, nên phải theo dõi bảng import của từng file.
+
+Python là ngôn ngữ động, nên luôn có những lời gọi vượt khả năng phân tích tĩnh: truy cập qua \code{getattr(obj, name)}, lời gọi truyền \code{*args}/\code{**kwargs} không rõ nội dung, hay method gọi trên đối tượng không suy được kiểu. Bộ phân tích của nhóm không đoán bừa trong các trường hợp này mà gắn nhãn riêng ``không kết luận được'', để con người quyết định thay vì báo an toàn sai.
+
+\subsubsection{Hiệu ứng lan truyền và phân loại rủi ro}
+Nghiên cứu \cite{ripple2026} khảo sát 1.455 bản tái cấu trúc do LLM sinh (150 file, 15 kho mã Java, 5 cấu hình LLM, gồm cả đơn-prompt và đa-tác-tử LangGraph) và phân tích hiệu ứng lan truyền của chúng ở mức kho mã. Kết quả: \textbf{93,8\%} bản tái cấu trúc có rủi ro cao về hợp đồng hoặc phụ thuộc, \textbf{7,3\%} làm hỏng nơi gọi, và 19,9\% tự báo là tương đương hành vi nhưng thực ra không. Bài báo phân loại mỗi thay đổi theo các mức rủi ro LOW, REVIEW-NEEDED, HIGH CONTRACT-DEPENDENCY và INCONCLUSIVE.
+
+Hai bài học được FixAssist rút ra. Thứ nhất, bản vá do LLM sinh cần một bước kiểm tra tác động \textit{độc lập} với mô hình sinh ra nó, vì mô hình thường tự tin quá mức về tính tương thích. Thứ hai, thang rủi ro nhiều mức hữu ích hơn một kết luận nhị phân đúng/sai cho người rà soát. Cổng~2 điều chỉnh thang trên thành bốn nhãn có thứ tự nghiêm trọng
+\[
+\textrm{LOW} \prec \textrm{REVIEW} \prec \textrm{INCONCLUSIVE} \prec \textrm{HIGH}.
+\]
+Hình thức hóa: gọi $P_B$, $P_S$ là mã trước và sau bản vá, $\sigma_B(f)$, $\sigma_S(f)$ là chữ ký của symbol công khai $f$. Tập symbol thay đổi là
+\[
+\Delta = \{\, f \mid f \in \mathrm{dom}\,\sigma_B,\; f \notin \mathrm{dom}\,\sigma_S \ \lor\ \sigma_B(f) \neq \sigma_S(f) \,\}.
+\]
+Với mỗi $f \in \Delta$, $\mathrm{Callers}(f)$ là tập nút \code{Call} trong $P_S$ phân giải được về $f$. Mỗi lời gọi $c$ nhận nhãn $\ell(c) = \textrm{HIGH}$ nếu gắn đối số của $c$ vào $\sigma_S(f)$ thất bại (hoặc $f$ đã bị xóa), $\ell(c) = \textrm{INCONCLUSIVE}$ nếu $c$ không phân tích tĩnh được, và $\ell(c) = \textrm{REVIEW}$ nếu gắn thành công. Đặt $\Lambda = \{\ell(c) \mid f \in \Delta,\ c \in \mathrm{Callers}(f)\}$ là tập nhãn của mọi lời gọi bị ảnh hưởng; nhãn của cả bản vá là
+\[
+L(P_B, P_S) = \left\{
+\begin{array}{ll}
+\textrm{LOW} & \textrm{nếu } \Delta = \emptyset,\\[2pt]
+\max\nolimits_{\prec}\big(\{\textrm{REVIEW}\} \cup \Lambda\big) & \textrm{ngược lại.}
+\end{array}\right.
+\]
+Phép lấy cực đại bảo đảm chỉ cần một lời gọi chắc chắn gãy là cả bản vá bị xếp HIGH.
+
+\subsubsection{Giới hạn của phân tích tĩnh và hướng kết hợp LLM}
+Như Bảng~\ref{tab:breaking} cho thấy, so khớp chữ ký bỏ sót hai loại thay đổi \textit{ngữ nghĩa}: đổi thứ tự tham số khi nơi gọi truyền theo vị trí, và đổi kiểu giá trị trả về. Phát hiện chúng đòi hỏi hiểu ý nghĩa của mã (việc mà LLM làm tốt hơn luật), nhưng LLM lại có thể ``bịa'' ra nơi gọi không tồn tại. Hướng tiếp cận hợp lý là \textbf{kết hợp}: AST cung cấp tập nơi gọi chính xác làm khung bằng chứng, còn LLM chỉ được đánh giá ngữ nghĩa trên chính tập đó và bị ràng buộc bởi luật kết hợp. Đây là cơ sở cho thiết kế hai tầng của Cổng~2 ở Mục~\ref{sec:gate2}.
+
+% [Phụ trách: Nguyễn Quang Minh]
+\subsection{Hai kiểu engine sinh bản vá}
+\label{sec:engines-bg}
+Trong taxonomy ở Mục~\ref{sec:apr}, procedural và agentic là hai paradigm có vòng lặp mà không cần huấn luyện lại mô hình. FixAssist có cả hai, dưới dạng hai engine thay thế được cho nhau (cờ \code{-{}-engine} của \code{run.py}). Hai engine nhận cùng đầu vào là mô tả lỗi và danh sách tệp gợi ý trong \code{bug.json}, dùng chung harness, hai cổng và bước chấm bằng kiểm thử ẩn, và chỉ khác nhau ở cách sinh bản vá. Cài đặt chi tiết và bảng so sánh hai engine nằm ở Mục~\ref{sec:feedback} (Bảng~\ref{tab:engines}).
+
+\subsubsection{Engine agentic}
+Engine agentic dựa trên mô hình ReAct~\cite{yao2023react}, trong đó LLM xen kẽ suy luận và hành động: ở mỗi bước, mô hình gọi một công cụ, đọc kết quả trả về rồi tự quyết định bước tiếp theo hoặc dừng. Nhóm dùng LangGraph~\cite{langgraph} để biểu diễn hệ thống thành một đồ thị trạng thái. Mỗi nút là một tác tử hoặc một bước tất định của harness, và các cạnh có điều kiện định tuyến giữa các nút.
+
+Tác tử \textit{fixer} nhận mô tả lỗi và \textit{đường dẫn} các tệp gợi ý, không nhận sẵn nội dung tệp. Fixer có bốn công cụ chỉ-đọc: \code{list\_files}, \code{read\_file}, \code{grep} và \code{find\_callers}. Prompt yêu cầu fixer đọc kỹ mã liên quan, tìm nơi gọi của mọi hàm định sửa để không làm gãy chúng, sửa tối thiểu và giữ nguyên chữ ký công khai khi có thể. Fixer chỉ trả về diff; kiểm thử do một tác tử khác là \textit{validator} viết. Fixer không tự định vị lỗi từ đầu, nhưng tự chọn phần mã cần đọc và có thể đọc ra ngoài danh sách gợi ý khi bản sửa phụ thuộc mã ở nơi khác. Hội thoại của fixer được giữ qua các vòng phản hồi, nên ở lượt sau fixer không phải đọc lại từ đầu. LLM quyết định đọc tệp nào, tìm gì và khi nào dừng, nên engine này thuộc nhóm agentic, tiểu loại \textit{Tool-Augmented Agent}, giống SWE-agent~\cite{yang2024sweagent} và AutoCodeRover~\cite{zhang2024autocoderover}.
+
+Khảo sát~\cite{survey2026} nêu giới hạn của nhóm này: \textit{``its gains are limited by token cost, tool latency, context drift, and unstable control loops''}, vì vậy hệ thống thực tế cần quy tắc dừng và kiểm tra an toàn (tr.~35). Trong FixAssist, mỗi lần fixer chạy được tối đa 30 bước đồ thị, và vòng phản hồi sinh lại tối đa 3 lượt.
+
+\subsubsection{Engine procedural}
+Theo khảo sát, ở paradigm procedural \textit{``the designer fixes the stage order, available tools, retry policy, and stopping budget, even if an LLM produces diagnoses, patches, or bounded reviews inside those stages''} (tr.~15). Engine procedural của FixAssist làm đúng như vậy. Nó dán nguyên nội dung các tệp gợi ý vào một prompt cố định và gọi LLM \textit{một lần} mỗi lượt để sinh cả kiểm thử lẫn bản vá. Nếu cổng từ chối, engine sinh lại bằng một prompt mới có kèm phản hồi, tối đa 3 lượt. Cách làm này gần với Agentless~\cite{xia2025agentless}, vốn định vị, sửa và kiểm chứng theo quy trình viết sẵn, và với vòng kiểm thử và phản hồi của ChatRepair~\cite{xia2024chatrepair}. Khảo sát xếp cả hai hệ thống này vào nhóm procedural dù bước sinh chỉ là prompting zero-shot hay few-shot, vì logic sửa chính nằm ở quy trình do người viết (tr.~15).
+
+Ưu điểm chính của procedural là \textit{``controllable cost and reproducibility''} (tr.~31). Đổi lại, engine chỉ thấy đúng các tệp được đưa vào, và số vòng cố định có thể không đủ để khám phá lỗi phức tạp; khảo sát nhận xét điều này về chính Agentless (tr.~29--30).
+
+\subsubsection{Lựa chọn của đề tài}
+\begin{itemize}
+  \item \textit{Không fine-tune.} Theo khảo sát, fine-tuning chỉ có lợi \textit{``when enough high-quality bug-fix data or reward signals are available''} (tr.~22). Nhóm chỉ có vài chục lỗi, một tháng làm việc, và không đưa mã của GreenNode ra ngoài để huấn luyện. Mô hình vì thế được giữ nguyên và gọi qua endpoint.
+  \item \textit{Agentic là engine chính.} Hai engine nhận cùng danh sách tệp gợi ý, nên chúng khác nhau ở ba điểm sau. (1)~Ngữ cảnh: procedural chỉ thấy đúng các tệp gợi ý, còn fixer agentic tự chọn phần cần đọc và đọc được cả mã ngoài danh sách, chẳng hạn nơi gọi của hàm định sửa. (2)~Nhiều bước: LLM chọn bước tiếp theo dựa trên những gì vừa đọc, và hội thoại được giữ qua các vòng phản hồi. (3)~Phân tích chương trình tham gia ngay khi sinh bản vá: prompt yêu cầu fixer gọi \code{find\_callers} trước khi đổi một hàm, nên nơi gọi đã được xét từ trước Cổng~2. Khảo sát coi các bài toán nhiều bước, nhiều tệp, ở mức kho mã là thế mạnh của agentic (8/13 hệ thống mức kho mã là agentic, Bảng~9, tr.~35). Vì tệp gợi ý được cho sẵn, đánh giá của đề tài ngầm giả định đã có định vị lỗi ở mức tệp. Khảo sát xếp giả định này vào nhóm rủi ro về độ tin cậy (Bảng~19, tr.~40), nên báo cáo không đo khả năng tự định vị lỗi.
+  \item \textit{Procedural làm baseline.} Khảo sát ghi nhận rằng trong 66 hệ thống, \textit{``no model-controlled cross-paradigm comparison exists''} (tr.~41). Hai engine của FixAssist dùng chung lỗi, mô hình, cổng và ngân sách lượt, nên tạo ra đúng loại so sánh đang thiếu và đo được cái giá của agentic (RQ2, Chương~3). Procedural cũng là phương án dự phòng rẻ, theo khuyến nghị \textit{``falling back to simpler scripted pipelines when a bug appears easy''} (tr.~43).
+\end{itemize}
+
+\subsubsection{Vị trí của FixAssist trong taxonomy}
+FixAssist là một hệ sửa lỗi agentic có hai cổng kiểm chứng, rút từ~\cite{bsgva2026} và~\cite{ripple2026}, đặt trước bước rà soát của con người. Bảng~\ref{tab:positioning} gắn từng thành phần vào taxonomy của~\cite{survey2026}.
+
+\begin{table}[H]\centering
+\caption{Vị trí các thành phần của FixAssist trong taxonomy của~\cite{survey2026}.}\label{tab:positioning}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Vị trí trong taxonomy} & \textbf{Công trình gần nhất} \\
+\midrule
+Fixer (ReAct, 4 công cụ chỉ-đọc) & Agentic / Tool-Augmented Agent & SWE-agent~\cite{yang2024sweagent}, AutoCodeRover~\cite{zhang2024autocoderover} \\
+Validator (sinh kiểm thử repro, preserve, caller, generalize) & Sinh bằng chứng; không phải LLM-Gated Review vì không phán quyết & SpecRover~\cite{ruan2025specrover} \\
+Vòng phản hồi, tối đa 3 lượt & Test-Feedback Loop, số lượt do người thiết kế cố định & ChatRepair~\cite{xia2024chatrepair}; bug-contrast~\cite{bsgva2026} \\
+Cổng~1 (B/S) & Thẻ \textit{test feedback}; cổng chấp nhận tường minh & \cite{bsgva2026} \\
+Cổng~2 (AST và LLM có ràng buộc) & Thẻ \textit{program-analysis evidence}; không có ô tương ứng & \cite{ripple2026} \\
+Engine procedural (baseline) & Procedural, bước sinh là prompting zero-shot & Agentless~\cite{xia2025agentless} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Có thể gọi engine chính là một \textit{Tool-Augmented Agent đặt trong vòng chấp nhận cố định}. Trong mỗi lượt, LLM tự chọn đọc tệp nào, tìm gì và khi nào dừng, nên phần này là agentic. Còn số lượt, thứ tự kiểm chứng và điều kiện dừng do người thiết kế cố định như một quy trình procedural. FixAssist không thuộc nhóm LLM-Gated Review, vì theo khảo sát nhóm này chỉ áp dụng \textit{``when learned judgment gates acceptance, branching, regeneration, or stopping''} (tr.~15). Ở FixAssist, fixer và validator chỉ sinh diff và kiểm thử; harness chạy, chấm và quyết định. Tầng LLM của Cổng~2 có tham gia gắn nhãn, nhưng chỉ trong phạm vi danh sách nơi gọi do AST tìm ra và theo luật kết hợp (Mục~\ref{sec:gate2}), nên phán quyết vẫn dựa trên bằng chứng phân tích chương trình. Trong 66 hệ thống của khảo sát, không hệ thống nào chấm rủi ro tác dụng phụ của bản vá lên nơi gọi, nên Cổng~2 không có ô tương ứng trong taxonomy. Cổng này đáp ứng khuyến nghị \textit{``add acceptance gates that verify patches, rationales, and side effects before deployment''} (Bảng~20, tr.~42).
+
+Nghiên cứu~\cite{ripple2026} cũng là cơ sở cho việc tách fixer và validator. Trong nghiên cứu đó, quy trình đa tác tử LangGraph không an toàn hơn một prompt đơn: tỉ lệ rủi ro cao là 93,6\% ở cả hai cấu hình ($p = 1{,}0$), tỉ lệ làm gãy nơi gọi là 8,1\% so với 7,0\% ($p = 0{,}256$). Như vậy, thêm tác tử không làm bản vá an toàn hơn. FixAssist tách hai tác tử để bằng chứng độc lập với bên viết bản vá: kiểm thử do tác tử khác viết, chỉ được chạy thử trên B, và harness là bên rút ra kết luận.
+
+\subsubsection{Nguyên tắc xuyên suốt: LLM đề xuất, phân tích chương trình quyết định}
+Đề tài theo nguyên tắc ``LLM đề xuất, phân tích chương trình quyết định'', đúng với đề cương môn học: \textit{``LLM/SLM có thể hỗ trợ sinh mã và giải thích, nhưng chỉ phân tích chương trình mới cung cấp bằng chứng độc lập để xác nhận tính đúng, an toàn và đáng tin cậy''} (đề cương IT5440). Nguyên tắc này dẫn tới ba yêu cầu trong thiết kế:
+\begin{enumerate}
+  \item Mỗi khẳng định về bản vá phải \textit{kiểm chứng được và có thể bị bác bỏ} bằng thực thi. Một kiểm thử tái hiện là giả thuyết ``hành vi lỗi có ở B và không còn ở S'', và harness có thể bác bỏ giả thuyết đó.
+  \item Bằng chứng phải \textit{độc lập} với bên sinh bản vá, nên vai sinh và vai chấm được tách riêng.
+  \item Khi bằng chứng không đủ, hệ thống nói rõ điều đó (nhãn INCONCLUSIVE, không đề xuất) thay vì đoán. Người rà soát vẫn quyết định cuối cùng; FixAssist chỉ bình luận lên MR và không tự hợp nhất.
+\end{enumerate}
+Thiết kế ở Chương~2 đi ra từ các kết quả trên. Bản vá qua kiểm thử chưa chắc đã đúng, nên Cổng~1 đòi bằng chứng chạm đúng lỗi. Bản vá đúng chưa chắc an toàn với kho mã, nên Cổng~2 phân tích nơi gọi. Agentic mạnh ở mức kho mã nhưng đắt và kém ổn định, nên cần một baseline procedural để đo chi phí.
+
+% [Phụ trách: Nguyễn Quang Minh]
+\subsection{Công trình liên quan và khoảng trống}
+Ngoài ba bài nền, nhóm rà năm mảng gần với từng quyết định thiết kế; chuỗi truy vấn ở Bảng~\ref{tab:keywords} được chạy trên ACM DL, IEEE Xplore, Scopus, arXiv (cs.SE) và Google Scholar, rồi tra ngược từ danh mục của khảo sát~\cite{survey2026}.
+
+\begin{table}[H]\centering
+\caption{Bộ từ khóa và chuỗi truy vấn theo năm mảng.}\label{tab:keywords}
+\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{9.5cm}@{}}
+\toprule
+\textbf{Mảng} & \textbf{Từ khóa chính} \\
+\midrule
+Sửa lỗi bằng LLM/agent & \textit{automated program repair}, \textit{LLM-based repair}, \textit{agentic repair}, \textit{SWE-bench} \\
+Tính đúng \& overfitting & \textit{patch overfitting}, \textit{patch correctness}, \textit{plausible patch}, \textit{test adequacy} \\
+Sinh kiểm thử tái hiện lỗi & \textit{bug reproduction test}, \textit{fail-to-pass test}, \textit{LLM test generation} \\
+Phân tích tác động & \textit{change impact analysis}, \textit{breaking change}, \textit{API evolution} \\
+Review \& triển khai & \textit{code review}, \textit{merge request bot}, \textit{industrial APR} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\small Chuỗi mẫu: (\textit{program repair} OR \textit{patch generation} OR \textit{bug fix*}) AND (\textit{LLM} OR \textit{agent}) AND (\textit{validation} OR \textit{overfitting} OR \textit{reproduction test} OR \textit{impact analysis}).}
+\end{table}
+
+\textbf{Sửa lỗi bằng LLM và agent cấp kho mã.} Dòng SWE-bench~\cite{swebench2024} thúc đẩy nhiều agent giải lỗi trên kho thật: SWE-agent~\cite{yang2024sweagent}, Agentless~\cite{xia2025agentless}, AutoCodeRover~\cite{zhang2024autocoderover}, RepairAgent~\cite{bouzenia2025repairagent} và vòng hội thoại ChatRepair~\cite{xia2024chatrepair}. \textit{Khoảng trống:} các hệ này tối ưu tỉ lệ giải quyết, ít tách bước chấp nhận khỏi bước sinh (RQ1, RQ2).
+
+\textbf{Tính đúng và overfitting của bản vá.} Bản vá qua được bộ kiểm thử vẫn có thể sai~\cite{smith2015cure,qi2015analysis}; nhiều công trình đánh giá tính đúng một cách tự động~\cite{xiong2018identifying,wang2020automated}. \textit{Khoảng trống:} các phương pháp này phần lớn hậu kiểm và cần bản sửa chuẩn, nên cần một cổng thời-gian-chạy như Cổng~1 (RQ1).
+
+\textbf{Sinh kiểm thử tái hiện lỗi bằng LLM.} LIBRO~\cite{kang2023libro} và SWT-Bench~\cite{mundler2024swtbench} cho thấy LLM dựng được kiểm thử fail-to-pass. \textit{Khoảng trống:} kiểm thử do chính tác nhân sinh bản vá viết dễ thiên vị, nên tách validator độc lập (RQ1).
+
+\textbf{Phân tích tác động và tiến hoá API.} Change impact analysis~\cite{ren2004chianti}, tiến hoá API~\cite{dig2006apis} và dò thay đổi phá vỡ~\cite{brito2018apidiff} là nền của Cổng~2. \textit{Khoảng trống:} chưa gắn vào một cổng chấp nhận bản vá sửa lỗi (RQ3).
+
+\textbf{Triển khai APR trong doanh nghiệp và code review.} SapFix~\cite{marginean2019sapfix}, Getafix~\cite{bader2019getafix}, các báo cáo Bloomberg~\cite{kirbas2021bloomberg} và vấn đề niềm tin với bản vá tự động~\cite{noller2022trust}, trên nền mục tiêu của review hiện đại~\cite{bacchelli2013review,sadowski2018review}. \textit{Khoảng trống:} ít công trình đưa bằng chứng kiểm chứng được vào thẳng bước review theo kiểu chỉ-bình-luận (RQ4).
+
+\subsection{Triết lý khoa học và phương pháp luận}
+Thiết kế của FixAssist xuất phát từ lập trường: LLM có thể đề xuất, nhưng chỉ phân tích chương trình mới cung cấp bằng chứng độc lập để xác nhận tính đúng. Theo chủ nghĩa bác bỏ của Popper~\cite{popper1959logic}, một mệnh đề chỉ có tính khoa học khi có thể bị bác bỏ: mệnh đề ``bản vá sửa đúng lỗi'' được phát biểu thành một phép thử có khả năng sai --- kiểm thử phải FAIL trên mã lỗi B; kiểm thử không fail được thì không mang giá trị bằng chứng. Bằng chứng phải độc lập với bên sinh bản vá (vì vậy tách fixer/validator), và khi bằng chứng không đủ hệ thống nói rõ thay vì đoán. Vì đầu ra LLM có yếu tố ngẫu nhiên, theo tinh thần hậu thực chứng và hướng dẫn đo thuật toán ngẫu nhiên~\cite{arcuri2011random}, mọi kết luận kèm số lượt lặp, khoảng tin cậy và so sánh ghép cặp. Toàn bộ đề tài tuân theo khung Design Science~\cite{hevner2004dsr}: từ vấn đề thật tại GreenNode tới thiết kế artefact (hai cổng), trình diễn trên benchmark, đánh giá tại công ty (replay, shadow, pilot) rồi truyền đạt; nghiên cứu được tổ chức như một case study theo~\cite{runeson2009case}.
+
+\subsection{Các benchmark liên quan}
+Nhóm sử dụng và tham chiếu BugsInPy \cite{bugsinpy2020} (lỗi thực tế trong dự án Python) và SWE-bench \cite{swebench2024} (sửa lỗi theo issue thực tế), bên cạnh QuixBugs và các tập nội bộ, để đo ở nhiều mức độ khó.
+
+\subsubsection{Các benchmark công khai}
+\textbf{Defects4J} là benchmark kinh điển của APR trên Java, gồm vài trăm lỗi thật trích từ lịch sử commit của các dự án mã nguồn mở, mỗi lỗi kèm kiểm thử tái hiện. Phần lớn công trình APR truyền thống và nhiều công trình dùng LLM báo cáo kết quả trên tập này \cite{survey2026}. Vì FixAssist nhắm tới mã Python của GreenNode nên nhóm chỉ dùng Defects4J làm mốc tham chiếu về cách xây dựng, không chạy trực tiếp.
+
+\textbf{BugsInPy} \cite{bugsinpy2020} là bản tương ứng cho Python: 493 lỗi thật từ 17 dự án (\code{youtube-dl}, \code{pandas}, \code{keras}\ldots). Mỗi lỗi ghi commit lỗi, commit sửa và kiểm thử kích hoạt lỗi. Đây là benchmark công khai gần nhất với bối cảnh của đề tài: mã Python thật, lỗi do lập trình viên gây ra, bản vá nằm trong kho mã lớn có nhiều nơi gọi chéo.
+
+\textbf{QuixBugs} gồm 40 chương trình thuật toán nhỏ (sắp xếp, đồ thị, quy hoạch động), mỗi chương trình có đúng một lỗi trên một dòng, có cả phiên bản Python và Java. Lỗi gói gọn trong một hàm nên QuixBugs đo tốt khả năng ``hiểu thuật toán'' của mô hình nhưng không đo được tác động lên nơi gọi.
+
+\textbf{SWE-bench} \cite{swebench2024} gồm hơn 2.000 issue GitHub thật trên 12 kho mã Python lớn. Đầu vào là \textit{mô tả issue bằng ngôn ngữ tự nhiên} chứ không phải kiểm thử hỏng; bản vá được chấm bằng kiểm thử ẩn do người viết bản sửa gốc cung cấp. Cách chấm này trùng với thiết kế của FixAssist: hệ thống chỉ thấy issue, còn kiểm thử chấm điểm được giữ kín.
+
+Bảng~\ref{tab:bench-related} so sánh các benchmark trên theo những tiêu chí mà đề tài quan tâm.
+
+\begin{table}[H]\centering
+\caption{So sánh các benchmark sửa lỗi liên quan.}\label{tab:bench-related}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Ngôn ngữ} & \textbf{Quy mô} & \textbf{Đầu vào cho hệ thống} & \textbf{Phù hợp với FixAssist} \\
+\midrule
+Defects4J & Java & vài trăm lỗi & kiểm thử hỏng & Tham chiếu phương pháp; khác ngôn ngữ \\
+BugsInPy & Python & 493 lỗi & kiểm thử hỏng (nhóm đổi thành issue) & Lỗi thật trong kho lớn; dùng 16 lỗi \\
+QuixBugs & Python, Java & 40 lỗi & chương trình lỗi & Lỗi một hàm; không có nơi gọi \\
+SWE-bench & Python & $>$2.000 issue & mô tả issue & Cách chấm bằng kiểm thử ẩn; quá lớn và tốn để chạy đủ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Hạn chế của benchmark công khai với bài toán của đề tài}
+Ba hạn chế khiến nhóm không thể chỉ dùng benchmark công khai. Thứ nhất, \textbf{rò rỉ dữ liệu huấn luyện}: các lỗi BugsInPy, QuixBugs và SWE-bench đã công khai nhiều năm nên rất có thể nằm trong dữ liệu huấn luyện của LLM; mô hình có thể ``nhớ'' bản sửa thay vì suy luận. Thứ hai, \textbf{ít lỗi thay đổi chữ ký}: phần lớn lỗi công khai chỉ sửa thân hàm, nên gần như không có ca nào để kiểm tra Cổng~2. Thứ ba, \textbf{khác miền}: mã của GreenNode là dịch vụ nghiệp vụ (xử lý hồ sơ, định dạng tiền, quy tắc chính sách), khác với thư viện tải video hay thuật toán sách giáo khoa.
+
+\subsubsection{Bộ dữ liệu của FixAssist}
+Từ các hạn chế trên, nhóm ghép bốn nguồn, tổng 74 lỗi, dùng thống nhất cho mọi kết quả ở chương~3 (Bảng~\ref{tab:bench-ours}):
+\begin{itemize}
+  \item \textbf{mini-claim} (15 lỗi): kho mô phỏng nghiệp vụ bồi thường bảo hiểm do nhóm tự xây (module \code{money}, \code{policy}, \code{claims}, \code{eligibility}, \code{report}). Mười một lỗi là lỗi logic cục bộ cùng loại với lỗi thật ở GreenNode (parse tiền, làm tròn, off-by-one, thiếu trường, khử trùng sai khóa). Bốn lỗi còn lại (mc\_012--015) được thiết kế riêng cho Cổng~2: một bản tái cấu trúc đổi chữ ký (đổi thứ tự tham số, thêm tham số bắt buộc, đổi tên hàm, đổi kiểu trả về) và cập nhật mọi nơi gọi \textit{trừ một}. Vì kho do nhóm tự viết nên chắc chắn không có trong dữ liệu huấn luyện.
+  \item \textbf{BugsInPy} (16 lỗi): lỗi thật của \code{youtube-dl} nhập bằng công cụ \code{tools/import\_bugsinpy.py}. Kiểm thử gốc của BugsInPy được giữ làm kiểm thử ẩn \code{test\_g}; đầu vào cho hệ thống là một mô tả issue do nhóm viết tay theo issue gốc. Mô tả không nêu cách sửa nhưng \textit{có} nêu tên hàm lỗi (ví dụ ``Bộ lọc \code{match\_str} xử lý sai trường boolean'', ``\code{str\_to\_int} bị lỗi khi đầu vào đã là số nguyên''), nên dễ hơn một báo lỗi chỉ có triệu chứng; điểm này được nêu trong phần mối đe dọa ở chương~3.
+  \item \textbf{QuixBugs} (29 lỗi): 29 chương trình một hàm của QuixBugs có kiểm thử JSON phân biệt được bản lỗi và bản đúng, dựng thành kho git bằng \code{tools/build\_quixbugs.py} (bộ lỗi nằm trong kho mã của nhóm).
+  \item \textbf{GreenNode} (14 lỗi): lỗi thật trên dịch vụ \code{llm-demo-service} nội bộ, chạy trong sandbox. Mã và dữ liệu không rời khỏi hạ tầng GreenNode và không được đưa vào kho mã chung của nhóm.
+\end{itemize}
+
+\begin{table}[H]\centering
+\caption{Bộ dữ liệu dùng trong thực nghiệm của FixAssist.}\label{tab:bench-ours}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{@{}lr>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}@{}}
+\toprule
+\textbf{Tập} & \textbf{Số lỗi} & \textbf{Nguồn} & \textbf{Mục đích chính} \\
+\midrule
+mini-claim & 15 & nhóm tự xây & Lỗi nghiệp vụ không rò rỉ; 4 ca đổi chữ ký cho Cổng~2 \\
+QuixBugs & 29 & QuixBugs (Python) & Lỗi thuật toán một hàm, công khai \\
+BugsInPy & 16 & \code{youtube-dl} & Lỗi thật công khai trong kho lớn \\
+GreenNode & 14 & \code{llm-demo-service} & Lỗi thật của đơn vị triển khai \\
+\midrule
+\textbf{Tổng} & \textbf{74} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Tiêu chí lỗi hợp lệ}
+Mọi lỗi phải qua công cụ kiểm tra \code{harness/validate\_bug.py} trước khi được dùng. Một lỗi là \textbf{hợp lệ} (VALID) khi kiểm thử ẩn \code{test\_g} \textit{FAIL trên B} vì đúng lỗi được mô tả (lỗi assert hoặc ngoại lệ trong thân kiểm thử, không phải lỗi import hay lỗi thu thập kiểm thử) và \textit{PASS trên G}. Mỗi lỗi được kiểm tra ba lần liên tiếp để loại kiểm thử chập chờn. Riêng mini-claim còn yêu cầu 19 kiểm thử cơ bản PASS ở mọi phiên bản B và G, bảo đảm mỗi lỗi chỉ phá đúng một hành vi. Mỗi lỗi lưu thành một tệp \code{bug.json} (commit B, commit G, các tệp liên quan, mô tả issue) và một tệp \code{test\_g.py} nằm ngoài kho mã đích, để hệ thống sinh bản vá không bao giờ nhìn thấy kiểm thử chấm điểm.
+\newpage
+\newpage
