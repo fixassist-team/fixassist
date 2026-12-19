@@ -1,0 +1,148 @@
+{
+  "bug_id": "qb_bucketsort",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_bucketsort",
+    "diff": "",
+    "test_code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_repro():\n    \"\"\"\n    Bug: bucketsort iterates over arr instead of counts on line 7.\n    This causes incorrect behavior.\n    \n    Test case: arr = [3, 1, 2], k = 4\n    Expected output: [1, 2, 3] (sorted version of input)\n    \"\"\"\n    arr = [3, 1, 2]\n    k = 4\n    \n    result = bucketsort(arr, k)\n    \n    # The output should be sorted version of input\n    expected = sorted(arr)\n    assert result == expected, f\"Expected {expected}, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/bucketsort.py\n+++ b/qbugs/bucketsort.py\n@@ -6,7 +6,7 @@ def bucketsort(arr, k):\n     sorted_arr = []\n     for i, count in enumerate(arr):\n-        sorted_arr.extend([i] * count)\n+        sorted_arr.extend([i] * count)\n```",
+    "attempt": 1,
+    "tokens": 131542,
+    "tool_calls": 30
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_bucketsort_repro _____________________________\n\n    def test_bucketsort_repro():\n        \"\"\"\n        Bug: bucketsort iterates over arr instead of counts on line 7.\n        This causes incorrect behavior.\n    \n        Test case: arr = [3, 1, 2], k = 4\n        Expected output: [1, 2, 3] (sorted version of input)\n        \"\"\"\n        arr = [3, 1, 2]\n        k = 4\n    \n        result = bucketsort(arr, k)\n    \n        # The output should be sorted version of input\n        expected = sorted(arr)\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [1, 2, 3], got [0, 0, 0, 1, 2, 2]\nE       assert [0, 0, 0, 1, 2, 2] == [1, 2, 3]\nE         \nE         At index 0 diff: 0 != 1\nE         Left contains 3 more items, first extra item: 1\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_bucketsort_repro - AssertionError: Expec...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 211.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_repro():\n    \"\"\"\n    Bug: bucketsort iterates over arr instead of counts on line 7.\n    This causes incorrect behavior.\n    \n    Test case: arr = [3, 1, 2], k = 4\n    Expected output: [1, 2, 3] (sorted version of input)\n    \"\"\"\n    arr = [3, 1, 2]\n    k = 4\n    \n    result = bucketsort(arr, k)\n    \n    # The output should be sorted version of input\n    expected = sorted(arr)\n    assert result == expected, f\"Expected {expected}, got {result}\"",
+      "rationale": "Reproduces the bug where bucketsort returns incorrect output because it iterates over arr instead of counts on line 7. The function should return the sorted version of the input array.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_bucketsort_repro _____________________________\n\n    def test_bucketsort_repro():\n        \"\"\"\n        Bug: bucketsort iterates over arr instead of counts on line 7.\n        This causes incorrect behavior.\n    \n        Test case: arr = [3, 1, 2], k = 4\n        Expected output: [1, 2, 3] (sorted version of input)\n        \"\"\"\n        arr = [3, 1, 2]\n        k = 4\n    \n        result = bucketsort(arr, k)\n    \n        # The output should be sorted version of input\n        expected = sorted(arr)\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [1, 2, 3], got [0, 0, 0, 1, 2, 2]\nE       assert [0, 0, 0, 1, 2, 2] == [1, 2, 3]\nE         \nE         At index 0 diff: 0 != 1\nE         Left contains 3 more items, first extra item: 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_bucketsort_repro - AssertionError: Expected [...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": -1,
+          "seconds": 0,
+          "log_tail": "PATCH_APPLY_FAILED"
+        }
+      ],
+      "valid": true,
+      "role": "error",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_generalize_property():\n    \"\"\"\n    Generalize check: bucketsort should always return a sorted permutation of input.\n    This property must hold for ANY correct implementation.\n    \n    Test multiple inputs to ensure the fix is general, not overfit to one case.\n    \"\"\"\n    random.seed(0)\n    \n    test_cases = [\n        # Empty list\n        ([], 1),\n        # Single element\n        ([5], 10),\n        # Two elements\n        ([2, 1], 3),\n        # Three elements\n        ([3, 1, 2], 4),\n        # With duplicates\n        ([1, 1, 1], 2),\n        ([1, 2, 2, 3], 4),\n        # Negative numbers (if allowed by precondition)\n        ([0, -1, -2], 3),\n        # Already sorted\n        ([1, 2, 3, 4, 5], 6),\n        # Reverse sorted\n        ([5, 4, 3, 2, 1], 6),\n        # Larger array\n        ([3, 1, 4, 1, 5, 9, 2, 6], 10),\n    ]\n    \n    for arr, k in test_cases:\n        result = bucketsort(arr, k)\n        \n        # Property 1: result should be a permutation of arr (same elements, same count)\n        assert sorted(result) == sorted(arr), f\"Result is not a permutation of input for {arr}\"\n        \n        # Property 2: result should be sorted\n        assert result == sorted(result), f\"Result is not sorted for {arr}: {result}\"\n        \n        # Property 3: length should match\n        assert len(result) == len(arr), f\"Length mismatch for {arr}: {len(result)} vs {len(arr)}\"",
+      "rationale": "Generalize check that verifies bucketsort always returns a sorted permutation of the input. This property must hold for ANY correct implementation and prevents overfit patches that only fix specific test cases. Tests multiple input types including empty, single element, duplicates, sorted, reverse sorted, and larger arrays.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "     Test multiple inputs to ensure the fix is general, not overfit to one case.\n        \"\"\"\n        random.seed(0)\n    \n        test_cases = [\n            # Empty list\n            ([], 1),\n            # Single element\n            ([5], 10),\n            # Two elements\n            ([2, 1], 3),\n            # Three elements\n            ([3, 1, 2], 4),\n            # With duplicates\n            ([1, 1, 1], 2),\n            ([1, 2, 2, 3], 4),\n            # Negative numbers (if allowed by precondition)\n            ([0, -1, -2], 3),\n            # Already sorted\n            ([1, 2, 3, 4, 5], 6),\n            # Reverse sorted\n            ([5, 4, 3, 2, 1], 6),\n            # Larger array\n            ([3, 1, 4, 1, 5, 9, 2, 6], 10),\n        ]\n    \n        for arr, k in test_cases:\n            result = bucketsort(arr, k)\n    \n            # Property 1: result should be a permutation of arr (same elements, same count)\n>           assert sorted(result) == sorted(arr), f\"Result is not a permutation of input for {arr}\"\nE           AssertionError: Result is not a permutation of input for [5]\nE           assert [0, 0, 0, 0, 0] == [5]\nE             \nE             At index 0 diff: 0 != 5\nE             Left contains 4 more items, first extra item: 0\nE             Use -v to get more diff\n\ntest_fa_check_1.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_bucketsort_generalize_property - AssertionErr...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": -1,
+          "seconds": 0,
+          "log_tail": "PATCH_APPLY_FAILED"
+        }
+      ],
+      "valid": true,
+      "role": "error",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_preserve_no_crash():\n    \"\"\"\n    Preserve check: bucketsort should not crash on valid inputs that satisfy the precondition.\n    The precondition is: all(isinstance(x, int) and 0 <= x < k for x in arr)\n    \n    These tests verify that the function handles valid inputs without crashing.\n    Note: The original code may produce wrong output, but should not crash.\n    \"\"\"\n    # Test with valid inputs (satisfy precondition)\n    test_cases = [\n        ([], 1),\n        ([0], 1),\n        ([0, 1], 2),\n        ([1, 0], 2),\n        ([0, 1, 2], 3),\n        ([2, 1, 0], 3),\n        ([0, 0, 1, 1, 2], 3),\n        ([1, 2, 3], 4),\n    ]\n    \n    for arr, k in test_cases:\n        # Just verify it doesn't crash\n        result = bucketsort(arr, k)\n        # The result should be a list (not None or raise an exception)\n        assert isinstance(result, list), f\"Result should be a list, got {type(result)}\"",
+      "rationale": "Preserve check that verifies bucketsort doesn't crash on valid inputs satisfying the precondition. The function should return a list for all valid inputs, even though the original code may produce incorrect output.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": -1,
+          "seconds": 0,
+          "log_tail": "PATCH_APPLY_FAILED"
+        }
+      ],
+      "valid": true,
+      "role": "error",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_preserve_no_crash():\n    \"\"\"\n    Preserve check: bucketsort should not crash on valid inputs that satisfy the precondition.\n    The precondition is: all(isinstance(x, int) and 0 <= x < k for x in arr)\n    \n    These tests verify that the function handles valid inputs without crashing.\n    Note: The original code may produce wrong output, but should not crash.\n    \"\"\"\n    # Test with valid inputs (satisfy precondition)\n    test_cases = [\n        ([], 1),\n        ([0], 1),\n        ([0, 1], 2),\n        ([1, 0], 2),\n        ([0, 1, 2], 3),\n        ([2, 1, 0], 3),\n        ([0, 0, 1, 1, 2], 3),\n        ([1, 2, 3], 4),\n    ]\n    \n    for arr, k in test_cases:\n        # Just verify it doesn't crash\n        result = bucketsort(arr, k)\n        # The result should be a list (not None or raise an exception)\n        assert isinstance(result, list), f\"Result should be a list, got {type(result)}\"",
+      "rationale": "Preserve check that verifies bucketsort doesn't crash on valid inputs satisfying the precondition. The function should return a list for all valid inputs, even though the original code may produce incorrect output.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": -1,
+          "seconds": 0,
+          "log_tail": "PATCH_APPLY_FAILED"
+        }
+      ],
+      "valid": true,
+      "role": "error",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,159 @@
+{
+  "bug_id": "mc_007",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex d2c367d..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -55,7 +55,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n \n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro_bug():\n    \"\"\"Bug: Dòng chi phí 2 hộp thuốc × 150.000đ chỉ được tính 150.000đ thay vì 300.000đ.\"\"\"\n    # Create a LineItem with amount=150000 and quantity=2\n    item = LineItem(\"MED01\", \"Thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    \n    # The bug: line_total returns only the amount (150000) instead of amount * quantity (300000)\n    result = line_total(item)\n    \n    # This should be 300000 but with the bug it's 150000\n    assert result == Decimal(\"300000\"), f\"Expected 300000 but got {result}\"",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -56,7 +56,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 775309,
+    "tool_calls": 65
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 746.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro_bug():\n    \"\"\"Bug: Dòng chi phí 2 hộp thuốc × 150.000đ chỉ được tính 150.000đ thay vì 300.000đ.\"\"\"\n    # Create a LineItem with amount=150000 and quantity=2\n    item = LineItem(\"MED01\", \"Thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    \n    # The bug: line_total returns only the amount (150000) instead of amount * quantity (300000)\n    result = line_total(item)\n    \n    # This should be 300000 but with the bug it's 150000\n    assert result == Decimal(\"300000\"), f\"Expected 300000 but got {result}\"",
+      "rationale": "Reproduces the exact bug described: when quantity > 1, line_total should return amount * quantity, but the original code only returns amount.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Bug: Dòng chi phí 2 hộp thuốc × 150.000đ chỉ được tính 150.000đ thay vì 300.000đ.\"\"\"\n        # Create a LineItem with amount=150000 and quantity=2\n        item = LineItem(\"MED01\", \"Thuốc\", Decimal(\"150000\"), date(2026, 3, 3), quantity=2)\n    \n        # The bug: line_total returns only the amount (150000) instead of amount * quantity (300000)\n        result = line_total(item)\n    \n        # This should be 300000 but with the bug it's 150000\n>       assert result == Decimal(\"300000\"), f\"Expected 300000 but got {result}\"\nE       AssertionError: Expected 300000 but got 150000\nE       assert Decimal('150000') == Decimal('300000')\nE        +  where Decimal('300000') = Decimal('300000')\n\ntest_fa_check_0.py:15: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 300000 b...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.56,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_generalize_line_total_differential():\n    \"\"\"Generalize: line_total must always return amount * quantity for any input.\n    \n    This check uses a differential oracle: for each test case, we compute the\n    expected result as amount * quantity and assert line_total matches it.\n    This prevents overfitting to just the 2x150000 case.\n    \"\"\"\n    test_cases = [\n        # (amount, quantity, expected)\n        (Decimal(\"150000\"), 2, Decimal(\"300000\")),  # Original bug case\n        (Decimal(\"100000\"), 1, Decimal(\"100000\")),  # Normal case\n        (Decimal(\"50000\"), 10, Decimal(\"500000\")),  # Large quantity\n        (Decimal(\"1000\"), 5, Decimal(\"5000\")),  # Small amounts\n        (Decimal(\"1000000\"), 3, Decimal(\"3000000\")),  # Large amount\n        (Decimal(\"0\"), 5, Decimal(\"0\")),  # Zero amount\n        (Decimal(\"100000\"), 0, Decimal(\"0\")),  # Zero quantity\n        (Decimal(\"100000\"), 100, Decimal(\"10000000\")),  # Very large quantity\n        (Decimal(\"1\"), 1, Decimal(\"1\")),  # Minimal values\n        (Decimal(\"999999\"), 999, Decimal(\"999999000\")),  # Large numbers\n    ]\n    \n    for amount, quantity, expected in test_cases:\n        item = LineItem(\"TEST\", \"Test\", amount, date(2026, 3, 3), quantity=quantity)\n        result = line_total(item)\n        assert result == expected, f\"For amount={amount}, quantity={quantity}: expected {expected} but got {result}\"",
+      "rationale": "Generalize check using differential oracle: verifies line_total always returns amount * quantity for any input, preventing overfitting to just the 2x150000 case.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "g to just the 2x150000 case.\n        \"\"\"\n        test_cases = [\n            # (amount, quantity, expected)\n            (Decimal(\"150000\"), 2, Decimal(\"300000\")),  # Original bug case\n            (Decimal(\"100000\"), 1, Decimal(\"100000\")),  # Normal case\n            (Decimal(\"50000\"), 10, Decimal(\"500000\")),  # Large quantity\n            (Decimal(\"1000\"), 5, Decimal(\"5000\")),  # Small amounts\n            (Decimal(\"1000000\"), 3, Decimal(\"3000000\")),  # Large amount\n            (Decimal(\"0\"), 5, Decimal(\"0\")),  # Zero amount\n            (Decimal(\"100000\"), 0, Decimal(\"0\")),  # Zero quantity\n            (Decimal(\"100000\"), 100, Decimal(\"10000000\")),  # Very large quantity\n            (Decimal(\"1\"), 1, Decimal(\"1\")),  # Minimal values\n            (Decimal(\"999999\"), 999, Decimal(\"999999000\")),  # Large numbers\n        ]\n    \n        for amount, quantity, expected in test_cases:\n            item = LineItem(\"TEST\", \"Test\", amount, date(2026, 3, 3), quantity=quantity)\n            result = line_total(item)\n>           assert result == expected, f\"For amount={amount}, quantity={quantity}: expected {expected} but got {result}\"\nE           AssertionError: For amount=150000, quantity=2: expected 300000 but got 150000\nE           assert Decimal('150000') == Decimal('300000')\n\ntest_fa_check_1.py:30: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_line_total_differential - Assertio...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "2x150000 case.\n        \"\"\"\n        test_cases = [\n            # (amount, quantity, expected)\n            (Decimal(\"150000\"), 2, Decimal(\"300000\")),  # Original bug case\n            (Decimal(\"100000\"), 1, Decimal(\"100000\")),  # Normal case\n            (Decimal(\"50000\"), 10, Decimal(\"500000\")),  # Large quantity\n            (Decimal(\"1000\"), 5, Decimal(\"5000\")),  # Small amounts\n            (Decimal(\"1000000\"), 3, Decimal(\"3000000\")),  # Large amount\n            (Decimal(\"0\"), 5, Decimal(\"0\")),  # Zero amount\n            (Decimal(\"100000\"), 0, Decimal(\"0\")),  # Zero quantity\n            (Decimal(\"100000\"), 100, Decimal(\"10000000\")),  # Very large quantity\n            (Decimal(\"1\"), 1, Decimal(\"1\")),  # Minimal values\n            (Decimal(\"999999\"), 999, Decimal(\"999999000\")),  # Large numbers\n        ]\n    \n        for amount, quantity, expected in test_cases:\n            item = LineItem(\"TEST\", \"Test\", amount, date(2026, 3, 3), quantity=quantity)\n            result = line_total(item)\n>           assert result == expected, f\"For amount={amount}, quantity={quantity}: expected {expected} but got {result}\"\nE           AssertionError: For amount=999999, quantity=999: expected 999999000 but got 998999001\nE           assert Decimal('998999001') == Decimal('999999000')\n\ntest_fa_check_1.py:30: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_line_total_differential - Assertio...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_preserve_quantity_1():\n    \"\"\"Preserve: When quantity=1, line_total should still return the amount correctly.\n    \n    This ensures the fix doesn't break the normal case where quantity is 1.\n    \"\"\"\n    item = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    result = line_total(item)\n    assert result == Decimal(\"300000\"), f\"Expected 300000 but got {result}\"",
+      "rationale": "Preserve existing behavior: when quantity=1, line_total should return the amount unchanged.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_line_total_single():\n    \"\"\"Caller: Existing test from test_claims.py should still pass.\"\"\"\n    assert line_total(LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))) == Decimal(\"300000\")",
+      "rationale": "Caller check: Ensures the existing test in test_claims.py (test_line_total_single) still works after the fix.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import LineItem, total_cost\n\ndef test_preserve_total_cost():\n    \"\"\"Preserve: total_cost should still work correctly with multiple items.\n    \n    This ensures the fix doesn't break the total_cost function that uses line_total.\n    \"\"\"\n    items = [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n        LineItem(\"XN02\", \"Xét nghiệm\", Decimal(\"1250000\"), date(2026, 3, 3)),\n    ]\n    result = total_cost(items)\n    assert result == Decimal(\"1550000\"), f\"Expected 1550000 but got {result}\"",
+      "rationale": "Preserve existing behavior: total_cost function that uses line_total should still work correctly after the fix.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

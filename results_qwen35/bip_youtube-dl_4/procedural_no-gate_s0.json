@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_4",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_4",
+    "diff": "diff --git a/youtube_dl/jsinterp.py b/youtube_dl/jsinterp.py\nindex 9737f7002..86a540d78 100644\n--- a/youtube_dl/jsinterp.py\n+++ b/youtube_dl/jsinterp.py\n@@ -143,12 +143,13 @@ class JSInterpreter(object):\n \n             assert expr.endswith(')')\n             # Function call\n-            if arg_str == '':\n-                argvals = tuple()\n-            else:\n-                argvals = tuple([\n-                    self.interpret_expression(v, local_vars, allow_recursion)\n-                    for v in arg_str.split(',')])\n+            argvals = []\n+            if arg_str:\n+                for v in arg_str.split(','):\n+                    v = v.strip()\n+                    if v:\n+                        argvals.append(self.interpret_expression(v, local_vars, allow_recursion))\n+            argvals = tuple(argvals)\n \n             if member == 'split':\n                 assert argvals == ('',)\n",
+    "test_code": "import pytest\nfrom youtube_dl.jsinterp import JSInterpreter\n\ndef test_call_function_no_args():\n    \"\"\"\n    Test case based on user description:\n    Input: function x(){return 2;} function y(a){return x()+a;} function z(){return y(3);}\n    Expected: call_function('z') should return 5.\n    \n    Current behavior: The interpreter fails to handle the call to x() inside y() \n    when x() has no arguments, likely due to incorrect argument parsing or \n    handling of empty argument lists in the function call logic.\n    \"\"\"\n    code = \"\"\"\nfunction x(){return 2;} \nfunction y(a){return x()+a;} \nfunction z(){return y(3);}\n\"\"\"\n    interpreter = JSInterpreter(code)\n    \n    # This should return 5 (2 + 3)\n    result = interpreter.call_function('z')\n    \n    assert result == 5, f\"Expected 5, but got {result}\"\n",
+    "rationale": "```python\nimport pytest\nfrom youtube_dl.jsinterp import JSInterpreter\n\ndef test_call_function_no_args():\n    \"\"\"\n    Test case based on user description:\n    Input: function x(){return 2;} function y(a){return x()+a;} function z(){return y(3);}\n    Expected: call_function('z') should return 5.\n    \n    Current behavior: The interpreter fails to handle the call to x() inside y() \n    when x() has no arguments, likely due to incorrect argument parsing or \n    handling of empty argument lists in the function call logic.\n    \"\"\"\n    code = \"\"\"\nfunction x(){return 2;} \nfunction y(a){return x()+a;} \nfunction z(){return y(3);}\n\"\"\"\n    interpreter = JSInterpreter(code)\n    \n    # This should return 5 (2 + 3)\n    result = interpreter.call_function('z')\n    \n    assert result == 5, f\"Expected 5, but got {result}\"\n```\n\n```diff\n--- a/youtube_dl/jsinterp.py\n+++ b/youtube_dl/jsinterp.py\n@@ -142,13 +142,14 @@ class JSInterpreter(object):\n                 obj = self._objects[variable]\n \n             if arg_str is None:\n                 # Member access\n                 if member == 'length':\n                     return len(obj)\n                 return obj[member]\n \n             assert expr.endswith(')')\n             # Function call\n-            if arg_str == '':\n-                argvals = tuple()\n-            else:\n-                argvals = tuple([\n-                    self.interpret_expression(v, local_vars, allow_recursion)\n-                    for v in arg_str.split(',')])\n+            argvals = []\n+            if arg_str:\n+                for v in arg_str.split(','):\n+                    v = v.strip()\n+                    if v:\n+                        argvals.append(self.interpret_expression(v, local_vars, allow_recursion))\n+            argvals = tuple(argvals)\n \n             if member == 'split':\n                 assert argvals == ('',)\n```",
+    "attempt": 1,
+    "tokens": 3701,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 10.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

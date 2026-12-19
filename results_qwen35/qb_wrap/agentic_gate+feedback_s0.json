@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Looking at the code, I can see the bug. The issue is on line 4:\n\n```python\nend = text.rfind(' ', 0, cols + 1)\n```\n\nWhen `rfind` finds a space at position `end`, we then do `text[end:]`, which starts AFTER the space. However, the space is already included in `text[:end]`, so that's correct.\n\nBut the real issue is that when there's no space at or before `cols`, we set `end = cols`, and then do `text[:cols]` and `text[cols:]`. This is correct.\n\nWait, let me trace through an example more carefully:\n- `text = \"hello world\"`, `cols = 5`\n- `text.rfind(' ', 0, 6)` searches in \"hello worl\" (positions 0-5)\n- There's no space in that range, so `rfind` returns `-1`\n- We set `end = 5`\n- `text[:5]` = \"hello\", `text[5:]` = \" world\"\n- `lines` = [\"hello\"]\n- `text` = \" world\"\n- `len(text)` = 6, which is > `cols` = 5\n- `text.rfind(' ', 0, 6)` searches in \" world\" (positions 0-5)\n- There's a space at position 0, so `rfind` returns `0`\n- `text[:0]` = \"\", `text[0:]` = \"world\"\n- `lines` = [\"hello\", \"\"]\n- `text` = \"world\"\n- `len(text)` = 5, which is not > `cols` = 5\n- Exit loop\n- Return `[\"hello\", \"\"]`\n\nThe issue is that when `rfind` returns `0`, we create an empty line. But we should instead include the space in the previous line.\n\nActually, I think the bug is simpler. The issue is that when `rfind` finds a space at position `end`, we should NOT include the space in the current line. Instead, we should include the space in the next line.\n\nWait, but that would mean the concatenation of the lines doesn't match the original text.\n\nLet me re-think this. The goal is to preserve the original spaces. So if the original text is \"hello world\", the lines should be [\"hello\", \" world\"], not [\"hello\", \"world\"].\n\nBut the current code produces [\"hello\", \"\"] when `rfind` returns `0`.\n\nThe fix should be to check if `end == 0`, and if so, don't create an empty line. Instead, we should append the space to the previous line.\n\nBut wait, the previous line is \"hello\", which doesn't include the space. So we shou",
+    "attempt": 3,
+    "tokens": 319473,
+    "tool_calls": 6
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 473.9,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

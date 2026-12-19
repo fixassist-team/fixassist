@@ -1,0 +1,121 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..6d03a63 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, _ = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "\"\"\"Repro check for TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'.\"\"\"\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import apply_copay\n\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n    # Create a claim with items\n    items = [\n        LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n        LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n    ]\n    claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n    # Create a policy with valid coverage period\n    policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\n    \n    # This should trigger the bug in original code:\n    # total_cost returns (Decimal, int), but original code does:\n    #   covered = total_cost(items)  # covered is a tuple\n    #   apply_copay(covered, policy.copay_percent)  # TypeError!\n    \n    # The bug manifests when apply_copay tries to multiply the tuple by a Decimal\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        compute_payout(claim, policy)",
+    "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\"))\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, _ = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 264710,
+    "tool_calls": 36
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n        # Create a claim with items\n        items = [\n            LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n            LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n        ]\n        claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n        # Create a policy with valid coverage period\n>       policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\nE       TypeError: Policy.__init__() missing 2 required positional arguments: 'policy_id' and 'holder'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - TypeError: Policy.__init__()...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n        # Create a claim with items\n        items = [\n            LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n            LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n        ]\n        claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n        # Create a policy with valid coverage period\n>       policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\nE       TypeError: Policy.__init__() missing 2 required positional arguments: 'policy_id' and 'holder'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - TypeError: Policy.__init__()...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\n\"\"\"Repro check for TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'.\"\"\"\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import apply_copay\n\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n    # Create a claim with items\n    items = [\n        LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n        LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n    ]\n    claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n    # Create a policy with valid coverage period\n    policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\n    \n    # This should trigger the bug in original code:\n    # total_cost returns (Decimal, int), but original code does:\n    #   covered = total_cost(items)  # covered is a tuple\n    #   apply_copay(covered, policy.copay_percent)  # TypeError!\n    \n    # The bug manifests when apply_copay tries to multiply the tuple by a Decimal\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        compute_payout(claim, policy)\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n        # Create a claim with items\n        items = [\n            LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n            LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n        ]\n        claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n        # Create a policy with valid coverage period\n>       policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\nE       TypeError: Policy.__init__() missing 2 required positional arguments: 'policy_id' and 'holder'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - TypeError: Policy.__init__()...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 385.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "\"\"\"Repro check for TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'.\"\"\"\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import apply_copay\n\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n    # Create a claim with items\n    items = [\n        LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n        LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n    ]\n    claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n    # Create a policy with valid coverage period\n    policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\n    \n    # This should trigger the bug in original code:\n    # total_cost returns (Decimal, int), but original code does:\n    #   covered = total_cost(items)  # covered is a tuple\n    #   apply_copay(covered, policy.copay_percent)  # TypeError!\n    \n    # The bug manifests when apply_copay tries to multiply the tuple by a Decimal\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        compute_payout(claim, policy)",
+      "rationale": "Reproduces the exact TypeError described in the bug: when total_cost returns a tuple (total, n_items) but the original code assigns it to covered and passes it to apply_copay, which tries to multiply the sequence by a Decimal.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n        # Create a claim with items\n        items = [\n            LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n            LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n        ]\n        claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n        # Create a policy with valid coverage period\n>       policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\nE       TypeError: Policy.__init__() missing 2 required positional arguments: 'policy_id' and 'holder'\n\ntest_fa_check_0.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - TypeError: Policy.__init__() miss...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n        # Create a claim with items\n        items = [\n            LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=\"2024-01-01\"),\n            LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=\"2024-01-02\"),\n        ]\n        claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n        # Create a policy with valid coverage period\n>       policy = Policy(start=\"2024-01-01\", end=\"2024-12-31\", copay_percent=Decimal(\"10\"), annual_limit=Decimal(\"1000000\"))\nE       TypeError: Policy.__init__() missing 2 required positional arguments: 'policy_id' and 'holder'\n\ntest_fa_check_0.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - TypeError: Policy.__init__() miss...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "repro",
+      "code": "\"\"\"Repro check for TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'.\"\"\"\nimport pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import apply_copay\n\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError when total_cost returns a tuple but is passed to apply_copay.\"\"\"\n    # Create a claim with items\n    items = [\n        LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=date(2024, 1, 1)),\n        LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=date(2024, 1, 2)),\n    ]\n    claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n    \n    # Create a policy with valid coverage period\n    policy = Policy(\n        policy_id=\"P1\",\n        holder=\"H1\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"1000000\"),\n        copay_percent=Decimal(\"10\"),\n    )\n    \n    # This should trigger the bug in original code:\n    # total_cost returns (Decimal, int), but original code does:\n    #   covered = total_cost(items)  # covered is a tuple\n    #   apply_copay(covered, policy.copay_percent)  # TypeError!\n    \n    # The bug manifests when apply_copay tries to multiply the tuple by a Decimal\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        compute_payout(claim, policy)",
+      "rationale": "Reproduces the exact TypeError described in the bug: when total_cost returns a tuple (total, n_items) but the original code assigns it to covered and passes it to apply_copay, which tries to multiply the sequence by a Decimal.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "\"\"\"Debug check to see what total_cost returns.\"\"\"\nimport pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem, total_cost\n\n\ndef test_total_cost_return():\n    \"\"\"Check what total_cost returns.\"\"\"\n    # Create a claim with items\n    items = [\n        LineItem(code=\"A\", description=\"Service A\", amount=Decimal(\"100\"), service_date=date(2024, 1, 1)),\n        LineItem(code=\"B\", description=\"Service B\", amount=Decimal(\"200\"), service_date=date(2024, 1, 2)),\n    ]\n    claim = Claim(claim_id=\"C1\", policy_id=\"P1\", facility_id=\"F1\", items=items)\n\n    # Check what total_cost returns\n    result = total_cost(items)\n    assert isinstance(result, tuple)",
+      "rationale": "Debug check to see what total_cost returns",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

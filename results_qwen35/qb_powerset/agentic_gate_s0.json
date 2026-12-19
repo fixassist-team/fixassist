@@ -1,0 +1,140 @@
+{
+  "bug_id": "qb_powerset",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_powerset",
+    "diff": "diff --git a/qbugs/powerset.py b/qbugs/powerset.py\nindex b287c51..09188e2 100644\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n",
+    "test_code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_includes_empty_set():\n    \"\"\"The empty set should always be a subset of arr.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, \"Empty set should be in powerset result\"",
+    "rationale": "```diff\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,8 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n```",
+    "attempt": 1,
+    "tokens": 96067,
+    "tool_calls": 28
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_includes_empty_set _______________________\n\n    def test_powerset_includes_empty_set():\n        \"\"\"The empty set should always be a subset of arr.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, \"Empty set should be in powerset result\"\nE       AssertionError: Empty set should be in powerset result\nE       assert [] in [['a', 'b']]\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_powerset_includes_empty_set - AssertionE...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 49.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_includes_empty_set():\n    \"\"\"The empty set should always be a subset of arr.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, \"Empty set should be in powerset result\"",
+      "rationale": "The bug description states that the empty set is always a subset of arr. The original code fails to include the empty set in the result for non-empty inputs.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.73,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_includes_empty_set _______________________\n\n    def test_powerset_includes_empty_set():\n        \"\"\"The empty set should always be a subset of arr.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, \"Empty set should be in powerset result\"\nE       AssertionError: Empty set should be in powerset result\nE       assert [] in [['a', 'b']]\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_powerset_includes_empty_set - AssertionError:...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_size_and_uniqueness():\n    \"\"\"The powerset should have exactly 2^n subsets for n elements, all unique.\"\"\"\n    for n in range(10):\n        # Generate random inputs\n        import random\n        random.seed(0)\n        elements = [chr(ord('a') + random.randint(0, 25)) for _ in range(n)]\n        \n        result = powerset(elements)\n        \n        # Check size is 2^n\n        assert len(result) == 2 ** n, f\"Expected {2**n} subsets, got {len(result)} for input of size {n}\"\n        \n        # Check all subsets are unique\n        assert len(result) == len(set(tuple(sub) for sub in result)), \"All subsets should be unique\"\n        \n        # Check empty set is present\n        assert [] in result, \"Empty set should be in powerset\"\n        \n        # Check original elements are in result\n        for elem in elements:\n            assert any(elem in sub for sub in result), f\"Element {elem} should be in some subset\"",
+      "rationale": "The powerset should have exactly 2^n subsets for n elements, all unique, including the empty set. This property must hold for any correct implementation and will fail on the buggy code which only returns subsets containing the first element.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.71,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________ test_powerset_size_and_uniqueness _______________________\n\n    def test_powerset_size_and_uniqueness():\n        \"\"\"The powerset should have exactly 2^n subsets for n elements, all unique.\"\"\"\n        for n in range(10):\n            # Generate random inputs\n            import random\n            random.seed(0)\n            elements = [chr(ord('a') + random.randint(0, 25)) for _ in range(n)]\n    \n            result = powerset(elements)\n    \n            # Check size is 2^n\n>           assert len(result) == 2 ** n, f\"Expected {2**n} subsets, got {len(result)} for input of size {n}\"\nE           AssertionError: Expected 2 subsets, got 1 for input of size 1\nE           assert 1 == (2 ** 1)\nE            +  where 1 = len([['m']])\n\ntest_fa_check_1.py:15: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_uniqueness - AssertionError...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.75,
+          "log_tail": "=====================\n______________________ test_powerset_size_and_uniqueness _______________________\n\n    def test_powerset_size_and_uniqueness():\n        \"\"\"The powerset should have exactly 2^n subsets for n elements, all unique.\"\"\"\n        for n in range(10):\n            # Generate random inputs\n            import random\n            random.seed(0)\n            elements = [chr(ord('a') + random.randint(0, 25)) for _ in range(n)]\n    \n            result = powerset(elements)\n    \n            # Check size is 2^n\n            assert len(result) == 2 ** n, f\"Expected {2**n} subsets, got {len(result)} for input of size {n}\"\n    \n            # Check all subsets are unique\n>           assert len(result) == len(set(tuple(sub) for sub in result)), \"All subsets should be unique\"\nE           AssertionError: All subsets should be unique\nE           assert 256 == 255\nE            +  where 256 = len([[], ['m'], ['p'], ['p', 'm'], ['q'], ['q', 'm'], ...])\nE            +  and   255 = len({(), ('b',), ('b', 'i'), ('b', 'i', 'm'), ('b', 'i', 'p'), ('b', 'i', 'p', 'm'), ...})\nE            +    where {(), ('b',), ('b', 'i'), ('b', 'i', 'm'), ('b', 'i', 'p'), ('b', 'i', 'p', 'm'), ...} = set(<generator object test_powerset_size_and_uniqueness.<locals>.<genexpr> at 0x7f3415cc1af0>)\n\ntest_fa_check_1.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_uniqueness - AssertionError...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_example_from_docstring():\n    \"\"\"Test the example from the docstring.\"\"\"\n    result = powerset(['a', 'b', 'c'])\n    expected = [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n    assert result == expected, f\"Expected {expected}, got {result}\"\n\ndef test_powerset_single_element():\n    \"\"\"Test with a single element.\"\"\"\n    result = powerset(['a'])\n    assert result == [[], ['a']], f\"Expected [[], ['a']], got {result}\"\n\ndef test_powerset_empty_list():\n    \"\"\"Test with an empty list.\"\"\"\n    result = powerset([])\n    assert result == [[]], f\"Expected [[]], got {result}\"",
+      "rationale": "These tests verify that the powerset function produces correct results for normal inputs, single elements, and empty lists. The fix should preserve these correct behaviors.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "set_example_from_docstring():\n        \"\"\"Test the example from the docstring.\"\"\"\n        result = powerset(['a', 'b', 'c'])\n        expected = [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']], got [['a', 'b', 'c']]\nE       assert [['a', 'b', 'c']] == [[], ['c'], [...a', 'c'], ...]\nE         \nE         At index 0 diff: ['a', 'b', 'c'] != []\nE         Right contains 7 more items, first extra item: ['c']\nE         Use -v to get more diff\n\ntest_fa_check_2.py:8: AssertionError\n_________________________ test_powerset_single_element _________________________\n\n    def test_powerset_single_element():\n        \"\"\"Test with a single element.\"\"\"\n        result = powerset(['a'])\n>       assert result == [[], ['a']], f\"Expected [[], ['a']], got {result}\"\nE       AssertionError: Expected [[], ['a']], got [['a']]\nE       assert [['a']] == [[], ['a']]\nE         \nE         At index 0 diff: ['a'] != []\nE         Right contains one more item: ['a']\nE         Use -v to get more diff\n\ntest_fa_check_2.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_powerset_example_from_docstring - AssertionEr...\nFAILED test_fa_check_2.py::test_powerset_single_element - AssertionError: Exp...\n2 failed, 1 passed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nheck_2.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_powerset_example_from_docstring - AssertionEr...\nFAILED test_fa_check_2.py::test_powerset_single_element - AssertionError: Exp...\n2 failed, 1 passed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_larger_input():\n    \"\"\"Test with a larger input to ensure correctness.\"\"\"\n    result = powerset([1, 2, 3, 4])\n    \n    # Should have 2^4 = 16 subsets\n    assert len(result) == 16, f\"Expected 16 subsets, got {len(result)}\"\n    \n    # Should include empty set\n    assert [] in result, \"Empty set should be present\"\n    \n    # Should include the full set\n    assert [1, 2, 3, 4] in result, \"Full set should be present\"\n    \n    # All elements should appear in some subset\n    for elem in [1, 2, 3, 4]:\n        assert any(elem in sub for sub in result), f\"Element {elem} should be in some subset\"",
+      "rationale": "This test verifies that the powerset function correctly handles larger inputs and produces the expected number of subsets (2^n). The fix should preserve this correct behavior.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_powerset_larger_input __________________________\n\n    def test_powerset_larger_input():\n        \"\"\"Test with a larger input to ensure correctness.\"\"\"\n        result = powerset([1, 2, 3, 4])\n    \n        # Should have 2^4 = 16 subsets\n>       assert len(result) == 16, f\"Expected 16 subsets, got {len(result)}\"\nE       AssertionError: Expected 16 subsets, got 1\nE       assert 1 == 16\nE        +  where 1 = len([[1, 2, 3, 4]])\n\ntest_fa_check_3.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_powerset_larger_input - AssertionError: Expec...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n6 subsets, got 1\nE       assert 1 == 16\nE        +  where 1 = len([[1, 2, 3, 4]])\n\ntest_fa_check_3.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_powerset_larger_input - AssertionError: Expec...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

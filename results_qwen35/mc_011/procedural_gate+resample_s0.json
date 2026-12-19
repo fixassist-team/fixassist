@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_011",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích ngắn\nInput: Hạn mức 10tr, đồng chi trả 20%, hạn mức còn 5tr, tổng chi trả cần 5tr. Code hiện tại tính `min(covered, remaining)` trước khi áp đồng chi trả, nên chỉ chi 4tr (20% của 5tr) thay vì 5tr (100% của 5tr vì đồng chi trả đã được trừ khỏi hạn mức). Logic sai ở bước 5 của hàm `compute_payout`: cần áp đồng chi trả lên toàn bộ chi phí trước khi so sánh với hạn mức còn lại, hoặc hiểu rằng đồng chi trả là phần người dùng trả nên hạn mức chỉ áp cho phần còn lại. Tuy nhiên, đọc kỹ mô tả: \"đồng chi trả 20%, hạn mức còn 5tr\" thường có nghĩa là hạn mức bao gồm cả phần đồng chi trả. Code hiện tại: `min(covered, remaining)` rồi `apply_copay`. Nếu `covered`=5, `remaining`=5 -> `min`=5 -> `apply_copay(5, 20%)` = 4. Đúng ra nếu hạn mức là 10tr và đã dùng 5tr, thì còn 5tr để chi. Nếu đồng chi trả là 20%, nghĩa là người dùng trả 20%, bảo hiểm trả 80%. Nhưng ở đây mô tả nói \"hệ thống chi 4tr, đúng ra phải chi 5tr\". Điều này ngụ ý rằng giới hạn 5tr là giới hạn tối đa bảo hiểm có thể chi, và đồng chi trả 20% là phần người dùng trả. Nếu tổng chi là 5tr, người dùng trả 1tr, bảo hiểm trả 4tr. Nhưng nếu hạn mức còn 5tr, và bảo hiểm phải chi hết 5tr (tức là người dùng trả 1tr), thì logic `min(covered, remaining)` đang bị chặn bởi `remaining` trước khi tính đồng chi trả. Wait, logic `apply_copay` thường là `covered * (1 - copay_percent)`. Nếu `covered`=5, `copay`=20% -> trả 4. Vậy tại sao \"đúng ra phải chi 5tr\"? Có thể hiểu là hạn mức 10tr là tổng hạn mức, đồng chi trả 20% là phần người dùng trả, nên bảo hiểm chỉ chịu 80%. Nhưng nếu hạn mức còn 5tr, và tổng chi 5tr, thì bảo hiểm nên chi hết 5tr (nếu đồng chi trả được trừ khỏi hạn mức). Hoặc có thể logic là: Hạn mức còn 5tr. Chi phí 5tr. Đồng chi trả 20% -> Người dùng trả 1tr, Bảo hiểm trả 4tr. Tại sao lại nói \"đúng ra phải chi 5tr\"? Có thể mô tả lỗi ngụ ý rằng đồng chi trả KHÔNG được trừ khỏi hạn mức, hoặc hạn mức 10tr là hạn mức của bảo hiểm (không bao gồm đồng chi trả). Nếu hạn mức 10tr là hạn mức của bảo hiểm, và đã dùn",
+    "attempt": 1,
+    "tokens": 22877,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.62,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 322.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..f565a1b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,7 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_repro_bug():\n    \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n    # Create a policy with excluded service \"XN01\"\n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # With the bug, is_service_excluded(\"xn01\") returns False even though \"XN01\" is excluded\n    # This means the service is NOT excluded, which is wrong\n    assert policy.is_service_excluded(\"xn01\") is True, \\\n        \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,7 @@ class Policy:\n         return is_within_coverage(self.start, self.end, service_date)\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n```",
+    "attempt": 1,
+    "tokens": 232387,
+    "tool_calls": 34
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "===============================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n        # Create a policy with excluded service \"XN01\"\n        policy = load_policy({\n            \"policy_id\": \"POL001\",\n            \"holder\": \"TEST\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # With the bug, is_service_excluded(\"xn01\") returns False even though \"XN01\" is excluded\n        # This means the service is NOT excluded, which is wrong\n>       assert policy.is_service_excluded(\"xn01\") is True, \\\n            \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Service 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='POL001', holder='TEST', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('0'), excluded_services=['XN01']).is_service_excluded\n\ntest_fixassist_agent.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Service 'xn0...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 795.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_repro_bug():\n    \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n    # Create a policy with excluded service \"XN01\"\n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # With the bug, is_service_excluded(\"xn01\") returns False even though \"XN01\" is excluded\n    # This means the service is NOT excluded, which is wrong\n    assert policy.is_service_excluded(\"xn01\") is True, \\\n        \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"",
+      "rationale": "Reproduces the bug where service code 'xn01' (lowercase) is not recognized as excluded when 'XN01' (uppercase) is in excluded_services. The method should normalize the code (remove spaces, uppercase) before checking.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": " ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n        # Create a policy with excluded service \"XN01\"\n        policy = load_policy({\n            \"policy_id\": \"POL001\",\n            \"holder\": \"TEST\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # With the bug, is_service_excluded(\"xn01\") returns False even though \"XN01\" is excluded\n        # This means the service is NOT excluded, which is wrong\n>       assert policy.is_service_excluded(\"xn01\") is True, \\\n            \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Service 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='POL001', holder='TEST', start=datetime.date(2024, 1, 1), end=datetime.date(2024, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('0'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_0.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Service 'xn01' sh...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_generalize_case_insensitive():\n    \"\"\"Verify is_service_excluded works case-insensitively for various inputs.\"\"\"\n    test_cases = [\n        # (excluded_service, test_code, expected_result)\n        (\"XN01\", \"xn01\", True),\n        (\"XN01\", \"XN01\", True),\n        (\"XN01\", \"Xn01\", True),\n        (\"XN01\", \"xN01\", True),\n        (\"XN01\", \"xn01 \", True),  # with trailing space\n        (\"XN01\", \" xn01\", True),  # with leading space\n        (\"XN01\", \" xn01 \", True), # with both spaces\n        (\"XN01\", \"xn01_extra\", False),  # different code\n        (\"XN01\", \"xn01\", True),  # exact match\n        (\"xN01\", \"XN01\", True),  # excluded in lowercase\n        (\"xN01\", \"xn01\", True),  # both lowercase\n        (\"XN01\", \"xn01\", True),  # excluded uppercase, test lowercase\n        (\"\", \"anything\", False),  # empty excluded list\n        (\"SERVICE1\", \"service1\", True),  # different service code\n        (\"SERVICE1\", \"SERVICE1\", True),  # exact match\n        (\"SERVICE1\", \"service1\", True),  # case insensitive\n        (\"SERVICE1\", \"Service1\", True),  # mixed case\n    ]\n    \n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    for excluded_service, test_code, expected in test_cases:\n        if excluded_service == \"\":\n            # Empty excluded list\n            policy_empty = load_policy({\n                \"policy_id\": \"POL001\",\n                \"holder\": \"TEST\",\n                \"start\": \"2024-01-01\",\n                \"end\": \"2024-12-31\",\n                \"annual_limit\": \"10000000\",\n                \"excluded_services\": []\n            })\n            result = policy_empty.is_service_excluded(test_code)\n            assert result == expected, f\"Empty list: {test_code} should be {'excluded' if expected else 'not excluded'}\"\n        else:\n            result = policy.is_service_excluded(test_code)\n            assert result == expected, f\"Code '{test_code}' with excluded '{excluded_service}': expected {expected}, got {result}\"",
+      "rationale": "Generalize check that verifies is_service_excluded works correctly for case-insensitive matching and handles spaces. This property must hold for any correct fix - the method should normalize the input code (remove spaces, uppercase) before checking against excluded_services.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "se\n        ]\n    \n        policy = load_policy({\n            \"policy_id\": \"POL001\",\n            \"holder\": \"TEST\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        for excluded_service, test_code, expected in test_cases:\n            if excluded_service == \"\":\n                # Empty excluded list\n                policy_empty = load_policy({\n                    \"policy_id\": \"POL001\",\n                    \"holder\": \"TEST\",\n                    \"start\": \"2024-01-01\",\n                    \"end\": \"2024-12-31\",\n                    \"annual_limit\": \"10000000\",\n                    \"excluded_services\": []\n                })\n                result = policy_empty.is_service_excluded(test_code)\n                assert result == expected, f\"Empty list: {test_code} should be {'excluded' if expected else 'not excluded'}\"\n            else:\n                result = policy.is_service_excluded(test_code)\n>               assert result == expected, f\"Code '{test_code}' with excluded '{excluded_service}': expected {expected}, got {result}\"\nE               AssertionError: Code 'xn01' with excluded 'XN01': expected True, got False\nE               assert False == True\n\ntest_fa_check_1.py:51: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_case_insensitive - AssertionError:...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "   ]\n    \n        policy = load_policy({\n            \"policy_id\": \"POL001\",\n            \"holder\": \"TEST\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        for excluded_service, test_code, expected in test_cases:\n            if excluded_service == \"\":\n                # Empty excluded list\n                policy_empty = load_policy({\n                    \"policy_id\": \"POL001\",\n                    \"holder\": \"TEST\",\n                    \"start\": \"2024-01-01\",\n                    \"end\": \"2024-12-31\",\n                    \"annual_limit\": \"10000000\",\n                    \"excluded_services\": []\n                })\n                result = policy_empty.is_service_excluded(test_code)\n                assert result == expected, f\"Empty list: {test_code} should be {'excluded' if expected else 'not excluded'}\"\n            else:\n                result = policy.is_service_excluded(test_code)\n>               assert result == expected, f\"Code '{test_code}' with excluded '{excluded_service}': expected {expected}, got {result}\"\nE               AssertionError: Code 'service1' with excluded 'SERVICE1': expected True, got False\nE               assert False == True\n\ntest_fa_check_1.py:51: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_case_insensitive - AssertionError:...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_preserve_exact_matching():\n    \"\"\"Preserve existing behavior: exact code matching still works.\"\"\"\n    # Test exact matching (uppercase)\n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # Exact match should work\n    assert policy.is_service_excluded(\"XN01\") is True\n    assert policy.is_service_excluded(\"KB01\") is False\n    \n    # Different service codes should not match\n    assert policy.is_service_excluded(\"XN02\") is False\n    assert policy.is_service_excluded(\"XN01\") is True\n    \n    # Empty excluded list\n    policy_empty = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": []\n    })\n    assert policy_empty.is_service_excluded(\"XN01\") is False\n    assert policy_empty.is_service_excluded(\"anything\") is False",
+      "rationale": "Preserve existing behavior where exact code matching works correctly. The fix should not break the case where the service code exactly matches an excluded service.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.money import parse_amount, apply_copay, round_vnd\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\n\ndef test_caller_compute_payout_with_excluded_service():\n    \"\"\"Verify compute_payout correctly excludes services when is_service_excluded returns True.\"\"\"\n    # Create a policy with excluded service \"XN01\"\n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # Create a claim with a service item \"xn01\" (lowercase)\n    claim = Claim(\n        claim_id=\"CLM001\",\n        policy_id=\"POL001\",\n        facility_id=\"BV001\",\n        items=[\n            LineItem(\n                code=\"xn01\",\n                description=\"Test service\",\n                amount=parse_amount(\"100000\"),\n                service_date=date(2024, 6, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[]\n    )\n    \n    # The excluded service should be filtered out, so payout should be 0\n    # (because the only item is excluded)\n    payout = compute_payout(claim, policy)\n    assert payout == 0, f\"Excluded service should result in 0 payout, got {payout}\"\n    \n    # Now add a non-excluded service\n    claim2 = Claim(\n        claim_id=\"CLM002\",\n        policy_id=\"POL001\",\n        facility_id=\"BV001\",\n        items=[\n            LineItem(\n                code=\"xn01\",\n                description=\"Excluded service\",\n                amount=parse_amount(\"100000\"),\n                service_date=date(2024, 6, 15),\n                quantity=1\n            ),\n            LineItem(\n                code=\"KB01\",\n                description=\"Non-excluded service\",\n                amount=parse_amount(\"50000\"),\n                service_date=date(2024, 6, 16),\n                quantity=1\n            )\n        ],\n        diagnoses=[]\n    )\n    \n    # Only KB01 should be included, so payout should be based on KB01\n    # KB01: 50000 * 1 = 50000, copay 20% = 40000\n    payout2 = compute_payout(claim2, policy)\n    assert payout2 == 40000, f\"Only non-excluded service should be paid, got {payout2}\"",
+      "rationale": "Verify that the caller (compute_payout in eligibility.py) correctly uses is_service_excluded to filter out excluded services. This check ensures the integration between is_service_excluded and the payout computation works correctly.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "payout correctly excludes services when is_service_excluded returns True.\"\"\"\n        # Create a policy with excluded service \"XN01\"\n        policy = load_policy({\n            \"policy_id\": \"POL001\",\n            \"holder\": \"TEST\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # Create a claim with a service item \"xn01\" (lowercase)\n        claim = Claim(\n            claim_id=\"CLM001\",\n            policy_id=\"POL001\",\n            facility_id=\"BV001\",\n            items=[\n                LineItem(\n                    code=\"xn01\",\n                    description=\"Test service\",\n                    amount=parse_amount(\"100000\"),\n                    service_date=date(2024, 6, 15),\n                    quantity=1\n                )\n            ],\n            diagnoses=[]\n        )\n    \n        # The excluded service should be filtered out, so payout should be 0\n        # (because the only item is excluded)\n        payout = compute_payout(claim, policy)\n>       assert payout == 0, f\"Excluded service should result in 0 payout, got {payout}\"\nE       AssertionError: Excluded service should result in 0 payout, got 100000\nE       assert Decimal('100000') == 0\n\ntest_fa_check_3.py:41: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_with_excluded_service\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nd service should result in 0 payout, got 100000\nE       assert Decimal('100000') == 0\n\ntest_fa_check_3.py:41: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_with_excluded_service\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_preserve_basic_functionality():\n    \"\"\"Preserve basic functionality: method exists and returns boolean.\"\"\"\n    policy = load_policy({\n        \"policy_id\": \"POL001\",\n        \"holder\": \"TEST\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # Method should return boolean\n    assert isinstance(policy.is_service_excluded(\"XN01\"), bool)\n    assert isinstance(policy.is_service_excluded(\"anything\"), bool)\n    \n    # Basic functionality: exact match (case-sensitive on original code)\n    # This is the \"preserved\" behavior - exact string matching\n    assert policy.is_service_excluded(\"XN01\") is True\n    assert policy.is_service_excluded(\"XN02\") is False\n    assert policy.is_service_excluded(\"\") is False",
+      "rationale": "Preserve basic functionality: the method exists, returns boolean, and exact string matching works. The fix should not break these fundamental behaviors.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

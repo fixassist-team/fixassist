@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_11",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_11",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1603,7 +1603,10 @@ def str_or_none(v, default=None):\n     return default if v is None else compat_str(v)\n \n \n-def str_to_int(int_str):\n+def str_to_int(int_str, default=None):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return default\n@@ -1611,6 +1614,10 @@ def str_to_int(int_str):\n     int_str = re.sub(r'[,\\.\\+]', '', int_str)\n     return int(int_str)\n \n \n+def int_or_none(v, default=None):\n+    if v is None:\n+        return default\n+    return int(v)\n+\n+\n def float_or_none(v, scale=1, invscale=1, default=None):\n     if v is None:\n         return default\n",
+    "test_code": "# test test_str_to_int.py\n# test file to reproduce the bug in str_to_int\n# This test must FAIL on the buggy code and PASS after the fix.\n\nimport sys\nimport os\n\n# Add the current directory to the path to import youtube_dl.utils\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import str_to_int\n\n\ndef test_str_to_int_with_integer_input():\n    \"\"\"\n    Test case for the bug described:\n    str_to_int(523) must return 523.\n    \n    The bug is that str_to_int fails when the input is already an integer.\n    According to the description, the function should handle integer inputs\n    correctly by returning them as-is (or converting them appropriately).\n    \"\"\"\n    # Test with integer input as described in the bug report\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"\n    \n    # Additional test with negative integer\n    result_neg = str_to_int(-123)\n    assert result_neg == -123, f\"Expected -123, got {result_neg}\"\n    \n    # Additional test with zero\n    result_zero = str_to_int(0)\n    assert result_zero == 0, f\"Expected 0, got {result_zero}\"\n",
+    "rationale": "```python\n# test test_str_to_int.py\n# test file to reproduce the bug in str_to_int\n# This test must FAIL on the buggy code and PASS after the fix.\n\nimport sys\nimport os\n\n# Add the current directory to the path to import youtube_dl.utils\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import str_to_int\n\n\ndef test_str_to_int_with_integer_input():\n    \"\"\"\n    Test case for the bug described:\n    str_to_int(523) must return 523.\n    \n    The bug is that str_to_int fails when the input is already an integer.\n    According to the description, the function should handle integer inputs\n    correctly by returning them as-is (or converting them appropriately).\n    \"\"\"\n    # Test with integer input as described in the bug report\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"\n    \n    # Additional test with negative integer\n    result_neg = str_to_int(-123)\n    assert result_neg == -123, f\"Expected -123, got {result_neg}\"\n    \n    # Additional test with zero\n    result_zero = str_to_int(0)\n    assert result_zero == 0, f\"Expected 0, got {result_zero}\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1603,7 +1603,10 @@ def str_or_none(v, default=None):\n     return default if v is None else compat_str(v)\n \n \n-def str_to_int(int_str):\n+def str_to_int(int_str, default=None):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return default\n@@ -1611,6 +1614,10 @@ def str_to_int(int_str):\n     int_str = re.sub(r'[,\\.\\+]', '', int_str)\n     return int(int_str)\n \n \n+def int_or_none(v, default=None):\n+    if v is None:\n+        return default\n+    return int(v)\n+\n+\n def float_or_none(v, scale=1, invscale=1, default=None):\n     if v is None:\n         return default\n```",
+    "attempt": 1,
+    "tokens": 203865,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.01,
+        "log_tail": "_to_int fails when the input is already an integer.\n        According to the description, the function should handle integer inputs\n        correctly by returning them as-is (or converting them appropriately).\n        \"\"\"\n        # Test with integer input as described in the bug report\n>       result = str_to_int(523)\n\ntest_fixassist_agent.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:3524: in str_to_int\n    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = '[,\\\\.\\\\+]', repl = '', string = 523, count = 0, flags = 0\n\n    def sub(pattern, repl, string, count=0, flags=0):\n        \"\"\"Return the string obtained by replacing the leftmost\n        non-overlapping occurrences of the pattern in string by the\n        replacement repl.  repl can be either a string or a callable;\n        if a string, backslash escapes in it are processed.  If it is\n        a callable, it's passed the Match object and must return\n        a replacement string to be used.\"\"\"\n>       return _compile(pattern, flags).sub(repl, string, count)\nE       TypeError: expected string or bytes-like object\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:210: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_str_to_int_with_integer_input - TypeErro...\n1 failed in 0.82s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 222.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..01682c0 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_bug_repro():\n    \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n    The buggy code has infinite loop because approx starts at x/2=1\n    and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n    \"\"\"\n    # Test case: x=2, epsilon=0.01\n    # The buggy code has infinite loop\n    result = sqrt(2, 0.01)\n    # After the loop, result should be close to sqrt(2)\n    expected = 1.4142135623730951\n    assert abs(result - expected) <= 0.01, f\"sqrt(2, 0.01) = {result}, expected within 0.01 of {expected}\"",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(x - approx * approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n```",
+    "attempt": 1,
+    "tokens": 134380,
+    "tool_calls": 30
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_bug_repro ______________________________\n\n    def test_sqrt_bug_repro():\n        \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n        The buggy code has infinite loop because approx starts at x/2=1\n        and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n        \"\"\"\n        # Test case: x=2, epsilon=0.01\n        # The buggy code has infinite loop\n>       result = sqrt(2, 0.01)\n\ntest_fixassist_agent.py:12: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_bug_repro - Failed: Timeout (>60.0s...\n1 failed in 60.04s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.64,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 677.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_bug_repro():\n    \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n    The buggy code has infinite loop because approx starts at x/2=1\n    and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n    \"\"\"\n    # Test case: x=2, epsilon=0.01\n    # The buggy code has infinite loop\n    result = sqrt(2, 0.01)\n    # After the loop, result should be close to sqrt(2)\n    expected = 1.4142135623730951\n    assert abs(result - expected) <= 0.01, f\"sqrt(2, 0.01) = {result}, expected within 0.01 of {expected}\"",
+      "rationale": "This test reproduces the infinite loop bug in the original code. The buggy condition `abs(x - approx) > epsilon` never becomes false when approx starts at x/2, causing an infinite loop. The fixed code uses `abs(x - approx * approx) > epsilon` which correctly terminates.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_bug_repro ______________________________\n\n    def test_sqrt_bug_repro():\n        \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n        The buggy code has infinite loop because approx starts at x/2=1\n        and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n        \"\"\"\n        # Test case: x=2, epsilon=0.01\n        # The buggy code has infinite loop\n>       result = sqrt(2, 0.01)\n\ntest_fa_check_0.py:12: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_bug_repro - Failed: Timeout (>60.0s) fro...\n1 failed in 60.03s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport math\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_generalize():\n    \"\"\"Generalize: sqrt result must be within epsilon of true sqrt(x) for many inputs.\n    \n    This check verifies the core invariant: |result - sqrt(x)| <= epsilon\n    This property must hold for ANY correct fix, not just the specific patch.\n    \"\"\"\n    # Use multiple test cases with different x and epsilon values\n    test_cases = [\n        (2, 0.01),\n        (10, 0.01),\n        (100, 0.01),\n        (1000, 0.01),\n        (1.5, 0.001),\n        (10000, 0.001),\n        (2, 0.001),\n        (10, 0.001),\n    ]\n    \n    for x, epsilon in test_cases:\n        result = sqrt(x, epsilon)\n        expected = math.sqrt(x)\n        # The result must be within epsilon of the true sqrt(x)\n        assert abs(result - expected) <= epsilon, f\"sqrt({x}, {epsilon}) = {result}, expected within {epsilon} of {expected}\"",
+      "rationale": "This check verifies the core invariant that sqrt(x, epsilon) returns a value within epsilon of the true sqrt(x). This property must hold for ANY correct fix of the bug, not just the specific patch. Using method='property' because we're asserting an invariant over many inputs.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_generalize _____________________________\n\n    def test_sqrt_generalize():\n        \"\"\"Generalize: sqrt result must be within epsilon of true sqrt(x) for many inputs.\n    \n        This check verifies the core invariant: |result - sqrt(x)| <= epsilon\n        This property must hold for ANY correct fix, not just the specific patch.\n        \"\"\"\n        # Use multiple test cases with different x and epsilon values\n        test_cases = [\n            (2, 0.01),\n            (10, 0.01),\n            (100, 0.01),\n            (1000, 0.01),\n            (1.5, 0.001),\n            (10000, 0.001),\n            (2, 0.001),\n            (10, 0.001),\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt(x, epsilon)\n\ntest_fa_check_1.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize - Failed: Timeout (>60.0s) fr...\n1 failed in 60.05s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_preserve():\n    \"\"\"Preserve: sqrt should return a positive value for positive x.\n    \n    Test cases where the loop doesn't start (x <= 2*epsilon),\n    so the buggy code still works correctly.\n    \"\"\"\n    # Test with x <= 2*epsilon so the loop doesn't even start\n    result = sqrt(0.1, 0.1)  # x=0.1, 2*epsilon=0.2, so x <= 2*epsilon\n    assert result > 0, f\"sqrt(0.1, 0.1) should be positive, got {result}\"\n    \n    # Test with x=1, epsilon=0.5 (x=1, 2*epsilon=1, so x <= 2*epsilon)\n    result = sqrt(1, 0.5)\n    assert result > 0, f\"sqrt(1, 0.5) should be positive, got {result}\"",
+      "rationale": "This test verifies that sqrt returns a positive value for positive inputs. The test cases use x <= 2*epsilon so the loop doesn't even start in the buggy code, ensuring the test passes on the original code. The fix should preserve this behavior.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_caller():\n    \"\"\"Caller: sqrt should work when called from other modules.\n    \n    This simulates typical usage patterns of the sqrt function.\n    \"\"\"\n    # Use inputs where loop doesn't start (x <= 2*epsilon)\n    result = sqrt(0.1, 0.1)\n    assert result > 0, \"sqrt should return positive value\"\n    \n    result = sqrt(0.5, 0.25)\n    assert result > 0, \"sqrt should return positive value\"",
+      "rationale": "This test verifies that sqrt works when called from other modules. The test cases use x <= 2*epsilon so the loop doesn't start in the buggy code, ensuring the test passes on the original code. The fix should preserve this behavior.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_bug_repro():\n    \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n    The buggy code has infinite loop because approx starts at x/2=1\n    and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n    \"\"\"\n    # Test case: x=2, epsilon=0.01\n    # The buggy code has infinite loop\n    result = sqrt(2, 0.01)\n    # After the loop, result should be close to sqrt(2)\n    expected = 1.4142135623730951\n    assert abs(result - expected) <= 0.01, f\"sqrt(2, 0.01) = {result}, expected within 0.01 of {expected}\"",
+      "rationale": "This test reproduces the infinite loop bug in the original code. The buggy condition `abs(x - approx) > epsilon` never becomes false when approx starts at x/2, causing an infinite loop. The fixed code uses `abs(x - approx * approx) > epsilon` which correctly terminates.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.7,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_bug_repro ______________________________\n\n    def test_sqrt_bug_repro():\n        \"\"\"Reproduce the bug: sqrt returns wrong result on some inputs.\n    \n        The buggy code has infinite loop because approx starts at x/2=1\n        and abs(x - approx) = abs(2 - 1) = 1 > 0.01, so loop never terminates.\n        \"\"\"\n        # Test case: x=2, epsilon=0.01\n        # The buggy code has infinite loop\n>       result = sqrt(2, 0.01)\n\ntest_fa_check_4.py:12: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_sqrt_bug_repro - Failed: Timeout (>60.0s) fro...\n1 failed in 60.05s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

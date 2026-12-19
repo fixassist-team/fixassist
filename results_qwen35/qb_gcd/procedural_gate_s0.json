@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_gcd",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_gcd",
+    "diff": "diff --git a/qbugs/gcd.py b/qbugs/gcd.py\nindex d0a6618..5ed44bc 100644\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -1,8 +1,8 @@\n def gcd(a, b):\n     if b == 0:\n-        return a\n+        return abs(a)\n     else:\n-        return gcd(a % b, b)\n+        return gcd(abs(a) % abs(b), abs(b))\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_negative_second_argument():\n    \"\"\"\n    Test case based on the description: gcd should work with nonnegative integers.\n    The current implementation uses recursion with 'a % b'.\n    If b is negative, Python's modulo operator (%) returns a result with the same sign as the divisor (b).\n    Example: 35 % -7 = 0. This works here.\n    Example: 35 % -21 = 14. Next call: gcd(14, -21).\n    Next call: 14 % -21 = 14. Next call: gcd(14, -21) -> Infinite recursion because 14 % -21 is 14.\n    \n    Let's try a case where the remainder doesn't reduce the magnitude towards 0 in the expected way or causes infinite loop.\n    Actually, the classic issue with Euclidean algorithm on negative numbers is that if b is negative, a % b might not decrease the absolute value of the arguments in a way that guarantees termination if not handled, OR it returns a negative GCD which might be unexpected if the spec implies positive GCD (though spec says \"nonnegative int\" input, output doesn't strictly say positive, but GCD is usually positive).\n    \n    However, the most robust failure mode for this specific recursive implementation is when b is negative and a % b does not reduce the problem size correctly or leads to infinite recursion.\n    \n    Let's try: gcd(10, -3)\n    1. gcd(10, -3)\n    2. 10 % -3 = 1 (since 10 = (-3)*(-3) + 1)\n    3. gcd(1, -3)\n    4. 1 % -3 = 1\n    5. gcd(1, -3) -> Infinite recursion.\n    \n    This test should FAIL on the buggy code.\n    \"\"\"\n    # Expected behavior: GCD of 10 and -3 is 1.\n    # The function should handle negative numbers or raise an error if inputs must be non-negative.\n    # Given the precondition says \"nonnegative int\", passing a negative number violates the precondition.\n    # However, robust code should either handle it or raise a clear error.\n    # The current code enters infinite recursion.\n    \n    with pytest.raises(RecursionError):\n        gcd(10, -3)\n\ndef test_gcd_negative_first_argument():\n    \"\"\"\n    Test case: gcd(-10, 3)\n    1. gcd(-10, 3)\n    2. -10 % 3 = 2 (since -10 = 3*(-4) + 2)\n    3. gcd(2, 3)\n    4. 2 % 3 = 2\n    5. gcd(2, 3) -> Infinite recursion.\n    \"\"\"\n    with pytest.raises(RecursionError):\n        gcd(-10, 3)\n\ndef test_gcd_both_negative():\n    \"\"\"\n    Test case: gcd(-10, -3)\n    1. gcd(-10, -3)\n    2. -10 % -3 = -1 (since -10 = (-3)*3 + (-1))\n    3. gcd(-1, -3)\n    4. -1 % -3 = -1\n    5. gcd(-1, -3) -> Infinite recursion.\n    \"\"\"\n    with pytest.raises(RecursionError):\n        gcd(-10, -3)\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_negative_second_argument():\n    \"\"\"\n    Test case based on the description: gcd should work with nonnegative integers.\n    The current implementation uses recursion with 'a % b'.\n    If b is negative, Python's modulo operator (%) returns a result with the same sign as the divisor (b).\n    Example: 35 % -7 = 0. This works here.\n    Example: 35 % -21 = 14. Next call: gcd(14, -21).\n    Next call: 14 % -21 = 14. Next call: gcd(14, -21) -> Infinite recursion because 14 % -21 is 14.\n    \n    Let's try a case where the remainder doesn't reduce the magnitude towards 0 in the expected way or causes infinite loop.\n    Actually, the classic issue with Euclidean algorithm on negative numbers is that if b is negative, a % b might not decrease the absolute value of the arguments in a way that guarantees termination if not handled, OR it returns a negative GCD which might be unexpected if the spec implies positive GCD (though spec says \"nonnegative int\" input, output doesn't strictly say positive, but GCD is usually positive).\n    \n    However, the most robust failure mode for this specific recursive implementation is when b is negative and a % b does not reduce the problem size correctly or leads to infinite recursion.\n    \n    Let's try: gcd(10, -3)\n    1. gcd(10, -3)\n    2. 10 % -3 = 1 (since 10 = (-3)*(-3) + 1)\n    3. gcd(1, -3)\n    4. 1 % -3 = 1\n    5. gcd(1, -3) -> Infinite recursion.\n    \n    This test should FAIL on the buggy code.\n    \"\"\"\n    # Expected behavior: GCD of 10 and -3 is 1.\n    # The function should handle negative numbers or raise an error if inputs must be non-negative.\n    # Given the precondition says \"nonnegative int\", passing a negative number violates the precondition.\n    # However, robust code should either handle it or raise a clear error.\n    # The current code enters infinite recursion.\n    \n    with pytest.raises(RecursionError):\n        gcd(10, -3)\n\ndef test_gcd_negative_first_argume",
+    "attempt": 1,
+    "tokens": 1995,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "regression_only",
+    "ok": false,
+    "feedback": "Test của bạn cũng PASS trên code lỗi ban đầu, nên không chứng minh được lỗi đã được sửa. Hãy viết test FAIL trên code hiện tại.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 19.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_is_valid_parenthesization",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_is_valid_parenthesization",
+    "diff": "diff --git a/qbugs/is_valid_parenthesization.py b/qbugs/is_valid_parenthesization.py\nindex a339ac2..580b2a2 100644\n--- a/qbugs/is_valid_parenthesization.py\n+++ b/qbugs/is_valid_parenthesization.py\n@@ -9,7 +9,7 @@ def is_valid_parenthesization(parens):\n             if depth < 0:\n                 return False\n \n-    return True\n+    return depth == 0\n \n \n \"\"\"\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nsys.path.insert(0, '.')  # Đảm bảo import được module qbugs\n\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_invalid_parenthesis_negative_depth():\n    \"\"\"\n    Test case based on the description: the function returns incorrect results on some inputs.\n    The logic currently allows depth to go negative without checking if it was already negative \n    before decrementing, or rather, the check `if depth < 0` happens after decrementing.\n    However, the real bug in the provided code is subtle: the logic `depth -= 1; if depth < 0` \n    is actually correct for detecting immediate underflow. \n    Wait, let's re-read the code carefully.\n    \n    Code:\n        depth = 0\n        for paren in parens:\n            if paren == '(':\n                depth += 1\n            else:\n                depth -= 1\n                if depth < 0:\n                    return False\n    \n    This logic seems correct for standard parenthesis validation. \n    Let's trace:\n    Input: \"()\" -> depth: 0->1->0. OK.\n    Input: \")(\" -> depth: 0->-1 (check <0 -> False). OK.\n    \n    Is there a case where this fails?\n    Maybe the issue is with empty string? \n    Input: \"\" -> loop doesn't run, returns True. Correct.\n    \n    Maybe the issue is with multiple closing brackets?\n    Input: \"())\" -> depth: 0->1->0->-1 (False). Correct.\n    \n    Let's look at the problem description again: \"Hàm is_valid_parenthesization trả về kết quả sai trên một số đầu vào.\"\n    Perhaps the bug is related to the specific implementation detail or a misunderstanding of the prompt's implied bug.\n    Wait, I might have missed a subtle edge case or the provided code has a logic flaw I'm not seeing immediately, \n    OR the prompt implies a specific failing case that is common in such problems.\n    \n    Actually, looking at the code again... \n    Ah, I see a potential issue if the input is not just parentheses but the precondition says \"all(paren in '()' for paren in parens)\".\n    So input is guaranteed to be only '(', ')'.\n    \n    Let's reconsider the logic.\n    Standard algorithm:\n    depth = 0\n    for c in s:\n        if c == '(': depth += 1\n        else: depth -= 1\n        if depth < 0: return False\n    return depth == 0\n    \n    The provided code:\n    depth = 0\n    for paren in parens:\n        if paren == '(':\n            depth += 1\n        else:\n            depth -= 1\n            if depth < 0:\n                return False\n    return True  <-- BUG HERE!\n    \n    The function returns `True` at the end without checking if `depth == 0`.\n    If the string is \"(\", depth becomes 1. The loop finishes. It returns `True`.\n    But \"(\", depth is 1, so it should be `False`.\n    \n    This is the bug. The function assumes that if we never returned False, it must be valid, \n    but it doesn't check if the final depth is 0.\n    \n    Test case: Input \"(\". Expected: False. Actual: True.\n    \"\"\"\n    # Test case 1: Unbalanced opening parenthesis\n    assert is_valid_parenthesization('(') == False, \"Should return False for '('\"\n    \n    # Test case 2: Unbalanced closing parenthesis (already covered by logic, but good to verify)\n    assert is_valid_parenthesization(')') == False, \"Should return False for ')'\"\n    \n    # Test case 3: Balanced\n    assert is_valid_parenthesization('()') == True, \"Should return True for '()'\"\n    \n    # Test case 4: Nested balanced\n    assert is_valid_parenthesization('((()))') == True, \"Should return True for '((()))'\"\n    \n    # Test case 5: Complex balanced\n    assert is_valid_parenthesization('((()()))()') == True, \"Should return True for '((()()))()'\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nsys.path.insert(0, '.')  # Đảm bảo import được module qbugs\n\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_invalid_parenthesis_negative_depth():\n    \"\"\"\n    Test case based on the description: the function returns incorrect results on some inputs.\n    The logic currently allows depth to go negative without checking if it was already negative \n    before decrementing, or rather, the check `if depth < 0` happens after decrementing.\n    However, the real bug in the provided code is subtle: the logic `depth -= 1; if depth < 0` \n    is actually correct for detecting immediate underflow. \n    Wait, let's re-read the code carefully.\n    \n    Code:\n        depth = 0\n        for paren in parens:\n            if paren == '(':\n                depth += 1\n            else:\n                depth -= 1\n                if depth < 0:\n                    return False\n    \n    This logic seems correct for standard parenthesis validation. \n    Let's trace:\n    Input: \"()\" -> depth: 0->1->0. OK.\n    Input: \")(\" -> depth: 0->-1 (check <0 -> False). OK.\n    \n    Is there a case where this fails?\n    Maybe the issue is with empty string? \n    Input: \"\" -> loop doesn't run, returns True. Correct.\n    \n    Maybe the issue is with multiple closing brackets?\n    Input: \"())\" -> depth: 0->1->0->-1 (False). Correct.\n    \n    Let's look at the problem description again: \"Hàm is_valid_parenthesization trả về kết quả sai trên một số đầu vào.\"\n    Perhaps the bug is related to the specific implementation detail or a misunderstanding of the prompt's implied bug.\n    Wait, I might have missed a subtle edge case or the provided code has a logic flaw I'm not seeing immediately, \n    OR the prompt implies a specific failing case that is common in such problems.\n    \n    Actually, looking at the code again... \n    Ah, I see a potential issue if the input is not just parentheses but th",
+    "attempt": 1,
+    "tokens": 2184,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "eed to be only '(', ')'.\n    \n        Let's reconsider the logic.\n        Standard algorithm:\n        depth = 0\n        for c in s:\n            if c == '(': depth += 1\n            else: depth -= 1\n            if depth < 0: return False\n        return depth == 0\n    \n        The provided code:\n        depth = 0\n        for paren in parens:\n            if paren == '(':\n                depth += 1\n            else:\n                depth -= 1\n                if depth < 0:\n                    return False\n        return True  <-- BUG HERE!\n    \n        The function returns `True` at the end without checking if `depth == 0`.\n        If the string is \"(\", depth becomes 1. The loop finishes. It returns `True`.\n        But \"(\", depth is 1, so it should be `False`.\n    \n        This is the bug. The function assumes that if we never returned False, it must be valid,\n        but it doesn't check if the final depth is 0.\n    \n        Test case: Input \"(\". Expected: False. Actual: True.\n        \"\"\"\n        # Test case 1: Unbalanced opening parenthesis\n>       assert is_valid_parenthesization('(') == False, \"Should return False for '('\"\nE       AssertionError: Should return False for '('\nE       assert True == False\nE        +  where True = is_valid_parenthesization('(')\n\ntest_fixassist_agent.py:77: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_invalid_parenthesis_negative_depth - Ass...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 19.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

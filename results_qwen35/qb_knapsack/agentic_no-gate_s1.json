@@ -1,0 +1,105 @@
+{
+  "bug_id": "qb_knapsack",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_knapsack",
+    "diff": "diff --git a/qbugs/knapsack.py b/qbugs/knapsack.py\nindex 493c2d3..9bbe72e 100644\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -9,7 +9,7 @@ def knapsack(capacity, items):\n         for j in range(1, capacity + 1):\n             memo[i, j] = memo[i - 1, j]\n \n-            if weight < j:\n+            if weight <= j:\n                 memo[i, j] = max(\n                     memo[i, j],\n                     value + memo[i - 1, j - weight]\n",
+    "test_code": "import pytest\nfrom qbugs.knapsack import knapsack\n\n# Test case that demonstrates the bug: when item weight equals capacity\n# The original code has \"if weight < j\" but should be \"if weight <= j\"\n# With capacity=5 and item (5, 10), the original code returns 0 instead of 10\ndef test_repro_bug():\n    capacity = 5\n    items = [(5, 10)]  # One item with weight 5, value 10\n    result = knapsack(capacity, items)\n    assert result == 10, f\"Expected 10 but got {result}. Bug: item with weight equal to capacity is not considered.\"",
+    "rationale": "```diff\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -1,19 +1,19 @@\n \n def knapsack(capacity, items):\n     from collections import defaultdict\n     memo = defaultdict(int)\n \n     for i in range(1, len(items) + 1):\n         weight, value = items[i - 1]\n \n         for j in range(1, capacity + 1):\n             memo[i, j] = memo[i - 1, j]\n \n-            if weight < j:\n+            if weight <= j:\n                 memo[i, j] = max(\n                     memo[i, j],\n                     value + memo[i - 1, j - weight]\n                 )\n \n     return memo[len(items), capacity]\n \n \"\"\"\n Knapsack\n knapsack\n \n You have a knapsack that can hold a maximum weight. You are given a selection of items, each with a weight and a value. You may\n choose to take or leave each item, but you must choose items whose total weight does not exceed the capacity of your knapsack.\n \n Input:\n     capacity: Max weight the knapsack can hold, an int\n     items: The items to choose from, a list of (weight, value) pairs\n \n Output:\n     The maximum total value of any combination of items that the knapsack can hold\n \n Example:\n     >>> knapsack(100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)])\n     19\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 218702,
+    "tool_calls": 32
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 462.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\n# Test case that demonstrates the bug: when item weight equals capacity\n# The original code has \"if weight < j\" but should be \"if weight <= j\"\n# With capacity=5 and item (5, 10), the original code returns 0 instead of 10\ndef test_repro_bug():\n    capacity = 5\n    items = [(5, 10)]  # One item with weight 5, value 10\n    result = knapsack(capacity, items)\n    assert result == 10, f\"Expected 10 but got {result}. Bug: item with weight equal to capacity is not considered.\"",
+      "rationale": "Reproduces the bug where items with weight equal to capacity are not considered. The original code uses \"if weight < j\" which excludes items where weight == j, but the correct condition should be \"if weight <= j\".",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        capacity = 5\n        items = [(5, 10)]  # One item with weight 5, value 10\n        result = knapsack(capacity, items)\n>       assert result == 10, f\"Expected 10 but got {result}. Bug: item with weight equal to capacity is not considered.\"\nE       AssertionError: Expected 10 but got 0. Bug: item with weight equal to capacity is not considered.\nE       assert 0 == 10\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 10 but g...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef brute_force_knapsack(capacity, items):\n    \"\"\"Reference implementation using brute force to verify correctness.\"\"\"\n    n = len(items)\n    if n == 0:\n        return 0\n    if capacity <= 0:\n        return 0\n    \n    # Try all 2^n combinations\n    max_value = 0\n    for mask in range(1 << n):\n        total_weight = 0\n        total_value = 0\n        for i in range(n):\n            if mask & (1 << i):\n                total_weight += items[i][0]\n                total_value += items[i][1]\n        \n        if total_weight <= capacity and total_value > max_value:\n            max_value = total_value\n    \n    return max_value\n\ndef test_generalize_differential():\n    \"\"\"Verify knapsack returns correct maximum value for many inputs using brute-force reference.\"\"\"\n    test_cases = [\n        # (capacity, items, expected)\n        (5, [(5, 10)], 10),           # Bug case: weight equals capacity\n        (10, [(5, 10)], 10),          # Weight less than capacity\n        (10, [(10, 100)], 100),       # Weight equals capacity with high value\n        (0, [(1, 5)], 0),             # Zero capacity\n        (5, [], 0),                   # No items\n        (10, [(3, 5), (4, 8), (5, 10)], 18),  # Multiple items\n        (10, [(2, 3), (3, 4), (4, 5)], 12),  # Multiple items\n        (100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)], 19),  # Example from docstring\n        (5, [(2, 10), (3, 15)], 15),  # Can take both items\n        (5, [(3, 10), (3, 10)], 10),  # Duplicate items\n        (10, [(5, 10), (5, 10)], 20), # Two items with same weight\n        (7, [(3, 5), (4, 6)], 11),    # Can take both\n        (2, [(3, 10)], 0),            # Item too heavy\n        (10, [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)], 15),  # All items fit\n    ]\n    \n    for capacity, items, expected in test_cases:\n        result = knapsack(capacity, items)\n        expected_value = brute_force_knapsack(capacity, items)\n        assert result == expected_value, f\"capacity={capacity}, items={items}: got {result}, expected {expected_value} (brute force)\"",
+      "rationale": "Generalize check using differential oracle (brute-force reference) to verify knapsack returns the correct maximum value for many diverse inputs. This ensures the fix is correct for the general case, not just the specific bug case.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": " less than capacity\n            (10, [(10, 100)], 100),       # Weight equals capacity with high value\n            (0, [(1, 5)], 0),             # Zero capacity\n            (5, [], 0),                   # No items\n            (10, [(3, 5), (4, 8), (5, 10)], 18),  # Multiple items\n            (10, [(2, 3), (3, 4), (4, 5)], 12),  # Multiple items\n            (100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)], 19),  # Example from docstring\n            (5, [(2, 10), (3, 15)], 15),  # Can take both items\n            (5, [(3, 10), (3, 10)], 10),  # Duplicate items\n            (10, [(5, 10), (5, 10)], 20), # Two items with same weight\n            (7, [(3, 5), (4, 6)], 11),    # Can take both\n            (2, [(3, 10)], 0),            # Item too heavy\n            (10, [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)], 15),  # All items fit\n        ]\n    \n        for capacity, items, expected in test_cases:\n            result = knapsack(capacity, items)\n            expected_value = brute_force_knapsack(capacity, items)\n>           assert result == expected_value, f\"capacity={capacity}, items={items}: got {result}, expected {expected_value} (brute force)\"\nE           AssertionError: capacity=5, items=[(5, 10)]: got 0, expected 10 (brute force)\nE           assert 0 == 10\n\ntest_fa_check_1.py:50: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: cap...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_preserve_normal_inputs():\n    \"\"\"Verify knapsack works correctly on normal inputs.\n    \n    The bug is when item weight equals capacity j. This test uses cases\n    where items have weights that are strictly less than capacity.\n    \"\"\"\n    # Case: capacity 6, items [(2, 10), (3, 15)]\n    # Item 1: weight 2, value 10\n    # Item 2: weight 3, value 15\n    # Best: take both, weight 5, value 25\n    result = knapsack(6, [(2, 10), (3, 15)])\n    assert result == 25, f\"Expected 25, got {result}\"\n    \n    # Case: capacity 10, items [(3, 5), (4, 8), (5, 10)]\n    # Best: take items 2 and 3, weight 9, value 18\n    result = knapsack(10, [(3, 5), (4, 8), (5, 10)])\n    assert result == 18, f\"Expected 18, got {result}\"",
+      "rationale": "Preserve check to verify the fix doesn't break existing correct behavior on normal inputs where item weights are strictly less than capacity.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_edge_cases_preserve():\n    \"\"\"Test edge cases for knapsack that should remain correct after the fix.\"\"\"\n    # Empty items\n    assert knapsack(10, []) == 0\n    \n    # Zero capacity\n    assert knapsack(0, [(1, 5), (2, 10)]) == 0\n    \n    # Single item with weight > capacity\n    assert knapsack(2, [(5, 10)]) == 0",
+      "rationale": "Preserve check for edge cases that should remain correct after the fix. These cases are not affected by the bug (item weight equals capacity).",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích lỗi\nLỗi `TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'` xảy ra ở hàm `line_total` trong `mini_claim/claims.py`. Hàm này thực hiện phép nhân `item.amount * item.quantity`. Theo định nghĩa dữ liệu, `item.amount` là `Decimal` và `item.quantity` là `int`. Tuy nhiên, lỗi báo ra cho thấy `item.quantity` đang nhận giá trị là `Decimal` (có thể do `parse_amount` bị gọi nhầm cho trường `quantity` hoặc dữ liệu input bị lỗi định dạng), dẫn đến Python không thể nhân `Decimal` với `Decimal` theo cách mặc định (cần cast hoặc phép chia cho 100 trước khi nhân). Kiểm tra lại `_load_item`, nó gọi `parse_amount(d[\"quantity\"])` thay vì `int(d.get(\"quantity\", 1))`. Hàm `parse_amount` (từ module `money`) có thể trả về `Decimal`. Do đó, khi nhân `amount` (Decimal) với `quantity` (Decimal), nếu logic bên trong `round_vnd` hoặc `line_total` giả định `quantity` là int thì sẽ lỗi. Thực tế, lỗi cụ thể \"can't multiply sequence\" thường xảy ra khi một trong hai operand là chuỗi hoặc tuple, nhưng ở đây mô tả rõ là `Decimal`. Có khả năng `parse_amount` trả về một đối tượng không tương thích hoặc dữ liệu input `quantity` là chuỗi \"1.5\" và `parse_amount` xử lý sai. Tuy nhiên, nhìn kỹ vào lỗi: `can't multiply sequence` thường là lỗi khi nhân chuỗi. Nhưng mô tả nói `type 'decimal.Decimal'`. Có thể `item.quantity` đã bị chuyển thành `Decimal` bởi `parse_amount` và `item.amount` cũng là `Decimal`. Python 3 cho phép nhân Decimal * Decimal. Vậy lỗi thực sự là gì?\nSửa lại: Lỗi \"can't multiply sequence\" thường xảy ra khi nhân chuỗi. Nhưng mô tả nói `type 'decimal.Decimal'`. Có thể `item.quantity` là `Decimal` và `item.amount` là `Decimal`. Trong Python, `Decimal * Decimal` là hợp lệ.\nCó thể lỗi nằm ở chỗ `parse_amount` không chỉ nhận số tiền mà còn nhận `quantity`? Không, `_load_item` gọi `parse_amount(d[\"quantity\"])`. Nếu `parse_amount` trả về `Decimal`, thì `quantity` là `Decimal`. `amount` cũng là `Decimal`. `Decimal * Decimal` không lỗi.\nChờ đã, có thể `item.quantit",
+    "attempt": 1,
+    "tokens": 10184,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.62,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 160.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

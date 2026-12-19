@@ -1,0 +1,128 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex b89599e..06adff0 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -45,7 +45,7 @@ def load_claim(d: dict) -> Claim:\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n \n \n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import load_claim\n\n# Test case: Load claim without diagnoses, then load another claim without diagnoses\n# The bug: second claim inherits diagnoses from first claim due to shared _NO_DX list\n\ndef test_no_inheritance_of_diagnoses():\n    \"\"\"Repro: A newly uploaded profile (without diagnoses) should not have diagnosis codes from previous profile.\"\"\"\n    # First claim without diagnoses\n    claim1_data = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [{\"code\": \"KB01\", \"description\": \"Khám\", \"amount\": \"100000\", \"service_date\": \"2026-01-01\"}]\n    }\n    claim1 = load_claim(claim1_data)\n    \n    # Second claim without diagnoses\n    claim2_data = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P2\",\n        \"facility_id\": \"F2\",\n        \"items\": [{\"code\": \"KB02\", \"description\": \"Khám 2\", \"amount\": \"200000\", \"service_date\": \"2026-01-02\"}]\n    }\n    claim2 = load_claim(claim2_data)\n    \n    # Bug: claim2.diagnoses should be empty, but due to shared _NO_DX list,\n    # it might inherit diagnoses from claim1 if claim1 had any\n    assert claim1.diagnoses == [], f\"claim1 should have no diagnoses, got {claim1.diagnoses}\"\n    assert claim2.diagnoses == [], f\"claim2 should have no diagnoses, got {claim2.diagnoses}\"\n    # Verify they are different list objects (not shared)\n    assert claim1.diagnoses is not claim2.diagnoses, \"Diagnoses lists should be different objects\"",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -41,7 +41,7 @@ def _load_item(d: dict) -> LineItem:\n def load_claim(d: dict) -> Claim:\n     \"\"\"Tạo Claim từ dict JSON: tiền qua parse_amount; thiếu diagnoses -> một list mới, rỗng.\"\"\"\n     return Claim(\n         claim_id=d[\"claim_id\"],\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\", []),\n     )\n```",
+    "attempt": 1,
+    "tokens": 154134,
+    "tool_calls": 28
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "2\",\n            \"facility_id\": \"F2\",\n            \"items\": [{\"code\": \"KB02\", \"description\": \"Khám 2\", \"amount\": \"200000\", \"service_date\": \"2026-01-02\"}]\n        }\n        claim2 = load_claim(claim2_data)\n    \n        # Bug: claim2.diagnoses should be empty, but due to shared _NO_DX list,\n        # it might inherit diagnoses from claim1 if claim1 had any\n        assert claim1.diagnoses == [], f\"claim1 should have no diagnoses, got {claim1.diagnoses}\"\n        assert claim2.diagnoses == [], f\"claim2 should have no diagnoses, got {claim2.diagnoses}\"\n        # Verify they are different list objects (not shared)\n>       assert claim1.diagnoses is not claim2.diagnoses, \"Diagnoses lists should be different objects\"\nE       AssertionError: Diagnoses lists should be different objects\nE       assert [] is not []\nE        +  where [] = Claim(claim_id='C1', policy_id='P1', facility_id='F1', items=[LineItem(code='KB01', description='Khám', amount=Decimal('100000'), service_date=datetime.date(2026, 1, 1), quantity=1)], diagnoses=[]).diagnoses\nE        +  and   [] = Claim(claim_id='C2', policy_id='P2', facility_id='F2', items=[LineItem(code='KB02', description='Khám 2', amount=Decimal('200000'), service_date=datetime.date(2026, 1, 2), quantity=1)], diagnoses=[]).diagnoses\n\ntest_fixassist_agent.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_no_inheritance_of_diagnoses - AssertionE...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 256.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import load_claim\n\n# Test case: Load claim without diagnoses, then load another claim without diagnoses\n# The bug: second claim inherits diagnoses from first claim due to shared _NO_DX list\n\ndef test_no_inheritance_of_diagnoses():\n    \"\"\"Repro: A newly uploaded profile (without diagnoses) should not have diagnosis codes from previous profile.\"\"\"\n    # First claim without diagnoses\n    claim1_data = {\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"items\": [{\"code\": \"KB01\", \"description\": \"Khám\", \"amount\": \"100000\", \"service_date\": \"2026-01-01\"}]\n    }\n    claim1 = load_claim(claim1_data)\n    \n    # Second claim without diagnoses\n    claim2_data = {\n        \"claim_id\": \"C2\",\n        \"policy_id\": \"P2\",\n        \"facility_id\": \"F2\",\n        \"items\": [{\"code\": \"KB02\", \"description\": \"Khám 2\", \"amount\": \"200000\", \"service_date\": \"2026-01-02\"}]\n    }\n    claim2 = load_claim(claim2_data)\n    \n    # Bug: claim2.diagnoses should be empty, but due to shared _NO_DX list,\n    # it might inherit diagnoses from claim1 if claim1 had any\n    assert claim1.diagnoses == [], f\"claim1 should have no diagnoses, got {claim1.diagnoses}\"\n    assert claim2.diagnoses == [], f\"claim2 should have no diagnoses, got {claim2.diagnoses}\"\n    # Verify they are different list objects (not shared)\n    assert claim1.diagnoses is not claim2.diagnoses, \"Diagnoses lists should be different objects\"",
+      "rationale": "Reproduces the bug where a newly uploaded profile (without diagnoses) inherits diagnosis codes from a previous profile due to shared _NO_DX list. The fix should ensure each claim gets its own independent empty list.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "\": \"P2\",\n            \"facility_id\": \"F2\",\n            \"items\": [{\"code\": \"KB02\", \"description\": \"Khám 2\", \"amount\": \"200000\", \"service_date\": \"2026-01-02\"}]\n        }\n        claim2 = load_claim(claim2_data)\n    \n        # Bug: claim2.diagnoses should be empty, but due to shared _NO_DX list,\n        # it might inherit diagnoses from claim1 if claim1 had any\n        assert claim1.diagnoses == [], f\"claim1 should have no diagnoses, got {claim1.diagnoses}\"\n        assert claim2.diagnoses == [], f\"claim2 should have no diagnoses, got {claim2.diagnoses}\"\n        # Verify they are different list objects (not shared)\n>       assert claim1.diagnoses is not claim2.diagnoses, \"Diagnoses lists should be different objects\"\nE       AssertionError: Diagnoses lists should be different objects\nE       assert [] is not []\nE        +  where [] = Claim(claim_id='C1', policy_id='P1', facility_id='F1', items=[LineItem(code='KB01', description='Khám', amount=Decimal('100000'), service_date=datetime.date(2026, 1, 1), quantity=1)], diagnoses=[]).diagnoses\nE        +  and   [] = Claim(claim_id='C2', policy_id='P2', facility_id='F2', items=[LineItem(code='KB02', description='Khám 2', amount=Decimal('200000'), service_date=datetime.date(2026, 1, 2), quantity=1)], diagnoses=[]).diagnoses\n\ntest_fa_check_0.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_no_inheritance_of_diagnoses - AssertionError:...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import load_claim\n\ndef test_diagnoses_independence_over_many_inputs():\n    \"\"\"Generalize: Each claim loaded without diagnoses should have its own independent empty diagnoses list.\n    \n    This check verifies the core invariant: diagnoses lists are independent across different claims.\n    A correct fix ensures each claim gets a fresh list, not a shared one.\n    \"\"\"\n    # Generate multiple test cases with various scenarios\n    test_cases = [\n        # Empty claims\n        {\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []},\n        {\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\", \"items\": []},\n        # Claims with items but no diagnoses\n        {\"claim_id\": \"C3\", \"policy_id\": \"P3\", \"facility_id\": \"F3\", \"items\": [{\"code\": \"KB01\", \"description\": \"Khám\", \"amount\": \"100000\", \"service_date\": \"2026-01-01\"}]},\n        {\"claim_id\": \"C4\", \"policy_id\": \"P4\", \"facility_id\": \"F4\", \"items\": [{\"code\": \"KB02\", \"description\": \"Khám 2\", \"amount\": \"200000\", \"service_date\": \"2026-01-02\"}]},\n        # Claims with explicit empty diagnoses\n        {\"claim_id\": \"C5\", \"policy_id\": \"P5\", \"facility_id\": \"F5\", \"items\": [], \"diagnoses\": []},\n        {\"claim_id\": \"C6\", \"policy_id\": \"P6\", \"facility_id\": \"F6\", \"items\": [], \"diagnoses\": []},\n        # Claims with explicit diagnoses\n        {\"claim_id\": \"C7\", \"policy_id\": \"P7\", \"facility_id\": \"F7\", \"items\": [], \"diagnoses\": [\"J01\"]},\n        {\"claim_id\": \"C8\", \"policy_id\": \"P8\", \"facility_id\": \"F8\", \"items\": [], \"diagnoses\": [\"A00\"]},\n    ]\n    \n    # Load all claims\n    claims = [load_claim(tc) for tc in test_cases]\n    \n    # Verify: all claims without explicit diagnoses have empty diagnoses\n    for i, claim in enumerate(claims):\n        if \"diagnoses\" not in test_cases[i]:\n            assert claim.diagnoses == [], f\"Claim {i} without diagnoses should have empty list, got {claim.diagnoses}\"\n    \n    # Verify: claims with explicit diagnoses keep those diagnoses\n    for i, claim in enumerate(claims):\n        if \"diagnoses\" in test_cases[i] and test_cases[i][\"diagnoses\"]:\n            assert claim.diagnoses == test_cases[i][\"diagnoses\"], f\"Claim {i} should keep explicit diagnoses\"\n    \n    # Verify: all diagnoses lists are independent (different objects)\n    # This is the key invariant - each claim should have its own list\n    for i in range(len(claims)):\n        for j in range(i + 1, len(claims)):\n            # Even claims with explicit diagnoses should have independent lists\n            assert claims[i].diagnoses is not claims[j].diagnoses, \\\n                f\"Diagnoses lists for claims {i} and {j} should be different objects\"",
+      "rationale": "Generalize check that verifies the core invariant: diagnoses lists are independent across different claims. This prevents an overfit patch that only handles the specific example from the repro check. The check uses multiple inputs (empty claims, claims with items, claims with explicit diagnoses) to ensure the fix is general.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "          assert claim.diagnoses == [], f\"Claim {i} without diagnoses should have empty list, got {claim.diagnoses}\"\n    \n        # Verify: claims with explicit diagnoses keep those diagnoses\n        for i, claim in enumerate(claims):\n            if \"diagnoses\" in test_cases[i] and test_cases[i][\"diagnoses\"]:\n                assert claim.diagnoses == test_cases[i][\"diagnoses\"], f\"Claim {i} should keep explicit diagnoses\"\n    \n        # Verify: all diagnoses lists are independent (different objects)\n        # This is the key invariant - each claim should have its own list\n        for i in range(len(claims)):\n            for j in range(i + 1, len(claims)):\n                # Even claims with explicit diagnoses should have independent lists\n>               assert claims[i].diagnoses is not claims[j].diagnoses, \\\n                    f\"Diagnoses lists for claims {i} and {j} should be different objects\"\nE               AssertionError: Diagnoses lists for claims 0 and 1 should be different objects\nE               assert [] is not []\nE                +  where [] = Claim(claim_id='C1', policy_id='P1', facility_id='F1', items=[], diagnoses=[]).diagnoses\nE                +  and   [] = Claim(claim_id='C2', policy_id='P2', facility_id='F2', items=[], diagnoses=[]).diagnoses\n\ntest_fa_check_1.py:45: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_diagnoses_independence_over_many_inputs - Ass...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import load_claim, total_cost, add_diagnosis\n\ndef test_caller_load_claim_with_total_cost():\n    \"\"\"Caller: Ensure load_claim works correctly with total_cost (existing test pattern).\n    \n    This verifies that the fix doesn't break existing usage patterns.\n    \"\"\"\n    RAW = {\n        \"claim_id\": \"C1\", \n        \"policy_id\": \"P1\", \n        \"facility_id\": \"BV-A01\", \n        \"diagnoses\": [\"J01\"],\n        \"items\": [\n            {\"code\": \"KB01\", \"description\": \"Khám bệnh\", \"amount\": \"300.000\", \"service_date\": \"2026-03-03\"},\n            {\"code\": \"XN02\", \"description\": \"Xét nghiệm máu\", \"amount\": \"1.250.000\", \"service_date\": \"2026-03-03\"}\n        ]\n    }\n    \n    c = load_claim(RAW)\n    assert c.claim_id == \"C1\" and c.facility_id == \"BV-A01\"\n    assert [it.amount for it in c.items] == [Decimal(\"300000\"), Decimal(\"1250000\")]\n    assert c.items[0].service_date.__class__.__name__ == \"date\"\n    \n    # Verify total_cost works\n    assert total_cost(c.items) == Decimal(\"1550000\")\n    \n    # Verify add_diagnosis works\n    add_diagnosis(c, \"A00\")\n    assert c.diagnoses == [\"J01\", \"A00\"]",
+      "rationale": "Caller check to ensure that load_claim works correctly with existing usage patterns including total_cost and add_diagnosis.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

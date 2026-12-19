@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_3",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_3",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex c9cbd5842..7aee33de7 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -595,8 +595,11 @@ def unescapeHTML(s):\n         return None\n     assert type(s) == compat_str\n \n+    # Match entities that are not preceded by an ampersand (except at start of string)\n+    # This prevents decoding '&' followed by an entity (e.g., '&a&quot;')\n+    pattern = r'(?<!&)&([^;]+;)'\n     return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+        pattern, lambda m: _htmlentity_transform(m.group(1)), s)\n \n \n def get_subprocess_encoding():\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_ampersand_before_entity():\n    \"\"\"\n    Test case from user report: unescapeHTML('&a&quot;') must return '&a\"'.\n    The current implementation incorrectly decodes the &quot; entity even when\n    preceded by an ampersand that is not part of an entity.\n    \"\"\"\n    input_str = '&a&quot;'\n    expected_output = '&a\"'\n    result = unescapeHTML(input_str)\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n\n    # Additional test case to ensure standalone entities still work\n    input_str2 = '&quot;'\n    expected_output2 = '\"'\n    result2 = unescapeHTML(input_str2)\n    assert result2 == expected_output2, f\"Expected '{expected_output2}', got '{result2}'\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_ampersand_before_entity():\n    \"\"\"\n    Test case from user report: unescapeHTML('&a&quot;') must return '&a\"'.\n    The current implementation incorrectly decodes the &quot; entity even when\n    preceded by an ampersand that is not part of an entity.\n    \"\"\"\n    input_str = '&a&quot;'\n    expected_output = '&a\"'\n    result = unescapeHTML(input_str)\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n\n    # Additional test case to ensure standalone entities still work\n    input_str2 = '&quot;'\n    expected_output2 = '\"'\n    result2 = unescapeHTML(input_str2)\n    assert result2 == expected_output2, f\"Expected '{expected_output2}', got '{result2}'\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -562,7 +562,11 @@ def _htmlentity_transform(entity_with_semicolon):\n \n def unescapeHTML(s):\n     if s is None:\n         return None\n     assert type(s) == compat_str\n \n-    return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+    # Match entities that are not preceded by an ampersand (except at start of string)\n+    # This prevents decoding '&' followed by an entity (e.g., '&a&quot;')\n+    pattern = r'(?<!&)&([^;]+;)'\n+    return re.sub(\n+        pattern, lambda m: _htmlentity_transform(m.group(1)), s)\n```",
+    "attempt": 1,
+    "tokens": 38394,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.87,
+        "log_tail": "==================================\n__________________ test_unescapeHTML_ampersand_before_entity ___________________\n\n    def test_unescapeHTML_ampersand_before_entity():\n        \"\"\"\n        Test case from user report: unescapeHTML('&a&quot;') must return '&a\"'.\n        The current implementation incorrectly decodes the &quot; entity even when\n        preceded by an ampersand that is not part of an entity.\n        \"\"\"\n        input_str = '&a&quot;'\n        expected_output = '&a\"'\n        result = unescapeHTML(input_str)\n>       assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\nE       AssertionError: Expected '&a\"', got '&a&quot;'\nE       assert '&a&quot;' == '&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fixassist_agent.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt__k9pjvze/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt__k9pjvze/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescapeHTML_ampersand_before_entity - A...\n1 failed, 2 warnings in 0.69s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.87,
+        "log_tail": "==================================\n__________________ test_unescapeHTML_ampersand_before_entity ___________________\n\n    def test_unescapeHTML_ampersand_before_entity():\n        \"\"\"\n        Test case from user report: unescapeHTML('&a&quot;') must return '&a\"'.\n        The current implementation incorrectly decodes the &quot; entity even when\n        preceded by an ampersand that is not part of an entity.\n        \"\"\"\n        input_str = '&a&quot;'\n        expected_output = '&a\"'\n        result = unescapeHTML(input_str)\n>       assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\nE       AssertionError: Expected '&a\"', got '&a&quot;'\nE       assert '&a&quot;' == '&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fixassist_agent.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_s7darnhi/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_s7darnhi/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescapeHTML_ampersand_before_entity - A...\n1 failed, 2 warnings in 0.69s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n&a\"'\nE         - &a\"\nE         + &a&quot;\n\ntest_fixassist_agent.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_s7darnhi/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_s7darnhi/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescapeHTML_ampersand_before_entity - A...\n1 failed, 2 warnings in 0.69s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 14.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

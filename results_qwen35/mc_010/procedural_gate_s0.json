@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_010",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..773393b 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = policy.annual_limit - used\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\n\ndef test_reproduce_limit_bug():\n    \"\"\"\n    Mô tả lỗi: Khách dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n    Kỳ vọng: after_copay = 5tr, remaining = 10 - 8 = 2tr -> payout = 2tr.\n    Lỗi hiện tại: Code tính remaining = policy.annual_limit (10tr) thay vì policy.annual_limit - used (2tr).\n    \"\"\"\n    # Setup: Policy với hạn mức 10tr, copay 0%\n    policy = Policy(\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"0\"),\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        service_excluded=[],\n    )\n\n    # Setup: Hồ sơ đã dùng 8tr hạn mức năm\n    used = Decimal(\"8000000\")\n\n    # Setup: Item chi phí 5tr, dịch vụ hợp lệ, ngày hợp lệ\n    item = {\n        \"code\": \"SVC-001\",\n        \"service_date\": \"2023-06-15\",\n        \"cost\": Decimal(\"5000000\"),\n        \"facility_id\": \"HOSP-A\",\n    }\n    claim = Claim(items=[item], facility_id=\"HOSP-A\")\n\n    # Chạy hàm bị lỗi\n    result = compute_payout(claim, policy, used)\n\n    # Assert: Kết quả mong đợi là 2tr (5tr chi phí - 0 copay = 5tr, nhưng chỉ còn 2tr hạn mức)\n    expected = Decimal(\"2000000\")\n    assert result == expected, f\"Expected {expected} (5tr cost - 0 copay limited by 2tr remaining), got {result}\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\n\ndef test_reproduce_limit_bug():\n    \"\"\"\n    Mô tả lỗi: Khách dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n    Kỳ vọng: after_copay = 5tr, remaining = 10 - 8 = 2tr -> payout = 2tr.\n    Lỗi hiện tại: Code tính remaining = policy.annual_limit (10tr) thay vì policy.annual_limit - used (2tr).\n    \"\"\"\n    # Setup: Policy với hạn mức 10tr, copay 0%\n    policy = Policy(\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"0\"),\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        service_excluded=[],\n    )\n\n    # Setup: Hồ sơ đã dùng 8tr hạn mức năm\n    used = Decimal(\"8000000\")\n\n    # Setup: Item chi phí 5tr, dịch vụ hợp lệ, ngày hợp lệ\n    item = {\n        \"code\": \"SVC-001\",\n        \"service_date\": \"2023-06-15\",\n        \"cost\": Decimal(\"5000000\"),\n        \"facility_id\": \"HOSP-A\",\n    }\n    claim = Claim(items=[item], facility_id=\"HOSP-A\")\n\n    # Chạy hàm bị lỗi\n    result = compute_payout(claim, policy, used)\n\n    # Assert: Kết quả mong đợi là 2tr (5tr chi phí - 0 copay = 5tr, nhưng chỉ còn 2tr hạn mức)\n    expected = Decimal(\"2000000\")\n    assert result == expected, f\"Expected {expected} (5tr cost - 0 copay limited by 2tr remaining), got {result}\"\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,7 +28,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) ->\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = policy.annual_limit - used\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 2039,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_reproduce_limit_bug ___________________________\n\n    def test_reproduce_limit_bug():\n        \"\"\"\n        Mô tả lỗi: Khách dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n        Kỳ vọng: after_copay = 5tr, remaining = 10 - 8 = 2tr -> payout = 2tr.\n        Lỗi hiện tại: Code tính remaining = policy.annual_limit (10tr) thay vì policy.annual_limit - used (2tr).\n        \"\"\"\n        # Setup: Policy với hạn mức 10tr, copay 0%\n>       policy = Policy(\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0\"),\n            start=\"2023-01-01\",\n            end=\"2023-12-31\",\n            service_excluded=[],\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'service_excluded'\n\ntest_fixassist_agent.py:14: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_bug - TypeError: Policy....\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_reproduce_limit_bug ___________________________\n\n    def test_reproduce_limit_bug():\n        \"\"\"\n        Mô tả lỗi: Khách dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n        Kỳ vọng: after_copay = 5tr, remaining = 10 - 8 = 2tr -> payout = 2tr.\n        Lỗi hiện tại: Code tính remaining = policy.annual_limit (10tr) thay vì policy.annual_limit - used (2tr).\n        \"\"\"\n        # Setup: Policy với hạn mức 10tr, copay 0%\n>       policy = Policy(\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0\"),\n            start=\"2023-01-01\",\n            end=\"2023-12-31\",\n            service_excluded=[],\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'service_excluded'\n\ntest_fixassist_agent.py:14: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_bug - TypeError: Policy....\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nhay vì 2tr còn lại.\n        Kỳ vọng: after_copay = 5tr, remaining = 10 - 8 = 2tr -> payout = 2tr.\n        Lỗi hiện tại: Code tính remaining = policy.annual_limit (10tr) thay vì policy.annual_limit - used (2tr).\n        \"\"\"\n        # Setup: Policy với hạn mức 10tr, copay 0%\n>       policy = Policy(\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0\"),\n            start=\"2023-01-01\",\n            end=\"2023-12-31\",\n            service_excluded=[],\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'service_excluded'\n\ntest_fixassist_agent.py:14: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_bug - TypeError: Policy....\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 12.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

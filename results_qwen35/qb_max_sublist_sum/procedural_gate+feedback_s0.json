@@ -1,0 +1,43 @@
+{
+  "bug_id": "qb_max_sublist_sum",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_max_sublist_sum",
+    "diff": "--- a/qbugs/max_sublist_sum.py\n+++ b/qbugs/max_sublist_sum.py\n@@ -1,10 +1,11 @@\n def max_sublist_sum(arr):\n     max_ending_here = 0\n     max_so_far = 0\n \n+    for x in arr:\n+        max_ending_here = max_ending_here + x\n+        if max_ending_here < 0:\n+            max_ending_here = 0\n+        max_so_far = max(max_so_far, max_ending_here)\n+\n+    return max_so_far\n+\n+\n+\"\"\"\n+Max Sublist Sum\n+max-sublist-sum\n+\n+Efficient equivalent to max(sum(arr[i:j]) for 0 <= i <= j <= len(arr))\n+\n+Algorithm source: WordAligned.org by Thomas Guest\n+\n+Input:\n+    arr: A list of ints\n+\n+Output:\n+    The maximum sublist sum\n+\n+Example:\n+    >>> max_sublist_sum([4, -5, 2, 1, -1, 3])\n+    5\n+\"\"\"\n+\n+\n+\n",
+    "test_code": "import pytest\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef test_max_sublist_sum_negative_prefix():\n    \"\"\"\n    Test case based on the description: the function fails on certain inputs.\n    The current implementation initializes max_so_far to 0.\n    If all numbers in the list are negative, max_ending_here will become negative,\n    but max_so_far will remain 0.\n    Expected behavior: Should return the maximum single element (the least negative number).\n    \"\"\"\n    # Input: all negative numbers\n    arr = [-1, -2, -3]\n    result = max_sublist_sum(arr)\n    \n    # Expected: -1 (the maximum sublist is [-1] with sum -1)\n    # Current buggy output: 0\n    assert result == -1, f\"Expected -1 but got {result}. The function incorrectly returns 0 for all-negative lists.\"\n\ndef test_max_sublist_sum_mixed_with_negative_start():\n    \"\"\"\n    Another test case where a negative prefix affects the result incorrectly.\n    Input: [4, -5, 2, 1, -1, 3]\n    Expected: 5 (sublist [2, 1, -1, 3] -> 5, or [4] -> 4, max is 5)\n    Current logic:\n        x=4: max_end=4, max_far=4\n        x=-5: max_end=-1, max_far=4\n        x=2: max_end=1, max_far=4\n        x=1: max_end=2, max_far=4\n        x=-1: max_end=1, max_far=4\n        x=3: max_end=4, max_far=4 -> Returns 4.\n    Wait, the example in docstring says 5. Let's trace carefully.\n    Sublist [2, 1, -1, 3] sum = 5.\n    My trace:\n        Start: max_end=0, max_far=0\n        4: max_end=4, max_far=4\n        -5: max_end=-1 (4-5), max_far=4\n        2: max_end=1 (-1+2), max_far=4\n        1: max_end=2 (1+1), max_far=4\n        -1: max_end=1 (2-1), max_far=4\n        3: max_end=4 (1+3), max_far=4\n    The docstring example output is 5. The code produces 4.\n    Why? Because max_so_far is never updated when max_ending_here drops below 0?\n    Actually, the standard Kadane's algorithm resets max_ending_here to 0 if it drops below 0.\n    Here: max_ending_here = max_ending_here + x. It never resets to 0.\n    So for [4, -5, 2, 1, -1, 3]:\n        ...\n        After -5: max_end = -1.\n        After 2: max_end = 1.\n        ...\n        After 3: max_end = 4.\n        Result 4.\n    But the correct max sublist is [2, 1, -1, 3] = 5.\n    The issue is that max_ending_here accumulates the negative prefix (-5) into the next positive sequence.\n    Correct logic: max_ending_here = max(0, max_ending_here + x) or reset if negative.\n    Or simply: max_ending_here = max_ending_here + x; if max_ending_here < 0: max_ending_here = 0.\n    The current code does not reset.\n    \"\"\"\n    arr = [4, -5, 2, 1, -1, 3]\n    result = max_sublist_sum(arr)\n    # Expected: 5\n    assert result == 5, f\"Expected 5 but got {result}. The function fails to reset negative running sums.\"\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef test_max_sublist_sum_negative_prefix():\n    \"\"\"\n    Test case based on the description: the function fails on certain inputs.\n    The current implementation initializes max_so_far to 0.\n    If all numbers in the list are negative, max_ending_here will become negative,\n    but max_so_far will remain 0.\n    Expected behavior: Should return the maximum single element (the least negative number).\n    \"\"\"\n    # Input: all negative numbers\n    arr = [-1, -2, -3]\n    result = max_sublist_sum(arr)\n    \n    # Expected: -1 (the maximum sublist is [-1] with sum -1)\n    # Current buggy output: 0\n    assert result == -1, f\"Expected -1 but got {result}. The function incorrectly returns 0 for all-negative lists.\"\n\ndef test_max_sublist_sum_mixed_with_negative_start():\n    \"\"\"\n    Another test case where a negative prefix affects the result incorrectly.\n    Input: [4, -5, 2, 1, -1, 3]\n    Expected: 5 (sublist [2, 1, -1, 3] -> 5, or [4] -> 4, max is 5)\n    Current logic:\n        x=4: max_end=4, max_far=4\n        x=-5: max_end=-1, max_far=4\n        x=2: max_end=1, max_far=4\n        x=1: max_end=2, max_far=4\n        x=-1: max_end=1, max_far=4\n        x=3: max_end=4, max_far=4 -> Returns 4.\n    Wait, the example in docstring says 5. Let's trace carefully.\n    Sublist [2, 1, -1, 3] sum = 5.\n    My trace:\n        Start: max_end=0, max_far=0\n        4: max_end=4, max_far=4\n        -5: max_end=-1 (4-5), max_far=4\n        2: max_end=1 (-1+2), max_far=4\n        1: max_end=2 (1+1), max_far=4\n        -1: max_end=1 (2-1), max_far=4\n        3: max_end=4 (1+3), max_far=4\n    The docstring example output is 5. The code produces 4.\n    Why? Because max_so_far is never updated when max_ending_here drops below 0?\n    Actually, the standard Kadane's algorithm resets max_ending_here to 0 if it drops below 0.\n    Here: max_ending_here = max_ending_here + x. It never resets to 0.\n    So for [4, -5, 2, 1, -1, 3]:\n        ...\n   ",
+    "attempt": 1,
+    "tokens": 5961,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "\n        Why? Because max_so_far is never updated when max_ending_here drops below 0?\n        Actually, the standard Kadane's algorithm resets max_ending_here to 0 if it drops below 0.\n        Here: max_ending_here = max_ending_here + x. It never resets to 0.\n        So for [4, -5, 2, 1, -1, 3]:\n            ...\n            After -5: max_end = -1.\n            After 2: max_end = 1.\n            ...\n            After 3: max_end = 4.\n            Result 4.\n        But the correct max sublist is [2, 1, -1, 3] = 5.\n        The issue is that max_ending_here accumulates the negative prefix (-5) into the next positive sequence.\n        Correct logic: max_ending_here = max(0, max_ending_here + x) or reset if negative.\n        Or simply: max_ending_here = max_ending_here + x; if max_ending_here < 0: max_ending_here = 0.\n        The current code does not reset.\n        \"\"\"\n        arr = [4, -5, 2, 1, -1, 3]\n        result = max_sublist_sum(arr)\n        # Expected: 5\n>       assert result == 5, f\"Expected 5 but got {result}. The function fails to reset negative running sums.\"\nE       AssertionError: Expected 5 but got 4. The function fails to reset negative running sums.\nE       assert 4 == 5\n\ntest_fixassist_agent.py:62: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_max_sublist_sum_negative_prefix - Assert...\nFAILED test_fixassist_agent.py::test_max_sublist_sum_mixed_with_negative_start\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 35.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

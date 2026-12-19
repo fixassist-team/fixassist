@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..f565a1b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,7 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_repro_bug_xn01_case_insensitive():\n    \"\"\"Reproduce the bug: 'xn01' should be excluded even though 'XN01' is in excluded_services.\n    \n    Bug: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    The is_service_excluded function should be case-insensitive and ignore spaces.\n    \"\"\"\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # The bug: 'xn01' (lowercase) should be recognized as excluded\n    assert p.is_service_excluded(\"xn01\") is True, \\\n        \"Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\"\n    \n    # Also test with spaces\n    assert p.is_service_excluded(\"XN01 \") is True, \\\n        \"Bug: 'XN01 ' should be excluded when 'XN01' is in excluded_services\"\n    \n    assert p.is_service_excluded(\" xN01 \") is True, \\\n        \"Bug: ' xN01 ' should be excluded when 'XN01' is in excluded_services\"",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -34,4 +34,4 @@ class Policy:\n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n```",
+    "attempt": 1,
+    "tokens": 225289,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "itive _____________________\n\n    def test_repro_bug_xn01_case_insensitive():\n        \"\"\"Reproduce the bug: 'xn01' should be excluded even though 'XN01' is in excluded_services.\n    \n        Bug: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n        The is_service_excluded function should be case-insensitive and ignore spaces.\n        \"\"\"\n        p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # The bug: 'xn01' (lowercase) should be recognized as excluded\n>       assert p.is_service_excluded(\"xn01\") is True, \\\n            \"Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fixassist_agent.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug_xn01_case_insensitive - Assert...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 235.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_repro_bug_xn01_case_insensitive():\n    \"\"\"Reproduce the bug: 'xn01' should be excluded even though 'XN01' is in excluded_services.\n    \n    Bug: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    The is_service_excluded function should be case-insensitive and ignore spaces.\n    \"\"\"\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # The bug: 'xn01' (lowercase) should be recognized as excluded\n    assert p.is_service_excluded(\"xn01\") is True, \\\n        \"Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\"\n    \n    # Also test with spaces\n    assert p.is_service_excluded(\"XN01 \") is True, \\\n        \"Bug: 'XN01 ' should be excluded when 'XN01' is in excluded_services\"\n    \n    assert p.is_service_excluded(\" xN01 \") is True, \\\n        \"Bug: ' xN01 ' should be excluded when 'XN01' is in excluded_services\"",
+      "rationale": "Reproduces the exact bug described: service 'xn01' is not recognized as excluded when 'XN01' is in excluded_services. The function should be case-insensitive and ignore spaces.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "nsensitive _____________________\n\n    def test_repro_bug_xn01_case_insensitive():\n        \"\"\"Reproduce the bug: 'xn01' should be excluded even though 'XN01' is in excluded_services.\n    \n        Bug: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n        The is_service_excluded function should be case-insensitive and ignore spaces.\n        \"\"\"\n        p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # The bug: 'xn01' (lowercase) should be recognized as excluded\n>       assert p.is_service_excluded(\"xn01\") is True, \\\n            \"Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Bug: 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_0.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug_xn01_case_insensitive - AssertionEr...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_generalize_normalization_property():\n    \"\"\"Generalize: is_service_excluded should normalize codes (remove spaces, uppercase)\n    \n    This check verifies that the function correctly normalizes input codes before\n    comparing with excluded_services. We test many different input patterns.\n    \"\"\"\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\", \"KB01\", \"BV-X01\"]\n    })\n    \n    # Test various normalization cases - all should match their normalized form\n    test_cases = [\n        # (input_code, should_be_excluded, description)\n        (\"xn01\", True, \"lowercase xn01\"),\n        (\"XN01\", True, \"uppercase XN01\"),\n        (\"Xn01\", True, \"mixed case Xn01\"),\n        (\"xn01 \", True, \"xn01 with trailing space\"),\n        (\" XN01\", True, \"XN01 with leading space\"),\n        (\" XN01 \", True, \"XN01 with leading and trailing spaces\"),\n        (\"xn01  \", True, \"xn01 with multiple trailing spaces\"),\n        (\"  XN01  \", True, \"XN01 with multiple leading/trailing spaces\"),\n        (\"kb01\", True, \"lowercase kb01\"),\n        (\"KB01\", True, \"uppercase KB01\"),\n        (\"BV-X01\", True, \"BV-X01 exact\"),\n        (\"bv-x01\", True, \"bv-x01 lowercase\"),\n        (\"bv-x01 \", True, \"bv-x01 with space\"),\n        (\"xn02\", False, \"xn02 not in excluded\"),\n        (\"XN02\", False, \"XN02 not in excluded\"),\n        (\"xn01\", False, \"xn01 not in excluded (different policy)\"),\n    ]\n    \n    for code, expected, desc in test_cases:\n        result = p.is_service_excluded(code)\n        assert result == expected, f\"Failed for {desc}: is_service_excluded('{code}') = {result}, expected {expected}\"",
+      "rationale": "Generalize: The is_service_excluded function must normalize codes (remove spaces, uppercase) before comparison. This check tests many different input patterns to ensure the normalization works correctly for all cases. This prevents overfit patches that only handle the specific 'xn01' case.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "luded, description)\n            (\"xn01\", True, \"lowercase xn01\"),\n            (\"XN01\", True, \"uppercase XN01\"),\n            (\"Xn01\", True, \"mixed case Xn01\"),\n            (\"xn01 \", True, \"xn01 with trailing space\"),\n            (\" XN01\", True, \"XN01 with leading space\"),\n            (\" XN01 \", True, \"XN01 with leading and trailing spaces\"),\n            (\"xn01  \", True, \"xn01 with multiple trailing spaces\"),\n            (\"  XN01  \", True, \"XN01 with multiple leading/trailing spaces\"),\n            (\"kb01\", True, \"lowercase kb01\"),\n            (\"KB01\", True, \"uppercase KB01\"),\n            (\"BV-X01\", True, \"BV-X01 exact\"),\n            (\"bv-x01\", True, \"bv-x01 lowercase\"),\n            (\"bv-x01 \", True, \"bv-x01 with space\"),\n            (\"xn02\", False, \"xn02 not in excluded\"),\n            (\"XN02\", False, \"XN02 not in excluded\"),\n            (\"xn01\", False, \"xn01 not in excluded (different policy)\"),\n        ]\n    \n        for code, expected, desc in test_cases:\n            result = p.is_service_excluded(code)\n>           assert result == expected, f\"Failed for {desc}: is_service_excluded('{code}') = {result}, expected {expected}\"\nE           AssertionError: Failed for lowercase xn01: is_service_excluded('xn01') = False, expected True\nE           assert False == True\n\ntest_fa_check_1.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_normalization_property - Assertion...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "       (\"xn01\", True, \"lowercase xn01\"),\n            (\"XN01\", True, \"uppercase XN01\"),\n            (\"Xn01\", True, \"mixed case Xn01\"),\n            (\"xn01 \", True, \"xn01 with trailing space\"),\n            (\" XN01\", True, \"XN01 with leading space\"),\n            (\" XN01 \", True, \"XN01 with leading and trailing spaces\"),\n            (\"xn01  \", True, \"xn01 with multiple trailing spaces\"),\n            (\"  XN01  \", True, \"XN01 with multiple leading/trailing spaces\"),\n            (\"kb01\", True, \"lowercase kb01\"),\n            (\"KB01\", True, \"uppercase KB01\"),\n            (\"BV-X01\", True, \"BV-X01 exact\"),\n            (\"bv-x01\", True, \"bv-x01 lowercase\"),\n            (\"bv-x01 \", True, \"bv-x01 with space\"),\n            (\"xn02\", False, \"xn02 not in excluded\"),\n            (\"XN02\", False, \"XN02 not in excluded\"),\n            (\"xn01\", False, \"xn01 not in excluded (different policy)\"),\n        ]\n    \n        for code, expected, desc in test_cases:\n            result = p.is_service_excluded(code)\n>           assert result == expected, f\"Failed for {desc}: is_service_excluded('{code}') = {result}, expected {expected}\"\nE           AssertionError: Failed for xn01 not in excluded (different policy): is_service_excluded('xn01') = True, expected False\nE           assert True == False\n\ntest_fa_check_1.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_normalization_property - Assertion...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_preserve_exact_match():\n    \"\"\"Preserve: Exact code match should still work correctly.\n    \n    This ensures that the fix doesn't break the case where the code matches exactly.\n    \"\"\"\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # Exact match should work\n    assert p.is_service_excluded(\"XN01\") is True\n    assert p.is_service_excluded(\"xn01\") is False  # This is the bug - should be True after fix\n    assert p.is_service_excluded(\"KB01\") is False\n    \n    # Test with different excluded services\n    p2 = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"KB01\", \"BV-X01\"]\n    })\n    \n    assert p2.is_service_excluded(\"KB01\") is True\n    assert p2.is_service_excluded(\"kb01\") is False  # Bug: should be True\n    assert p2.is_service_excluded(\"BV-X01\") is True\n    assert p2.is_service_excluded(\"bv-x01\") is False  # Bug: should be True",
+      "rationale": "Preserve: The existing test in test_policy.py tests exact code matching. This check ensures that the fix doesn't break the case where the code matches exactly (case-sensitive match without spaces). The bug is about case-insensitivity and space handling, not about breaking exact matches.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_preserve_exact_match ___________________________\n\n    def test_preserve_exact_match():\n        \"\"\"Preserve: Exact code match should still work correctly.\n    \n        This ensures that the fix doesn't break the case where the code matches exactly.\n        \"\"\"\n        p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\",\n            \"excluded_services\": [\"XN01\"]\n        })\n    \n        # Exact match should work\n        assert p.is_service_excluded(\"XN01\") is True\n>       assert p.is_service_excluded(\"xn01\") is False  # This is the bug - should be True after fix\nE       AssertionError: assert True is False\nE        +  where True = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_2.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_exact_match - AssertionError: assert...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_caller_is_service_excluded_in_compute_payout_context():\n    \"\"\"Caller: Test that is_service_excluded works correctly in the context of compute_payout.\n    \n    This simulates the usage in eligibility.py:compute_payout where\n    policy.is_service_excluded(it.code) is called to filter items.\n    \n    The key invariant: items with excluded service codes (case-insensitive) should be filtered out.\n    \"\"\"\n    # Create a policy with XN01 excluded\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\"]\n    })\n    \n    # Test filtering: items with excluded service codes should be filtered out\n    # This simulates the logic in compute_payout:\n    # items = [it for it in dedupe_items(claim.items)\n    #          if is_within_coverage(policy.start, policy.end, it.service_date)\n    #          and not policy.is_service_excluded(it.code)]\n    \n    # Simulate items with various case variations\n    test_items = [\n        (\"XN01\", \"2026-06-01\", Decimal(\"100000\")),  # Should be excluded\n        (\"xn01\", \"2026-06-01\", Decimal(\"100000\")),  # Should be excluded (bug: not excluded)\n        (\"XN01 \", \"2026-06-01\", Decimal(\"100000\")), # Should be excluded (bug: not excluded)\n        (\"kb01\", \"2026-06-02\", Decimal(\"50000\")),   # Should NOT be excluded\n        (\"KB01\", \"2026-06-02\", Decimal(\"50000\")),   # Should NOT be excluded\n    ]\n    \n    # Filter items (simulating compute_payout logic)\n    covered_items = [\n        (code, date_str, cost) for code, date_str, cost in test_items\n        if p.is_service_excluded(code) is False  # Only include non-excluded items\n    ]\n    \n    # After filtering, only kb01 and KB01 should remain\n    codes = [code for code, _, _ in covered_items]\n    assert \"XN01\" not in codes, \"XN01 should be excluded\"\n    assert \"xn01\" not in codes, \"xn01 should be excluded (bug: not excluded)\"\n    assert \"XN01 \" not in codes, \"XN01  should be excluded (bug: not excluded)\"\n    assert \"kb01\" in codes, \"kb01 should NOT be excluded\"\n    assert \"KB01\" in codes, \"KB01 should NOT be excluded\"",
+      "rationale": "Caller: This check simulates the usage of is_service_excluded in eligibility.py:compute_payout. It verifies that items with excluded service codes (regardless of case or spaces) are correctly filtered out. This ensures the fix works in the actual caller context.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "art, policy.end, it.service_date)\n        #          and not policy.is_service_excluded(it.code)]\n    \n        # Simulate items with various case variations\n        test_items = [\n            (\"XN01\", \"2026-06-01\", Decimal(\"100000\")),  # Should be excluded\n            (\"xn01\", \"2026-06-01\", Decimal(\"100000\")),  # Should be excluded (bug: not excluded)\n            (\"XN01 \", \"2026-06-01\", Decimal(\"100000\")), # Should be excluded (bug: not excluded)\n            (\"kb01\", \"2026-06-02\", Decimal(\"50000\")),   # Should NOT be excluded\n            (\"KB01\", \"2026-06-02\", Decimal(\"50000\")),   # Should NOT be excluded\n        ]\n    \n        # Filter items (simulating compute_payout logic)\n        covered_items = [\n            (code, date_str, cost) for code, date_str, cost in test_items\n            if p.is_service_excluded(code) is False  # Only include non-excluded items\n        ]\n    \n        # After filtering, only kb01 and KB01 should remain\n        codes = [code for code, _, _ in covered_items]\n        assert \"XN01\" not in codes, \"XN01 should be excluded\"\n>       assert \"xn01\" not in codes, \"xn01 should be excluded (bug: not excluded)\"\nE       AssertionError: xn01 should be excluded (bug: not excluded)\nE       assert 'xn01' not in ['xn01', 'XN01 ', 'kb01', 'KB01']\n\ntest_fa_check_3.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_is_service_excluded_in_compute_payout_context\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nnot excluded)\nE       assert 'xn01' not in ['xn01', 'XN01 ', 'kb01', 'KB01']\n\ntest_fa_check_3.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_is_service_excluded_in_compute_payout_context\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_preserve_empty_excluded_services():\n    \"\"\"Preserve: Empty excluded_services list should return False for all codes.\n    \n    This ensures that the fix doesn't break the case where there are no excluded services.\n    \"\"\"\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": []  # Empty list\n    })\n    \n    # All codes should return False when excluded_services is empty\n    assert p.is_service_excluded(\"XN01\") is False\n    assert p.is_service_excluded(\"xn01\") is False\n    assert p.is_service_excluded(\" \") is False\n    assert p.is_service_excluded(\"\") is False\n    \n    # Test with multiple excluded services\n    p2 = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\",\n        \"excluded_services\": [\"XN01\", \"KB01\", \"BV-X01\"]\n    })\n    \n    # Only these should return True\n    assert p2.is_service_excluded(\"XN01\") is True\n    assert p2.is_service_excluded(\"xn01\") is False  # Bug: should be True\n    assert p2.is_service_excluded(\"KB01\") is True\n    assert p2.is_service_excluded(\"kb01\") is False  # Bug: should be True\n    assert p2.is_service_excluded(\"BV-X01\") is True\n    assert p2.is_service_excluded(\"bv-x01\") is False  # Bug: should be True\n    assert p2.is_service_excluded(\"OTHER\") is False",
+      "rationale": "Preserve: When excluded_services is empty or contains different codes, the function should correctly return False for non-matching codes. This ensures the fix doesn't break normal operation with empty or different excluded services lists.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "\n            \"copay_percent\": \"20\",\n            \"excluded_services\": []  # Empty list\n        })\n    \n        # All codes should return False when excluded_services is empty\n        assert p.is_service_excluded(\"XN01\") is False\n        assert p.is_service_excluded(\"xn01\") is False\n        assert p.is_service_excluded(\" \") is False\n        assert p.is_service_excluded(\"\") is False\n    \n        # Test with multiple excluded services\n        p2 = load_policy({\n            \"policy_id\": \"P2\",\n            \"holder\": \"A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\",\n            \"excluded_services\": [\"XN01\", \"KB01\", \"BV-X01\"]\n        })\n    \n        # Only these should return True\n        assert p2.is_service_excluded(\"XN01\") is True\n>       assert p2.is_service_excluded(\"xn01\") is False  # Bug: should be True\nE       AssertionError: assert True is False\nE        +  where True = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P2', holder='A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01', 'KB01', 'BV-X01']).is_service_excluded\n\ntest_fa_check_3.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_preserve_empty_excluded_services - AssertionE...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

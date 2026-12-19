@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass MockDownloader:\n    def __init__(self):\n        self.params = {}\n    def to_screen(self, msg):\n        pass\n    def report_warning(self, msg):\n        pass\n    def cookiejar(self):\n        return None\n\ndef test_dash_duplicate_representation_format_preservation():\n    \"\"\"\n    Test case for issue: When parsing a DASH (MPD) manifest, if multiple Representations\n    have the same @id, they should be kept as separate formats with distinct URLs,\n    rather than being merged into a single format.\n    \n    Input: A mock MPD structure where two Representations share the same 'id' but have\n    different 'BaseURL's (or different segment URLs).\n    Expected: The parser should generate two separate format entries, preserving both.\n    Actual (buggy): The parser merges them into one format, losing the distinction.\n    \"\"\"\n    # Create a mock MPD document structure\n    # This simulates a DASH manifest where two representations have the same ID but different URLs\n    mpd_doc = \"\"\"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<MPD type=\"static\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://dashif.org/dash/manifest_1_3_1.xsd\" xmlns=\"http://dashif.org/dash/manifest_1_3_1\" xmlns:dash=\"http://dashif.org/dash/manifest_1_3_1\" xmlns:yt=\"http://youtube.com/yt/2012/10/10\">\n  <Period duration=\"PT10S\">\n    <AdaptationSet mimeType=\"video/mp4\" width=\"1280\" height=\"720\">\n      <Representation id=\"rep1\" bandwidth=\"1000000\" codecs=\"avc1.640028\">\n        <BaseURL>http://example.com/manifest.mpd</BaseURL>\n        <SegmentTemplate initialization=\"init.mp4\" media=\"$Number$.mp4\" timescale=\"1000\" duration=\"1000\" startNumber=\"1\"/>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"video/mp4\" width=\"1280\" height=\"720\">\n      <Representation id=\"rep1\" bandwidth=\"2000000\" codecs=\"avc1.640028\">\n        <BaseURL>http://example.com/manifest2.mpd</BaseURL>\n        <SegmentTemplate initialization=\"init2.mp4\" media=\"$Number$.mp4\" timescale=\"1000\" duration=\"1000\" startNumber=\"1\"/>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>\"\"\"\n\n    ie = InfoExtractor()\n    ie.set_downloader(MockDownloader())\n    \n    # Manually parse the MPD to simulate the extraction process\n    # We use compat_etree_fromstring which is imported in common.py\n    from youtube_dl.compat import compat_etree_fromstring\n    mpd_tree = compat_etree_fromstring(mpd_doc.encode('utf-8'))\n    \n    # Extract formats manually to test the logic in _parse_mpd_formats\n    # We will call the private method directly to test the parsing logic\n    formats = ie._parse_mpd_formats(mpd_tree, mpd_id='test', mpd_base_url='http://example.com/', formats_dict={})\n    \n    # Verify that we get 2 distinct formats, not 1 merged format\n    assert len(formats) == 2, f\"Expected 2 formats for 2 representations with same ID, but got {len(formats)}\"\n    \n    # Check that the first format has the first URL\n    first_format = formats[0]\n    assert 'url' in first_format, \"First format should have a 'url' key\"\n    assert first_format['url'] == 'http://example.com/manifest.mpd', f\"First format URL mismatch: {first_format['url']}\"\n    \n    # Check that the second format has the second URL\n    second_format = formats[1]\n    assert 'url' in second_format, \"Second format should have a 'url' key\"\n    assert second_format['url'] == 'http://example.com/manifest2.mpd', f\"Second format URL mismatch: {second_format['url']}\"\n    \n    # Ensure both formats have the same ID\n    assert first_format['format_id'] == second_format['format_id'], \"Both formats should have the same format_id\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass MockDownloader:\n    def __init__(self):\n        self.params = {}\n    def to_screen(self, msg):\n        pass\n    def report_warning(self, msg):\n        pass\n    def cookiejar(self):\n        return None\n\ndef test_dash_duplicate_representation_format_preservation():\n    \"\"\"\n    Test case for issue: When parsing a DASH (MPD) manifest, if multiple Representations\n    have the same @id, they should be kept as separate formats with distinct URLs,\n    rather than being merged into a single format.\n    \n    Input: A mock MPD structure where two Representations share the same 'id' but have\n    different 'BaseURL's (or different segment URLs).\n    Expected: The parser should generate two separate format entries, preserving both.\n    Actual (buggy): The parser merges them into one format, losing the distinction.\n    \"\"\"\n    # Create a mock MPD document structure\n    # This simulates a DASH manifest where two representations have the same ID but different URLs\n    mpd_doc = \"\"\"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<MPD type=\"static\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://dashif.org/dash/manifest_1_3_1.xsd\" xmlns=\"http://dashif.org/dash/manifest_1_3_1\" xmlns:dash=\"http://dashif.org/dash/manifest_1_3_1\" xmlns:yt=\"http://youtube.com/yt/2012/10/10\">\n  <Period duration=\"PT10S\">\n    <AdaptationSet mimeType=\"video/mp4\" width=\"1280\" height=\"720\">\n      <Representation id=\"rep1\" bandwidth=\"1000000\" codecs=\"avc1.640028\">\n        <BaseURL>http://example.com/manifest.mpd</BaseURL>\n        <SegmentTemplate initialization=\"init.mp4\" media=\"$Number$.mp4\" timescale=\"1000\" duration=\"1000\" startNumber=\"1\"/>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"video/mp4\" width=\"1280\" height=\"720\">\n      <Representation id=\"rep1\" bandwidth=\"2000000\" codecs=\"avc1.640028\">\n        <Bas",
+    "attempt": 1,
+    "tokens": 96463,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.85,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_37zq1buj/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.67s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 176.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

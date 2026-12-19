@@ -1,0 +1,132 @@
+{
+  "bug_id": "mc_005",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_005",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 2dc3879..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,5 +46,5 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,4 +46,4 @@ def load_policy(d: dict) -> Policy:\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n```",
+    "attempt": 1,
+    "tokens": 123666,
+    "tool_calls": 28
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 142.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_repro_missing_excluded_services():\n    \"\"\"Reproduces the bug: crash when excluded_services is missing from input.\"\"\"\n    # This should crash with KeyError on original code\n    with pytest.raises(KeyError):\n        load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\"})",
+      "rationale": "Reproduces the KeyError crash when excluded_services is missing from the input dict, as described in the bug.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_generalize_missing_excluded_services():\n    \"\"\"Generalize: when excluded_services is missing, it should default to empty list.\n    \n    This check verifies the core invariant: missing excluded_services -> empty list.\n    We test many different input variations to ensure the fix is general, not overfitted.\n    \"\"\"\n    # Test 1: Missing key entirely\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\"})\n    assert p.excluded_services == []\n    \n    # Test 2: Empty list explicitly\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"excluded_services\": []})\n    assert p.excluded_services == []\n    \n    # Test 3: With services present\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"excluded_services\": [\"XN01\", \"KB02\"]})\n    assert p.excluded_services == [\"XN01\", \"KB02\"]\n    \n    # Test 4: Different policy_id\n    p = load_policy({\"policy_id\": \"P99\", \"holder\": \"B\", \"start\": \"2025-06-01\", \"end\": \"2025-06-30\",\n                     \"annual_limit\": \"5000000\"})\n    assert p.excluded_services == []\n    \n    # Test 5: With copay_percent but no excluded_services\n    p = load_policy({\"policy_id\": \"P2\", \"holder\": \"C\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"15\"})\n    assert p.excluded_services == []\n    \n    # Test 6: All fields except excluded_services\n    p = load_policy({\"policy_id\": \"P3\", \"holder\": \"D\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"10\"})\n    assert p.excluded_services == []",
+      "rationale": "Generalize check: verifies that missing excluded_services defaults to empty list across many different input variations. This ensures the fix is general and not overfitted to a specific case.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "issing_excluded_services():\n        \"\"\"Generalize: when excluded_services is missing, it should default to empty list.\n    \n        This check verifies the core invariant: missing excluded_services -> empty list.\n        We test many different input variations to ensure the fix is general, not overfitted.\n        \"\"\"\n        # Test 1: Missing key entirely\n>       p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                         \"annual_limit\": \"10.000.000\"})\n\ntest_fa_check_1.py:11: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'A', 'start': '2026-01-01', 'end': '2026-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_missing_excluded_services - KeyErr...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_preserve_with_excluded_services():\n    \"\"\"Preserve: when excluded_services is provided, it should be used correctly.\"\"\"\n    # Test with excluded services\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"20\", \"excluded_services\": [\"XN01\"]})\n    assert p.excluded_services == [\"XN01\"]\n    \n    # Test with multiple excluded services\n    p = load_policy({\"policy_id\": \"P2\", \"holder\": \"B\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"15\", \"excluded_services\": [\"XN01\", \"KB02\", \"MD03\"]})\n    assert p.excluded_services == [\"XN01\", \"KB02\", \"MD03\"]\n    \n    # Test that excluded_services is a list\n    assert isinstance(p.excluded_services, list)",
+      "rationale": "Preserve check: ensures that when excluded_services is provided, it is correctly used and not affected by the fix.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom mini_claim.policy import load_policy\n\ndef test_caller_existing_behavior():\n    \"\"\"Caller check: existing callers (like test_policy.py) should still work correctly.\"\"\"\n    # This mimics the existing test_load_policy from tests/test_policy.py\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"20\", \"excluded_services\": [\"XN01\"]})\n    assert p.start == date(2026, 1, 1) and p.end == date(2026, 12, 31)\n    assert p.annual_limit == 10000000\n    assert p.copay_percent == 20\n    assert p.excluded_services == [\"XN01\"]",
+      "rationale": "Caller check: ensures that existing callers (like the existing test in test_policy.py) still work correctly after the fix.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

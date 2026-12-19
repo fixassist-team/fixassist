@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_010",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..773393b 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = policy.annual_limit - used\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\n\n# Giả lập dữ liệu test dựa trên mô tả lỗi:\n# - Hạn mức năm: 10tr (10,000,000)\n# - Đã dùng trước đó: 8tr (8,000,000) -> Còn lại hợp lý: 2tr\n# - Hồ sơ mới: chi phí 5tr\n# - Kết quả mong đợi: Bảo hiểm chỉ chi 2tr (vì còn hạn mức 2tr)\n# - Kết quả lỗi hiện tại: Bảo hiểm chi đủ 5tr (bỏ qua giới hạn còn lại)\n\n# Tạo mock items và claims\ndef create_mock_items():\n    return [\n        {\"code\": \"SVC-001\", \"service_date\": \"2023-01-15\", \"cost\": Decimal(\"5000000\")},\n    ]\n\ndef create_mock_claim():\n    return Claim(\n        facility_id=\"BV-VALID\",\n        items=create_mock_items(),\n        total_cost=Decimal(\"5000000\"),\n    )\n\ndef create_mock_policy():\n    return Policy(\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"0\"),\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        is_service_excluded=lambda x: False,\n    )\n\ndef test_compute_payout_respects_remaining_limit():\n    \"\"\"\n    Test case mô tả lỗi:\n    - Hạn mức năm: 10tr\n    - Đã dùng: 8tr\n    - Chi phí hiện tại: 5tr\n    - Sau copay: 5tr\n    - Hạn mức còn lại: 2tr\n    - Kết quả mong đợi: 2tr (min(5tr, 2tr))\n    - Kết quả lỗi: 5tr (do code hiện tại dùng policy.annual_limit thay vì policy.annual_limit - used)\n    \"\"\"\n    claim = create_mock_claim()\n    policy = create_mock_policy()\n    used = Decimal(\"8000000\")  # Phần hạn mức đã dùng trước hồ sơ này\n\n    # Gọi hàm bị lỗi\n    result = compute_payout(claim, policy, used)\n\n    # Assert: Kết quả phải là 2tr, không phải 5tr\n    expected = Decimal(\"2000000\")\n    assert result == expected, f\"Kết quả trả về {result} không đúng. Hạn mức còn lại là {expected}. Code hiện tại có vẻ đang bỏ qua tham số 'used'.\"\n\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\n\n# Giả lập dữ liệu test dựa trên mô tả lỗi:\n# - Hạn mức năm: 10tr (10,000,000)\n# - Đã dùng trước đó: 8tr (8,000,000) -> Còn lại hợp lý: 2tr\n# - Hồ sơ mới: chi phí 5tr\n# - Kết quả mong đợi: Bảo hiểm chỉ chi 2tr (vì còn hạn mức 2tr)\n# - Kết quả lỗi hiện tại: Bảo hiểm chi đủ 5tr (bỏ qua giới hạn còn lại)\n\n# Tạo mock items và claims\ndef create_mock_items():\n    return [\n        {\"code\": \"SVC-001\", \"service_date\": \"2023-01-15\", \"cost\": Decimal(\"5000000\")},\n    ]\n\ndef create_mock_claim():\n    return Claim(\n        facility_id=\"BV-VALID\",\n        items=create_mock_items(),\n        total_cost=Decimal(\"5000000\"),\n    )\n\ndef create_mock_policy():\n    return Policy(\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"0\"),\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        is_service_excluded=lambda x: False,\n    )\n\ndef test_compute_payout_respects_remaining_limit():\n    \"\"\"\n    Test case mô tả lỗi:\n    - Hạn mức năm: 10tr\n    - Đã dùng: 8tr\n    - Chi phí hiện tại: 5tr\n    - Sau copay: 5tr\n    - Hạn mức còn lại: 2tr\n    - Kết quả mong đợi: 2tr (min(5tr, 2tr))\n    - Kết quả lỗi: 5tr (do code hiện tại dùng policy.annual_limit thay vì policy.annual_limit - used)\n    \"\"\"\n    claim = create_mock_claim()\n    policy = create_mock_policy()\n    used = Decimal(\"8000000\")  # Phần hạn mức đã dùng trước hồ sơ này\n\n    # Gọi hàm bị lỗi\n    result = compute_payout(claim, policy, used)\n\n    # Assert: Kết quả phải là 2tr, không phải 5tr\n    expected = Decimal(\"2000000\")\n    assert result == expected, f\"Kết quả trả về {result} không đúng. Hạn mức còn lại là {expected}. Code hiện tại có vẻ đang bỏ qua tham số 'used'.\"\n\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_cl",
+    "attempt": 1,
+    "tokens": 2176,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 14.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

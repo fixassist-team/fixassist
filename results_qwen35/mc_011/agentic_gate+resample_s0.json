@@ -1,0 +1,166 @@
+{
+  "bug_id": "mc_011",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c321b99..806cde3 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_bug_repro():\n    \"\"\"Hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr: phải chi 5tr, không phải 4tr.\"\"\"\n    # Create claim with 10,000,000 VND total cost\n    claim = load_claim({\n        \"claim_id\": \"TEST-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Dịch vụ 1\",\n                \"amount\": \"1000000\",  # 1,000,000\n                \"service_date\": \"2024-01-15\",\n                \"quantity\": 10,  # 1,000,000 * 10 = 10,000,000\n            }\n        ],\n        \"diagnoses\": [\"DX-001\"]\n    })\n    \n    # Create policy with 20% copay and 5,000,000 annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"5000000\",  # 5,000,000\n        \"copay_percent\": \"20\",\n    })\n    \n    # used = 0, so remaining = 5,000,000\n    payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n    # Expected: apply_copay(10tr, 20%) = 8tr, then min(8tr, 5tr) = 5tr\n    expected = Decimal(\"5000000\")\n    \n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+    "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\"))\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n```",
+    "attempt": 1,
+    "tokens": 295614,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "     claim = load_claim({\n            \"claim_id\": \"TEST-001\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Dịch vụ 1\",\n                    \"amount\": \"1000000\",  # 1,000,000\n                    \"service_date\": \"2024-01-15\",\n                    \"quantity\": 10,  # 1,000,000 * 10 = 10,000,000\n                }\n            ],\n            \"diagnoses\": [\"DX-001\"]\n        })\n    \n        # Create policy with 20% copay and 5,000,000 annual limit\n        policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"5000000\",  # 5,000,000\n            \"copay_percent\": \"20\",\n        })\n    \n        # used = 0, so remaining = 5,000,000\n        payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n        # Expected: apply_copay(10tr, 20%) = 8tr, then min(8tr, 5tr) = 5tr\n        expected = Decimal(\"5000000\")\n    \n>       assert payout == expected, f\"Expected {expected}, got {payout}\"\nE       AssertionError: Expected 5000000, got 4000000\nE       assert Decimal('4000000') == Decimal('5000000')\n\ntest_fixassist_agent.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_bug_repro - AssertionError: Expected 500...\n1 failed in 0.05s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 1370.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_bug_repro():\n    \"\"\"Hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr: phải chi 5tr, không phải 4tr.\"\"\"\n    # Create claim with 10,000,000 VND total cost\n    claim = load_claim({\n        \"claim_id\": \"TEST-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Dịch vụ 1\",\n                \"amount\": \"1000000\",  # 1,000,000\n                \"service_date\": \"2024-01-15\",\n                \"quantity\": 10,  # 1,000,000 * 10 = 10,000,000\n            }\n        ],\n        \"diagnoses\": [\"DX-001\"]\n    })\n    \n    # Create policy with 20% copay and 5,000,000 annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"5000000\",  # 5,000,000\n        \"copay_percent\": \"20\",\n    })\n    \n    # used = 0, so remaining = 5,000,000\n    payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n    # Expected: apply_copay(10tr, 20%) = 8tr, then min(8tr, 5tr) = 5tr\n    expected = Decimal(\"5000000\")\n    \n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+      "rationale": "Reproduces the exact bug described: when total cost is 10tr, copay is 20%, and remaining annual limit is 5tr, the system should pay 5tr (min of copay-adjusted cost and remaining limit), but the buggy code pays 4tr because it applies the limit before copay.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "t\n        claim = load_claim({\n            \"claim_id\": \"TEST-001\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Dịch vụ 1\",\n                    \"amount\": \"1000000\",  # 1,000,000\n                    \"service_date\": \"2024-01-15\",\n                    \"quantity\": 10,  # 1,000,000 * 10 = 10,000,000\n                }\n            ],\n            \"diagnoses\": [\"DX-001\"]\n        })\n    \n        # Create policy with 20% copay and 5,000,000 annual limit\n        policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"5000000\",  # 5,000,000\n            \"copay_percent\": \"20\",\n        })\n    \n        # used = 0, so remaining = 5,000,000\n        payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n        # Expected: apply_copay(10tr, 20%) = 8tr, then min(8tr, 5tr) = 5tr\n        expected = Decimal(\"5000000\")\n    \n>       assert payout == expected, f\"Expected {expected}, got {payout}\"\nE       AssertionError: Expected 5000000, got 4000000\nE       assert Decimal('4000000') == Decimal('5000000')\n\ntest_fa_check_0.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_bug_repro - AssertionError: Expected 5000000,...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_generalize_copay_then_limit():\n    \"\"\"\n    Property: The annual limit should be applied AFTER copay is calculated.\n    \n    For any claim with total_cost > remaining_limit and copay_percent > 0:\n    - The payout should be min(apply_copay(total_cost, copay_percent), remaining_limit)\n    \n    This ensures that copay is always applied to the full covered amount,\n    and the annual limit only caps the final payout.\n    \"\"\"\n    random.seed(0)\n    \n    # Test multiple scenarios to ensure the property holds\n    test_cases = [\n        # (total_cost, copay_percent, remaining_limit, expected_payout)\n        (Decimal(\"10000000\"), Decimal(\"20\"), Decimal(\"5000000\"), Decimal(\"5000000\")),  # Bug case\n        (Decimal(\"10000000\"), Decimal(\"20\"), Decimal(\"8000000\"), Decimal(\"8000000\")),  # Copay < limit\n        (Decimal(\"10000000\"), Decimal(\"50\"), Decimal(\"5000000\"), Decimal(\"2500000\")),  # High copay\n        (Decimal(\"1000000\"), Decimal(\"10\"), Decimal(\"5000000\"), Decimal(\"1000000\")),  # Cost < limit\n        (Decimal(\"10000000\"), Decimal(\"0\"), Decimal(\"5000000\"), Decimal(\"5000000\")),  # No copay\n        (Decimal(\"10000000\"), Decimal(\"100\"), Decimal(\"5000000\"), Decimal(\"0\")),  # 100% copay (patient pays all)\n        (Decimal(\"5000000\"), Decimal(\"20\"), Decimal(\"5000000\"), Decimal(\"5000000\")),  # Cost = limit\n        (Decimal(\"20000000\"), Decimal(\"30\"), Decimal(\"5000000\"), Decimal(\"3500000\")),  # High cost, high copay\n        (Decimal(\"1000000\"), Decimal(\"50\"), Decimal(\"5000000\"), Decimal(\"1000000\")),  # Cost < limit, high copay\n        (Decimal(\"0\"), Decimal(\"20\"), Decimal(\"5000000\"), Decimal(\"0\")),  # Zero cost\n    ]\n    \n    for i, (total_cost, copay_percent, remaining_limit, expected) in enumerate(test_cases):\n        # Create claim with the specified total cost\n        claim = load_claim({\n            \"claim_id\": f\"TEST-{i}\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Dịch vụ 1\",\n                    \"amount\": str(total_cost),\n                    \"service_date\": \"2024-01-15\",\n                    \"quantity\": 1,\n                }\n            ],\n            \"diagnoses\": [\"DX-001\"]\n        })\n        \n        # Create policy with the specified copay and annual limit\n        policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": str(remaining_limit),\n            \"copay_percent\": str(copay_percent),\n        })\n        \n        payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n        \n        # The key invariant: copay is applied first, then limit is applied\n        # Expected = min(apply_copay(total_cost, copay_percent), remaining_limit)\n        expected_copay = total_cost * (Decimal(\"100\") - copay_percent) / Decimal(\"100\")\n        expected = min(expected_copay, remaining_limit)\n        \n        assert payout == expected, f\"Test case {i}: Expected {expected}, got {payout}. \" \\\n            f\"total_cost={total_cost}, copay={copay_percent}, remaining={remaining_limit}\"",
+      "rationale": "Generalize check: Verifies that copay is always applied to the full covered amount before the annual limit is applied. This is a fundamental invariant that any correct fix must preserve. The check tests many edge cases including the bug scenario, zero cost, 100% copay, and various combinations of cost, copay, and limit.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "         \"quantity\": 1,\n                    }\n                ],\n                \"diagnoses\": [\"DX-001\"]\n            })\n    \n            # Create policy with the specified copay and annual limit\n            policy = load_policy({\n                \"policy_id\": \"POL-001\",\n                \"holder\": \"HOLDER-001\",\n                \"start\": \"2024-01-01\",\n                \"end\": \"2024-12-31\",\n                \"annual_limit\": str(remaining_limit),\n                \"copay_percent\": str(copay_percent),\n            })\n    \n            payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n            # The key invariant: copay is applied first, then limit is applied\n            # Expected = min(apply_copay(total_cost, copay_percent), remaining_limit)\n            expected_copay = total_cost * (Decimal(\"100\") - copay_percent) / Decimal(\"100\")\n            expected = min(expected_copay, remaining_limit)\n    \n>           assert payout == expected, f\"Test case {i}: Expected {expected}, got {payout}. \" \\\n                f\"total_cost={total_cost}, copay={copay_percent}, remaining={remaining_limit}\"\nE           AssertionError: Test case 0: Expected 5000000, got 4000000. total_cost=10000000, copay=20, remaining=5000000\nE           assert Decimal('4000000') == Decimal('5000000')\n\ntest_fa_check_1.py:72: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_copay_then_limit - AssertionError:...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_preserve_within_limit():\n    \"\"\"\n    Preserve: When total cost is within the annual limit, the payout should be\n    simply apply_copay(total_cost, copay_percent), regardless of the limit.\n    \n    This ensures that the fix doesn't break normal cases where the limit is not binding.\n    \"\"\"\n    # Create claim with 3,000,000 VND total cost (within 5,000,000 limit)\n    claim = load_claim({\n        \"claim_id\": \"TEST-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Dịch vụ 1\",\n                \"amount\": \"3000000\",\n                \"service_date\": \"2024-01-15\",\n                \"quantity\": 1,\n            }\n        ],\n        \"diagnoses\": [\"DX-001\"]\n    })\n    \n    # Create policy with 20% copay and 5,000,000 annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"5000000\",  # 5,000,000\n        \"copay_percent\": \"20\",\n    })\n    \n    # used = 0, so remaining = 5,000,000\n    payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n    # Expected: apply_copay(3tr, 20%) = 3tr * 0.8 = 2.4tr\n    expected = Decimal(\"2400000\")\n    \n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+      "rationale": "Preserve check: Verifies that when the total cost is within the annual limit, the payout correctly equals apply_copay(total_cost, copay_percent). This ensures the fix doesn't break normal cases where the limit is not a constraint.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.report import summarize\n\ndef test_caller_summarize():\n    \"\"\"\n    Caller check: The summarize function (which calls compute_payout) should work correctly.\n    \n    This ensures that the fix doesn't break the integration with the reporting layer.\n    \"\"\"\n    # Create claim with 10,000,000 VND total cost\n    claim = load_claim({\n        \"claim_id\": \"TEST-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Dịch vụ 1\",\n                \"amount\": \"1000000\",\n                \"service_date\": \"2024-01-15\",\n                \"quantity\": 10,\n            }\n        ],\n        \"diagnoses\": [\"DX-001\"]\n    })\n    \n    # Create policy with 20% copay and 5,000,000 annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"5000000\",\n        \"copay_percent\": \"20\",\n    })\n    \n    # used = 0, so remaining = 5,000,000\n    summary = summarize(claim, policy, used=Decimal(\"0\"))\n    \n    # Expected payout: min(apply_copay(10tr, 20%), 5tr) = min(8tr, 5tr) = 5tr\n    expected_payout = \"5.000.000 đ\"\n    expected_total = \"10.000.000 đ\"\n    \n    assert summary[\"payout\"] == expected_payout, f\"Expected payout {expected_payout}, got {summary['payout']}\"\n    assert summary[\"total\"] == expected_total, f\"Expected total {expected_total}, got {summary['total']}\"",
+      "rationale": "Caller check: Verifies that the summarize function (which calls compute_payout) works correctly with the fix. This ensures the integration with the reporting layer is not broken.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "y_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Dịch vụ 1\",\n                    \"amount\": \"1000000\",\n                    \"service_date\": \"2024-01-15\",\n                    \"quantity\": 10,\n                }\n            ],\n            \"diagnoses\": [\"DX-001\"]\n        })\n    \n        # Create policy with 20% copay and 5,000,000 annual limit\n        policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"5000000\",\n            \"copay_percent\": \"20\",\n        })\n    \n        # used = 0, so remaining = 5,000,000\n        summary = summarize(claim, policy, used=Decimal(\"0\"))\n    \n        # Expected payout: min(apply_copay(10tr, 20%), 5tr) = min(8tr, 5tr) = 5tr\n        expected_payout = \"5.000.000 đ\"\n        expected_total = \"10.000.000 đ\"\n    \n>       assert summary[\"payout\"] == expected_payout, f\"Expected payout {expected_payout}, got {summary['payout']}\"\nE       AssertionError: Expected payout 5.000.000 đ, got 4.000.000 đ\nE       assert '4.000.000 đ' == '5.000.000 đ'\nE         \nE         - 5.000.000 đ\nE         ? ^\nE         + 4.000.000 đ\nE         ? ^\n\ntest_fa_check_3.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_summarize - AssertionError: Expected p...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n    \nE         - 5.000.000 đ\nE         ? ^\nE         + 4.000.000 đ\nE         ? ^\n\ntest_fa_check_3.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_summarize - AssertionError: Expected p...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_preserve_limit_equals_copay():\n    \"\"\"\n    Preserve: When the annual limit equals the copay-adjusted cost, the payout should equal the limit.\n    \n    This is a boundary case to ensure the fix handles it correctly.\n    \"\"\"\n    # Create claim with 6,250,000 VND total cost\n    # Copay 20% -> 6,250,000 * 0.8 = 5,000,000\n    claim = load_claim({\n        \"claim_id\": \"TEST-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Dịch vụ 1\",\n                \"amount\": \"6250000\",\n                \"service_date\": \"2024-01-15\",\n                \"quantity\": 1,\n            }\n        ],\n        \"diagnoses\": [\"DX-001\"]\n    })\n    \n    # Create policy with 20% copay and 5,000,000 annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"5000000\",  # 5,000,000\n        \"copay_percent\": \"20\",\n    })\n    \n    # used = 0, so remaining = 5,000,000\n    payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n    # Expected: apply_copay(6.25tr, 20%) = 5tr, min(5tr, 5tr) = 5tr\n    expected = Decimal(\"5000000\")\n    \n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+      "rationale": "Preserve check: Verifies that when the annual limit equals the copay-adjusted cost, the payout correctly equals the limit. This is a boundary case to ensure the fix handles it correctly.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "       # Copay 20% -> 6,250,000 * 0.8 = 5,000,000\n        claim = load_claim({\n            \"claim_id\": \"TEST-001\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Dịch vụ 1\",\n                    \"amount\": \"6250000\",\n                    \"service_date\": \"2024-01-15\",\n                    \"quantity\": 1,\n                }\n            ],\n            \"diagnoses\": [\"DX-001\"]\n        })\n    \n        # Create policy with 20% copay and 5,000,000 annual limit\n        policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"5000000\",  # 5,000,000\n            \"copay_percent\": \"20\",\n        })\n    \n        # used = 0, so remaining = 5,000,000\n        payout = compute_payout(claim, policy, used=Decimal(\"0\"))\n    \n        # Expected: apply_copay(6.25tr, 20%) = 5tr, min(5tr, 5tr) = 5tr\n        expected = Decimal(\"5000000\")\n    \n>       assert payout == expected, f\"Expected {expected}, got {payout}\"\nE       AssertionError: Expected 5000000, got 4000000\nE       assert Decimal('4000000') == Decimal('5000000')\n\ntest_fa_check_4.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_preserve_limit_equals_copay - AssertionError:...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nted 5000000, got 4000000\nE       assert Decimal('4000000') == Decimal('5000000')\n\ntest_fa_check_4.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_preserve_limit_equals_copay - AssertionError:...\n1 failed in 0.04s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

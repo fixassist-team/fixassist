@@ -1,0 +1,102 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..5e981a8 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,7 +3,12 @@ def longest_common_subsequence(a, b):\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return max(\n+            a[0] + longest_common_subsequence(a[1:], b[1:]),\n+            longest_common_subsequence(a[1:], b),\n+            longest_common_subsequence(a, b[1:]),\n+            key=len\n+        )\n \n     else:\n         return max(\n",
+    "test_code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: When a[0] == b[0], the original code only does:\n    a[0] + LCS(a[1:], b)\n    \n    But it should also consider:\n    LCS(a, b[1:]) - in case skipping a[0] gives a longer result\n    \n    Example: a=\"aa\", b=\"a\"\n    - a[0]='a', b[0]='a', match\n    - Original: 'a' + LCS(\"a\", \"a\") = 'a' + 'a' = 'aa' (length 2)\n    - But b only has length 1, so LCS should be \"a\" (length 1)\n    \"\"\"\n    a = \"aa\"\n    b = \"a\"\n    \n    result = longest_common_subsequence(a, b)\n    \n    # The longest common subsequence of \"aa\" and \"a\" is \"a\" (length 1)\n    # Original buggy code returns \"aa\" (length 2) - WRONG!\n    assert len(result) == 1, f\"Expected length 1, got {len(result)}: {result}\"\n    assert result == \"a\", f\"Expected 'a', got '{result}'\"",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -1,14 +1,14 @@\n def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+    elif a[0] == b[0]:\n+        return max(\n+            a[0] + longest_common_subsequence(a[1:], b[1:]),\n+            longest_common_subsequence(a[1:], b),\n+            longest_common_subsequence(a, b[1:]),\n+            key=len\n+        )\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n```",
+    "attempt": 1,
+    "tokens": 222978,
+    "tool_calls": 32
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"\n        Bug: When a[0] == b[0], the original code only does:\n        a[0] + LCS(a[1:], b)\n    \n        But it should also consider:\n        LCS(a, b[1:]) - in case skipping a[0] gives a longer result\n    \n        Example: a=\"aa\", b=\"a\"\n        - a[0]='a', b[0]='a', match\n        - Original: 'a' + LCS(\"a\", \"a\") = 'a' + 'a' = 'aa' (length 2)\n        - But b only has length 1, so LCS should be \"a\" (length 1)\n        \"\"\"\n        a = \"aa\"\n        b = \"a\"\n    \n        result = longest_common_subsequence(a, b)\n    \n        # The longest common subsequence of \"aa\" and \"a\" is \"a\" (length 1)\n        # Original buggy code returns \"aa\" (length 2) - WRONG!\n>       assert len(result) == 1, f\"Expected length 1, got {len(result)}: {result}\"\nE       AssertionError: Expected length 1, got 2: aa\nE       assert 2 == 1\nE        +  where 2 = len('aa')\n\ntest_fixassist_agent.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected len...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 334.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: When a[0] == b[0], the original code only does:\n    a[0] + LCS(a[1:], b)\n    \n    But it should also consider:\n    LCS(a, b[1:]) - in case skipping a[0] gives a longer result\n    \n    Example: a=\"aa\", b=\"a\"\n    - a[0]='a', b[0]='a', match\n    - Original: 'a' + LCS(\"a\", \"a\") = 'a' + 'a' = 'aa' (length 2)\n    - But b only has length 1, so LCS should be \"a\" (length 1)\n    \"\"\"\n    a = \"aa\"\n    b = \"a\"\n    \n    result = longest_common_subsequence(a, b)\n    \n    # The longest common subsequence of \"aa\" and \"a\" is \"a\" (length 1)\n    # Original buggy code returns \"aa\" (length 2) - WRONG!\n    assert len(result) == 1, f\"Expected length 1, got {len(result)}: {result}\"\n    assert result == \"a\", f\"Expected 'a', got '{result}'\"",
+      "rationale": "Reproduces the bug where when a[0] == b[0], the original code only considers matching a[0] with b[0] and doesn't consider skipping a[0] to match it with a later occurrence in b. This causes incorrect results when b is shorter than a.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"\n        Bug: When a[0] == b[0], the original code only does:\n        a[0] + LCS(a[1:], b)\n    \n        But it should also consider:\n        LCS(a, b[1:]) - in case skipping a[0] gives a longer result\n    \n        Example: a=\"aa\", b=\"a\"\n        - a[0]='a', b[0]='a', match\n        - Original: 'a' + LCS(\"a\", \"a\") = 'a' + 'a' = 'aa' (length 2)\n        - But b only has length 1, so LCS should be \"a\" (length 1)\n        \"\"\"\n        a = \"aa\"\n        b = \"a\"\n    \n        result = longest_common_subsequence(a, b)\n    \n        # The longest common subsequence of \"aa\" and \"a\" is \"a\" (length 1)\n        # Original buggy code returns \"aa\" (length 2) - WRONG!\n>       assert len(result) == 1, f\"Expected length 1, got {len(result)}: {result}\"\nE       AssertionError: Expected length 1, got 2: aa\nE       assert 2 == 1\nE        +  where 2 = len('aa')\n\ntest_fa_check_0.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected length 1...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.58,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef correct_lcs(a, b):\n    \"\"\"\n    Correct implementation using dynamic programming.\n    Returns the longest common subsequence of a and b.\n    \"\"\"\n    m, n = len(a), len(b)\n    if m == 0 or n == 0:\n        return \"\"\n    \n    # DP table\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if a[i-1] == b[j-1]:\n                dp[i][j] = dp[i-1][j-1] + 1\n            else:\n                dp[i][j] = max(dp[i-1][j], dp[i][j-1])\n    \n    # Reconstruct the LCS\n    result = []\n    i, j = m, n\n    while i > 0 and j > 0:\n        if a[i-1] == b[j-1]:\n            result.append(a[i-1])\n            i -= 1\n            j -= 1\n        elif dp[i-1][j] > dp[i][j-1]:\n            i -= 1\n        else:\n            j -= 1\n    \n    return ''.join(reversed(result))\n\ndef test_generalize_property():\n    \"\"\"\n    Generalize check: verify that longest_common_subsequence returns a valid LCS\n    for many inputs. The property is:\n    1. The result is a subsequence of both a and b\n    2. The result has the maximum possible length (same as any correct LCS)\n    \n    We use a differential oracle: compare the LENGTH against a correct DP implementation.\n    Note: The exact string may vary if there are multiple LCS of the same length.\n    \"\"\"\n    # Test many inputs\n    test_cases = [\n        (\"\", \"\"),\n        (\"a\", \"\"),\n        (\"\", \"b\"),\n        (\"a\", \"b\"),\n        (\"ab\", \"ab\"),\n        (\"abc\", \"abc\"),\n        (\"abc\", \"def\"),\n        (\"abc\", \"acb\"),\n        (\"abacaba\", \"abacaba\"),\n        (\"aa\", \"a\"),\n        (\"a\", \"aa\"),\n        (\"abc\", \"abc\"),\n        (\"abc\", \"bca\"),\n        (\"hello\", \"world\"),\n        (\"\", \"hello\"),\n        (\"hello\", \"\"),\n        (\"aaaa\", \"aa\"),\n        (\"aa\", \"aaaa\"),\n        (\"abcde\", \"edcba\"),\n        (\"abc\", \"abc\"),\n        (\"ab\", \"ba\"),\n        (\"aba\", \"bab\"),\n        (\"aab\", \"aba\"),\n        (\"abc\", \"abc\"),\n        (\"xyz\", \"xyz\"),\n        (\"\", \"xyz\"),\n        (\"xyz\", \"\"),\n    ]\n    \n    for a, b in test_cases:\n        result = longest_common_subsequence(a, b)\n        expected = correct_lcs(a, b)\n        \n        # Check that result is a subsequence of both a and b\n        def is_subsequence(s, t):\n            it = iter(t)\n            return all(c in it for c in s)\n        \n        assert is_subsequence(result, a), f\"Result '{result}' is not a subsequence of '{a}'\"\n        assert is_subsequence(result, b), f\"Result '{result}' is not a subsequence of '{b}'\"\n        \n        # Check that result has the same length as expected (or is one of multiple valid LCS)\n        assert len(result) == len(expected), f\"Length mismatch: got {len(result)}, expected {len(expected)} for a={a!r}, b={b!r}\"",
+      "rationale": "Generalize check that verifies longest_common_subsequence returns a valid LCS (subsequence of both inputs with maximum length) for many test cases. Uses differential oracle comparing length against correct DP implementation. This check will fail on the original code and pass on any correct fix.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "c\", \"acb\"),\n            (\"abacaba\", \"abacaba\"),\n            (\"aa\", \"a\"),\n            (\"a\", \"aa\"),\n            (\"abc\", \"abc\"),\n            (\"abc\", \"bca\"),\n            (\"hello\", \"world\"),\n            (\"\", \"hello\"),\n            (\"hello\", \"\"),\n            (\"aaaa\", \"aa\"),\n            (\"aa\", \"aaaa\"),\n            (\"abcde\", \"edcba\"),\n            (\"abc\", \"abc\"),\n            (\"ab\", \"ba\"),\n            (\"aba\", \"bab\"),\n            (\"aab\", \"aba\"),\n            (\"abc\", \"abc\"),\n            (\"xyz\", \"xyz\"),\n            (\"\", \"xyz\"),\n            (\"xyz\", \"\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            expected = correct_lcs(a, b)\n    \n            # Check that result is a subsequence of both a and b\n            def is_subsequence(s, t):\n                it = iter(t)\n                return all(c in it for c in s)\n    \n            assert is_subsequence(result, a), f\"Result '{result}' is not a subsequence of '{a}'\"\n>           assert is_subsequence(result, b), f\"Result '{result}' is not a subsequence of '{b}'\"\nE           AssertionError: Result 'aa' is not a subsequence of 'a'\nE           assert False\nE            +  where False = <function test_generalize_property.<locals>.is_subsequence at 0x7efed0b0b520>('aa', 'a')\n\ntest_fa_check_1.py:90: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - AssertionError: Result ...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

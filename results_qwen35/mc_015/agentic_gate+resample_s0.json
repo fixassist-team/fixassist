@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see that in the test file, `LineItem` is being created with `Decimal(\"300000\")` for amount. But in the actual code, `_load_item` uses `parse_amount` which should return a `Decimal`.\n\nWait, I think I need to look at this from a different angle. Let me check if there's a case where `quantity` is being set to a Decimal. Let me look at the `_load_item` function again:\n\n```python\ndef _load_item(d: dict) -> LineItem:\n    return LineItem(\n        code=d[\"code\"],\n        description=d.get(\"description\", \"\"),\n        amount=parse_amount(d[\"amount\"]),\n        service_date=date.fromisoformat(d[\"service_date\"]),\n        quantity=int(d.get(\"quantity\", 1)),\n    )\n```\n\nThe `quantity` is being converted to `int`. But what if `d.get(\"quantity\", 1)` returns a Decimal instead of a string or int?\n\nActually, I think the issue might be different. Let me re-read the error message: \"TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\".\n\nThis error occurs when you try to do `string * Decimal`. So:\n- `item.amount` is a string (sequence)\n- `item.quantity` is a Decimal\n\nBut wait, looking at the `line_total` function:\n```python\ndef line_total(item: LineItem) -> Decimal:\n    \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n    return round_vnd(item.amount * item.quantity)\n```\n\nIf `item.amount` is a string and `item.quantity` is a Decimal, then `item.amount * item.quantity` would raise this error.\n\nBut the issue is that `item.amount` should be a `Decimal` after `parse_amount`. Unless... let me check if there's a case where `amount` is not being parsed.\n\nActually, I think I need to look at this from a different angle. Let me check if there's a case where `quantity` is being set to a Decimal. Let me look at the `load_claim` function:\n\n```python\ndef load_claim(d: dict) -> Claim:\n    \"\"\"Tạo Claim từ dict JSON: tiền qua parse_amount; thiếu diagnoses -> một list mới, rỗng.\"\"\"\n    return Claim(\n        claim_id=d[\"claim_id\"],\n        policy_id=d[\"policy_id\"],\n     ",
+    "attempt": 1,
+    "tokens": 91315,
+    "tool_calls": 13
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 755.3,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

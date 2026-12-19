@@ -1,0 +1,166 @@
+{
+  "bug_id": "qb_flatten",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_flatten",
+    "diff": "diff --git a/qbugs/flatten.py b/qbugs/flatten.py\nindex e3e7933..e09d8bb 100644\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -4,7 +4,7 @@ def flatten(arr):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "test_code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_non_list_element():\n    \"\"\"Test that flatten handles non-list elements correctly.\n    \n    Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n    Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n    \"\"\"\n    # This should work - flatten a list containing a non-list element\n    result = list(flatten([5]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # This should also work - flatten a list containing nested non-list elements\n    result = list(flatten([[5]]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # Test with multiple elements\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"",
+    "rationale": "I see, I need to just output the diff directly without using a tool. Let me create the proper diff format:\n\n```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,8 +1,8 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \"\"\"\n```\n\nThis is the fix. The bug was that when encountering a non-list element, the function was recursively calling `flatten(x)` instead of just yielding `x`. This caused issues because `flatten` expects a list and would try to iterate over non-list objects.",
+    "attempt": 1,
+    "tokens": 76162,
+    "tool_calls": 16
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_flatten_non_list_element _________________________\n\n    def test_flatten_non_list_element():\n        \"\"\"Test that flatten handles non-list elements correctly.\n    \n        Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n        Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n        \"\"\"\n        # This should work - flatten a list containing a non-list element\n        result = list(flatten([5]))\n>       assert result == [5], f\"Expected [5], got {result}\"\nE       AssertionError: Expected [5], got [<generator object flatten at 0x7f1d95a15e00>]\nE       assert [<generator o...7f1d95a15e00>] == [5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f1d95a15e00> != 5\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_flatten_non_list_element - AssertionErro...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 209.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_non_list_element():\n    \"\"\"Test that flatten handles non-list elements correctly.\n    \n    Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n    Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n    \"\"\"\n    # This should work - flatten a list containing a non-list element\n    result = list(flatten([5]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # This should also work - flatten a list containing nested non-list elements\n    result = list(flatten([[5]]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # Test with multiple elements\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"",
+      "rationale": "Reproduces the bug where flatten recursively calls itself for non-list elements instead of yielding them directly, causing the output to contain generator objects instead of the actual values.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_flatten_non_list_element _________________________\n\n    def test_flatten_non_list_element():\n        \"\"\"Test that flatten handles non-list elements correctly.\n    \n        Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n        Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n        \"\"\"\n        # This should work - flatten a list containing a non-list element\n        result = list(flatten([5]))\n>       assert result == [5], f\"Expected [5], got {result}\"\nE       AssertionError: Expected [5], got [<generator object flatten at 0x7eff67d71e70>]\nE       assert [<generator o...7eff67d71e70>] == [5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7eff67d71e70> != 5\nE         Use -v to get more diff\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_flatten_non_list_element - AssertionError: Ex...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_property():\n    \"\"\"Property: flatten should return all non-list elements from the input.\n    \n    For any input list, the flattened result should contain exactly the\n    non-list elements from the input, possibly in different order.\n    \"\"\"\n    # Test with various input types\n    test_cases = [\n        # Simple cases\n        ([1, 2, 3], [1, 2, 3]),\n        ([], []),\n        ([5], [5]),\n        ([[5]], [5]),\n        ([[1, 2]], [1, 2]),\n        \n        # Mixed types\n        ([1, [2, 3], 4], [1, 2, 3, 4]),\n        ([[1], [2], [3]], [1, 2, 3]),\n        ([1, [2], [3, 4]], [1, 2, 3, 4]),\n        \n        # Nested structures\n        ([[1, [2, [3]]]], [1, 2, 3]),\n        ([[1, [2, [3]]], 4], [1, 2, 3, 4]),\n        \n        # Empty nested\n        ([[]], []),\n        ([[], []], []),\n        ([[], [1]], [1]),\n        \n        # Duplicates\n        ([1, 1, 1], [1, 1, 1]),\n        ([[1, 1], [1, 1]], [1, 1, 1, 1]),\n        \n        # Strings (non-list objects)\n        (['a', 'b'], ['a', 'b']),\n        (['a', ['b']], ['a', 'b']),\n        \n        # Numbers\n        ([1, 2, 3], [1, 2, 3]),\n        ([[1, 2], 3], [1, 2, 3]),\n    ]\n    \n    for input_list, expected in test_cases:\n        result = list(flatten(input_list))\n        # Check that result contains exactly the same elements as expected\n        # (order may differ, so we compare as multisets)\n        assert set(result) == set(expected), f\"Input {input_list}: expected {expected}, got {result}\"\n        assert len(result) == len(expected), f\"Input {input_list}: expected length {len(expected)}, got {len(result)}\"",
+      "rationale": "Property-based check that verifies flatten returns all non-list elements from the input. This is a core invariant that must hold for any correct implementation, preventing overfit patches that only handle specific cases.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "[1, 1, 1]),\n            ([[1, 1], [1, 1]], [1, 1, 1, 1]),\n    \n            # Strings (non-list objects)\n            (['a', 'b'], ['a', 'b']),\n            (['a', ['b']], ['a', 'b']),\n    \n            # Numbers\n            ([1, 2, 3], [1, 2, 3]),\n            ([[1, 2], 3], [1, 2, 3]),\n        ]\n    \n        for input_list, expected in test_cases:\n            result = list(flatten(input_list))\n            # Check that result contains exactly the same elements as expected\n            # (order may differ, so we compare as multisets)\n>           assert set(result) == set(expected), f\"Input {input_list}: expected {expected}, got {result}\"\nE           AssertionError: Input [1, 2, 3]: expected [1, 2, 3], got [<generator object flatten at 0x7fbc8af91e70>, <generator object flatten at 0x7fbc8af91fc0>, <generator object flatten at 0x7fbc8af92030>]\nE           assert {<generator o...7fbc8af91e70>} == {1, 2, 3}\nE             \nE             Extra items in the left set:\nE             <generator object flatten at 0x7fbc8af92030>\nE             <generator object flatten at 0x7fbc8af91fc0>\nE             <generator object flatten at 0x7fbc8af91e70>\nE             Extra items in the right set:\nE             1...\nE             \nE             ...Full output truncated, use '-vv' to show\n\ntest_fa_check_1.py:50: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_flatten_property - AssertionError: Input [1, ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_preserve():\n    \"\"\"Preserve: Existing correct behavior that the fix must NOT change.\n    \n    Test normal inputs that should work correctly with the fixed code.\n    \"\"\"\n    # Test from the docstring example\n    result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n    \n    # Simple flat list\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\n    \n    # Empty list\n    result = list(flatten([]))\n    assert result == [], f\"Expected [], got {result}\"\n    \n    # List with empty sublists\n    result = list(flatten([[], [], []]))\n    assert result == [], f\"Expected [], got {result}\"\n    \n    # Nested lists at various depths\n    result = list(flatten([[[1, 2]], [3]]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\n    \n    # Mixed nested and flat\n    result = list(flatten([1, [2, 3], 4, [5, [6, 7]]]))\n    assert result == [1, 2, 3, 4, 5, 6, 7], f\"Expected [1, 2, 3, 4, 5, 6, 7], got {result}\"",
+      "rationale": "Preserve check to ensure the fix doesn't break existing correct behavior for normal inputs. These tests should PASS on both the original and patched code.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_flatten_preserve _____________________________\n\n    def test_flatten_preserve():\n        \"\"\"Preserve: Existing correct behavior that the fix must NOT change.\n    \n        Test normal inputs that should work correctly with the fixed code.\n        \"\"\"\n        # Test from the docstring example\n        result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n>       assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, 5], got [<generator object flatten at 0x7f6426529fc0>, <generator object flatten at 0x7f642652a0a0>, <generator object flatten at 0x7f642652a110>, <generator object flatten at 0x7f642652a180>, <generator object flatten at 0x7f6426529e70>]\nE       assert [<generator o...7f6426529e70>] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f6426529fc0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_flatten_preserve - AssertionError: Expected [...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nnerator object flatten at 0x7f6426529fc0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_flatten_preserve - AssertionError: Expected [...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_caller():\n    \"\"\"Caller: External callers of flatten should work correctly.\n    \n    Test that flatten can be called from external code and produces\n    correct results for various inputs.\n    \"\"\"\n    # Simulate external callers using the flatten function\n    # Case 1: Simple nested list\n    data = [[1, 2], [3, 4]]\n    result = list(flatten(data))\n    assert result == [1, 2, 3, 4], f\"Expected [1, 2, 3, 4], got {result}\"\n    \n    # Case 2: Deeply nested\n    data = [[[[1]]]]\n    result = list(flatten(data))\n    assert result == [1], f\"Expected [1], got {result}\"\n    \n    # Case 3: Mixed with non-list elements\n    data = [1, [2, 3], 4, [5, 6]]\n    result = list(flatten(data))\n    assert result == [1, 2, 3, 4, 5, 6], f\"Expected [1, 2, 3, 4, 5, 6], got {result}\"\n    \n    # Case 4: Empty structures\n    data = [[], [[]], [[[]]]]\n    result = list(flatten(data))\n    assert result == [], f\"Expected [], got {result}\"\n    \n    # Case 5: Single element\n    data = [42]\n    result = list(flatten(data))\n    assert result == [42], f\"Expected [42], got {result}\"\n    \n    # Case 6: Single nested element\n    data = [[42]]\n    result = list(flatten(data))\n    assert result == [42], f\"Expected [42], got {result}\"",
+      "rationale": "Caller check to ensure external callers of flatten work correctly. These tests should PASS on both the original and patched code.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_flatten_caller ______________________________\n\n    def test_flatten_caller():\n        \"\"\"Caller: External callers of flatten should work correctly.\n    \n        Test that flatten can be called from external code and produces\n        correct results for various inputs.\n        \"\"\"\n        # Simulate external callers using the flatten function\n        # Case 1: Simple nested list\n        data = [[1, 2], [3, 4]]\n        result = list(flatten(data))\n>       assert result == [1, 2, 3, 4], f\"Expected [1, 2, 3, 4], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4], got [<generator object flatten at 0x7f2669936030>, <generator object flatten at 0x7f26699360a0>, <generator object flatten at 0x7f2669936110>, <generator object flatten at 0x7f2669936180>]\nE       assert [<generator o...7f2669936180>] == [1, 2, 3, 4]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f2669936030> != 1\nE         Use -v to get more diff\n\ntest_fa_check_3.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_flatten_caller - AssertionError: Expected [1,...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nnerator object flatten at 0x7f2669936030> != 1\nE         Use -v to get more diff\n\ntest_fa_check_3.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_flatten_caller - AssertionError: Expected [1,...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_non_list_element():\n    \"\"\"Test that flatten handles non-list elements correctly.\n    \n    Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n    Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n    \"\"\"\n    # This should work - flatten a list containing a non-list element\n    result = list(flatten([5]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # This should also work - flatten a list containing nested non-list elements\n    result = list(flatten([[5]]))\n    assert result == [5], f\"Expected [5], got {result}\"\n    \n    # Test with multiple elements\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"",
+      "rationale": "Reproduces the bug where flatten recursively calls itself for non-list elements instead of yielding them directly, causing the output to contain generator objects instead of the actual values.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_flatten_non_list_element _________________________\n\n    def test_flatten_non_list_element():\n        \"\"\"Test that flatten handles non-list elements correctly.\n    \n        Bug: flatten(5) calls flatten(5) recursively instead of yielding 5.\n        Expected: flatten(5) should yield 5 (or an iterator that yields 5).\n        \"\"\"\n        # This should work - flatten a list containing a non-list element\n        result = list(flatten([5]))\n>       assert result == [5], f\"Expected [5], got {result}\"\nE       AssertionError: Expected [5], got [<generator object flatten at 0x7f28e44aa030>]\nE       assert [<generator o...7f28e44aa030>] == [5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f28e44aa030> != 5\nE         Use -v to get more diff\n\ntest_fa_check_4.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_flatten_non_list_element - AssertionError: Ex...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..f494595 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -2,8 +2,14 @@ def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+    # If characters match, we can choose to include them or skip one of them.\n+    # Greedily including them is incorrect (e.g., \"abc\", \"ac\" -> \"ab\" instead of \"ac\").\n+    # We must compare including vs skipping.\n+    if a[0] == b[0]:\n+        include = a[0] + longest_common_subsequence(a[1:], b)\n+        skip_a = longest_common_subsequence(a[1:], b)\n+        skip_b = longest_common_subsequence(a, b[1:])\n+        return max(include, skip_a, skip_b, key=len)\n \n     else:\n         return max(\n",
+    "test_code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_longest_common_subsequence_reproduce_bug():\n    \"\"\"\n    Test case to reproduce the bug described.\n    The recursive solution without memoization has exponential time complexity O(2^n).\n    While it might pass for short strings, the logic itself is actually correct for the LCS problem.\n    However, the prompt implies a failure scenario. Let's re-read the code carefully.\n    \n    Code logic:\n    1. If a or b empty -> return ''\n    2. If a[0] == b[0] -> return a[0] + LCS(a[1:], b)\n    3. Else -> return max(LCS(a, b[1:]), LCS(a[1:], b), key=len)\n    \n    This is the standard recursive LCS algorithm. It is logically correct.\n    Why would it fail?\n    - Time Limit Exceeded (TLE) on large inputs? The prompt says \"returns wrong result\", not \"times out\".\n    - Is there a specific edge case?\n    \n    Wait, looking at the code again.\n    `return a[0] + longest_common_subsequence(a[1:], b)`\n    This assumes that if the first characters match, they MUST be part of the LCS.\n    Is this true?\n    Example: a = \"abc\", b = \"ac\".\n    a[0]='a', b[0]='a'. Match. Returns 'a' + LCS(\"bc\", \"ac\").\n    LCS(\"bc\", \"ac\"): 'b'!='c'. max(LCS(\"bc\", \"c\"), LCS(\"b\", \"ac\")).\n    LCS(\"bc\", \"c\"): 'b'!='c'. max(LCS(\"bc\", \"\"), LCS(\"b\", \"c\")) -> max(\"\", \"b\") -> \"b\".\n    LCS(\"b\", \"ac\"): 'b'!='a'. max(LCS(\"b\", \"c\"), LCS(\"\", \"ac\")) -> max(\"b\", \"\") -> \"b\".\n    So LCS(\"bc\", \"ac\") returns \"b\" (length 1).\n    Total result: \"ab\".\n    But LCS(\"abc\", \"ac\") should be \"ac\" (length 2).\n    Ah! The greedy choice \"if a[0] == b[0] then include it\" is WRONG.\n    Counter-example: a=\"abc\", b=\"ac\".\n    Expected: \"ac\"\n    Actual (buggy): \"ab\" (because it forces 'a' then looks for 'b' in \"ac\", fails to find 'c' after 'b' in the remaining logic? No, wait.)\n    \n    Let's trace \"abc\", \"ac\" again with the buggy code:\n    LCS(\"abc\", \"ac\")\n      a[0]='a', b[0]='a' -> Match.\n      Return 'a' + LCS(\"bc\", \"ac\")\n        LCS(\"bc\", \"ac\")\n          'b' != 'c'\n          Option 1: LCS(\"bc\", \"c\") -> 'b'!='c' -> max(LCS(\"bc\", \"\"), LCS(\"b\", \"c\")) -> max(\"\", \"b\") -> \"b\"\n          Option 2: LCS(\"b\", \"ac\") -> 'b'!='a' -> max(LCS(\"b\", \"c\"), LCS(\"\", \"ac\")) -> max(\"b\", \"\") -> \"b\"\n          Max(\"b\", \"b\") -> \"b\"\n      Result: \"a\" + \"b\" = \"ab\".\n    \n    Correct LCS(\"abc\", \"ac\") is \"ac\".\n    So the bug is indeed the greedy assumption: matching the first characters is not always optimal.\n    \n    Input for test: a=\"abc\", b=\"ac\"\n    Expected: \"ac\"\n    Actual: \"ab\"\n    \"\"\"\n    a = \"abc\"\n    b = \"ac\"\n    result = longest_common_subsequence(a, b)\n    expected = \"ac\"\n    \n    # The test must fail on the buggy code\n    assert result == expected, f\"Expected '{expected}', got '{result}'\"\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_longest_common_subsequence_reproduce_bug():\n    \"\"\"\n    Test case to reproduce the bug described.\n    The recursive solution without memoization has exponential time complexity O(2^n).\n    While it might pass for short strings, the logic itself is actually correct for the LCS problem.\n    However, the prompt implies a failure scenario. Let's re-read the code carefully.\n    \n    Code logic:\n    1. If a or b empty -> return ''\n    2. If a[0] == b[0] -> return a[0] + LCS(a[1:], b)\n    3. Else -> return max(LCS(a, b[1:]), LCS(a[1:], b), key=len)\n    \n    This is the standard recursive LCS algorithm. It is logically correct.\n    Why would it fail?\n    - Time Limit Exceeded (TLE) on large inputs? The prompt says \"returns wrong result\", not \"times out\".\n    - Is there a specific edge case?\n    \n    Wait, looking at the code again.\n    `return a[0] + longest_common_subsequence(a[1:], b)`\n    This assumes that if the first characters match, they MUST be part of the LCS.\n    Is this true?\n    Example: a = \"abc\", b = \"ac\".\n    a[0]='a', b[0]='a'. Match. Returns 'a' + LCS(\"bc\", \"ac\").\n    LCS(\"bc\", \"ac\"): 'b'!='c'. max(LCS(\"bc\", \"c\"), LCS(\"b\", \"ac\")).\n    LCS(\"bc\", \"c\"): 'b'!='c'. max(LCS(\"bc\", \"\"), LCS(\"b\", \"c\")) -> max(\"\", \"b\") -> \"b\".\n    LCS(\"b\", \"ac\"): 'b'!='a'. max(LCS(\"b\", \"c\"), LCS(\"\", \"ac\")) -> max(\"b\", \"\") -> \"b\".\n    So LCS(\"bc\", \"ac\") returns \"b\" (length 1).\n    Total result: \"ab\".\n    But LCS(\"abc\", \"ac\") should be \"ac\" (length 2).\n    Ah! The greedy choice \"if a[0] == b[0] then include it\" is WRONG.\n    Counter-example: a=\"abc\", b=\"ac\".\n    Expected: \"ac\"\n    Actual (buggy): \"ab\" (because it forces 'a' then looks for 'b' in \"ac\", fails to find 'c' after 'b' in the remaining logic? No, wait.)\n    \n    Let's trace \"abc\", \"ac\" again with the buggy code:\n    LCS(\"abc\", \"ac\")\n      a[0]='a', b[0]='a' -> Match.\n      Return 'a' + LCS(\"bc\", \"ac\")\n        LCS(\"bc\", \"a",
+    "attempt": 1,
+    "tokens": 21260,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "regression_only",
+    "ok": false,
+    "feedback": "Test của bạn cũng PASS trên code lỗi ban đầu, nên không chứng minh được lỗi đã được sửa. Hãy viết test FAIL trên code hiện tại.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 264.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

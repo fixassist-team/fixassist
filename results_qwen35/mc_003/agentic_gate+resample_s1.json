@@ -1,0 +1,154 @@
+{
+  "bug_id": "mc_003",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_003",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c214e40..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -36,6 +36,6 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: numbers with 3 digits should not have a leading dot.\"\"\"\n    # Bug: 123.456 becomes '.123.456 đ' instead of '123.456 đ'\n    # Bug: 500 becomes '.500 đ' instead of '500 đ'\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -37,7 +37,8 @@ def format_vnd(amount: Decimal) -> str:\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n     groups = []\n-    for i in range(len(digits), -1, -3):\n+    for i in range(len(digits), 0, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n```",
+    "attempt": 1,
+    "tokens": 201762,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: numbers with 3 digits should not have a leading dot.\"\"\"\n        # Bug: 123.456 becomes '.123.456 đ' instead of '123.456 đ'\n        # Bug: 500 becomes '.500 đ' instead of '500 đ'\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: assert '.123...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.65,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 656.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: numbers with 3 digits should not have a leading dot.\"\"\"\n    # Bug: 123.456 becomes '.123.456 đ' instead of '123.456 đ'\n    # Bug: 500 becomes '.500 đ' instead of '500 đ'\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\"",
+      "rationale": "Reproduces the exact bug described: numbers with 3 digits (like 123456 and 500) incorrectly get a leading dot due to the range going to -1 instead of 0, creating an empty group at the start.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: numbers with 3 digits should not have a leading dot.\"\"\"\n        # Bug: 123.456 becomes '.123.456 đ' instead of '123.456 đ'\n        # Bug: 500 becomes '.500 đ' instead of '500 đ'\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\"\nE       AssertionError: assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: assert '.123.456 ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_generalize_no_leading_dot():\n    \"\"\"Generalize: formatted output should never have a leading dot (except for negative numbers where '-' comes first).\n    \n    The bug caused numbers like 123456 to become '.123.456 đ' due to an off-by-one in the range.\n    Any correct fix must ensure no leading dot appears.\n    \"\"\"\n    # Test various input sizes to ensure no leading dot\n    test_cases = [\n        # Small numbers\n        (Decimal(\"1\"), \"1 đ\"),\n        (Decimal(\"50\"), \"50 đ\"),\n        (Decimal(\"99\"), \"99 đ\"),\n        (Decimal(\"100\"), \"100 đ\"),\n        (Decimal(\"999\"), \"999 đ\"),\n        # 3-digit groups (the bug case)\n        (Decimal(\"1000\"), \"1.000 đ\"),\n        (Decimal(\"123456\"), \"123.456 đ\"),\n        (Decimal(\"500\"), \"500 đ\"),\n        (Decimal(\"999999\"), \"999.999 đ\"),\n        # Larger numbers\n        (Decimal(\"1000000\"), \"1.000.000 đ\"),\n        (Decimal(\"1234567\"), \"1.234.567 đ\"),\n        (Decimal(\"12345678\"), \"12.345.678 đ\"),\n        (Decimal(\"999999999\"), \"999.999.999 đ\"),\n        # Edge cases\n        (Decimal(\"0\"), \"0 đ\"),\n        (Decimal(\"-1\"), \"-1 đ\"),\n        (Decimal(\"-123456\"), \"-123.456 đ\"),\n    ]\n    \n    for amount, expected in test_cases:\n        result = format_vnd(amount)\n        # Check that result doesn't start with a dot (unless it's a negative number, but then '-' comes first)\n        assert not result.startswith(\".\"), f\"Leading dot found for {amount}: {result!r}\"\n        assert result == expected, f\"Expected {expected!r} for {amount}, got {result!r}\"",
+      "rationale": "Generalizes the bug: any correct fix must ensure no leading dot appears in formatted output. Uses differential oracle approach with many test cases covering small, medium, large numbers and edge cases.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.72,
+          "log_tail": "\"99 đ\"),\n            (Decimal(\"100\"), \"100 đ\"),\n            (Decimal(\"999\"), \"999 đ\"),\n            # 3-digit groups (the bug case)\n            (Decimal(\"1000\"), \"1.000 đ\"),\n            (Decimal(\"123456\"), \"123.456 đ\"),\n            (Decimal(\"500\"), \"500 đ\"),\n            (Decimal(\"999999\"), \"999.999 đ\"),\n            # Larger numbers\n            (Decimal(\"1000000\"), \"1.000.000 đ\"),\n            (Decimal(\"1234567\"), \"1.234.567 đ\"),\n            (Decimal(\"12345678\"), \"12.345.678 đ\"),\n            (Decimal(\"999999999\"), \"999.999.999 đ\"),\n            # Edge cases\n            (Decimal(\"0\"), \"0 đ\"),\n            (Decimal(\"-1\"), \"-1 đ\"),\n            (Decimal(\"-123456\"), \"-123.456 đ\"),\n        ]\n    \n        for amount, expected in test_cases:\n            result = format_vnd(amount)\n            # Check that result doesn't start with a dot (unless it's a negative number, but then '-' comes first)\n>           assert not result.startswith(\".\"), f\"Leading dot found for {amount}: {result!r}\"\nE           AssertionError: Leading dot found for 100: '.100 đ'\nE           assert not True\nE            +  where True = <built-in method startswith of str object at 0x7fb3abf8b030>('.')\nE            +    where <built-in method startswith of str object at 0x7fb3abf8b030> = '.100 đ'.startswith\n\ntest_fa_check_1.py:38: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_no_leading_dot - AssertionError: L...\n1 failed in 0.06s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_preserve_existing_behavior():\n    \"\"\"Preserve: existing test cases from test_money.py should still pass.\"\"\"\n    # These are the existing tests that should continue to work\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"50\")) == \"50 đ\"\n    assert format_vnd(Decimal(\"12345678\")) == \"12.345.678 đ\"",
+      "rationale": "Preserves existing correct behavior: the fix should not break the existing test cases that were passing before.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem, total_cost\nfrom mini_claim.money import format_vnd\nfrom mini_claim.policy import Policy\nfrom mini_claim.report import summarize\n\ndef test_caller_summarize():\n    \"\"\"Caller: summarize function should work correctly with format_vnd.\"\"\"\n    # Create a simple claim\n    items = [LineItem(code=\"TEST\", description=\"Test\", amount=Decimal(\"1000000\"), service_date=date(2024, 1, 1))]\n    claim = Claim(claim_id=\"1\", policy_id=\"1\", facility_id=\"TEST\", items=items)\n    policy = Policy(policy_id=\"1\", holder=\"TEST\", start=date(2024, 1, 1), end=date(2024, 12, 31), annual_limit=Decimal(\"10000000\"), copay_percent=Decimal(\"0\"))\n    \n    result = summarize(claim, policy)\n    \n    # Check that the result is a dict with expected keys\n    assert \"claim_id\" in result\n    assert \"total\" in result\n    assert \"payout\" in result\n    assert \"excluded_facility\" in result\n    \n    # Check that total and payout are formatted strings ending with \" đ\"\n    assert result[\"total\"].endswith(\" đ\")\n    assert result[\"payout\"].endswith(\" đ\")",
+      "rationale": "Caller: ensures that the summarize function (which calls format_vnd) still works correctly after the patch.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

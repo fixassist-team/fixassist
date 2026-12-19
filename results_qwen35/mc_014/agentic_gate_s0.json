@@ -1,0 +1,118 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n```",
+    "attempt": 1,
+    "tokens": 239204,
+    "tool_calls": 36
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 816.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.report import summarize\nfrom mini_claim.claims import Claim, Item\nfrom mini_claim.policy import Policy\nfrom decimal import Decimal\n\ndef test_summarize_import_and_basic():\n    \"\"\"Repro check: verify that summarize function works (ImportError bug should be fixed).\"\"\"\n    # Create a simple claim\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        facility_id=\"BV-X01\",\n        items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"100000\"))]\n    )\n    \n    # Create a simple policy\n    policy = Policy(\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        start=\"2024-01-01\",\n        end=\"2024-12-31\"\n    )\n    \n    # This should work without ImportError\n    result = summarize(claim, policy)\n    \n    # Check that the result has the expected structure\n    assert \"claim_id\" in result\n    assert \"total\" in result\n    assert \"payout\" in result\n    assert \"excluded_facility\" in result\n    assert result[\"claim_id\"] == \"CLM-001\"\n    assert result[\"excluded_facility\"] is True  # BV-X01 is in EXCLUDED_FACILITIES",
+      "rationale": "Repro check for ImportError bug in report.py. The bug is that importing is_excluded_facility fails because the function is named is_facility_excluded in eligibility.py. This check verifies that the summarize function works correctly after the fix.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 2,
+          "seconds": 0.72,
+          "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_0.py ______________________\nImportError while importing test module '/tmp/fa_wt_ixtkyfv2/test_fa_check_0.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_0.py:2: in <module>\n    from mini_claim.report import summarize\nmini_claim/report.py:8: in <module>\n    from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_0.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: could not run (rc=2)\nxcluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_0.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.report import summarize\nfrom mini_claim.claims import Claim, Item\nfrom mini_claim.policy import Policy\nfrom decimal import Decimal\n\ndef test_excluded_facility_property():\n    \"\"\"Generalize check: verify that excluded_facility field correctly identifies excluded facilities.\"\"\"\n    # Test with excluded facilities\n    excluded_facilities = [\"BV-X01\", \"PK-Z99\", \"bv-x01\", \"BV X01\", \"PK-Z99 \"]\n    \n    for facility_id in excluded_facilities:\n        claim = Claim(\n            claim_id=f\"CLM-{facility_id}\",\n            facility_id=facility_id,\n            items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"100000\"))]\n        )\n        policy = Policy(\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"10000000\"),\n            start=\"2024-01-01\",\n            end=\"2024-12-31\"\n        )\n        result = summarize(claim, policy)\n        assert result[\"excluded_facility\"] is True, f\"Facility {facility_id} should be excluded\"\n    \n    # Test with non-excluded facilities\n    non_excluded_facilities = [\"BV-001\", \"PK-002\", \"CLM-999\", \"HOSP-123\"]\n    \n    for facility_id in non_excluded_facilities:\n        claim = Claim(\n            claim_id=f\"CLM-{facility_id}\",\n            facility_id=facility_id,\n            items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"100000\"))]\n        )\n        policy = Policy(\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"10000000\"),\n            start=\"2024-01-01\",\n            end=\"2024-12-31\"\n        )\n        result = summarize(claim, policy)\n        assert result[\"excluded_facility\"] is False, f\"Facility {facility_id} should not be excluded\"",
+      "rationale": "Generalize check: verify that the excluded_facility field correctly identifies excluded facilities for various facility IDs (case-insensitive, with/without spaces). This property must hold for any correct fix of the ImportError bug.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 2,
+          "seconds": 0.72,
+          "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_1.py ______________________\nImportError while importing test module '/tmp/fa_wt_ixtkyfv2/test_fa_check_1.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_1.py:2: in <module>\n    from mini_claim.report import summarize\nmini_claim/report.py:8: in <module>\n    from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_1.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: could not run (rc=2)\nxcluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_1.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.eligibility import is_facility_excluded\n\ndef test_is_facility_excluded_preserved():\n    \"\"\"Preserve check: verify that is_facility_excluded function works correctly.\"\"\"\n    # Test excluded facilities\n    assert is_facility_excluded(\"BV-X01\") is True\n    assert is_facility_excluded(\"PK-Z99\") is True\n    \n    # Test normalized input\n    assert is_facility_excluded(\" bv-x01 \") is True\n    \n    # Test non-excluded facility\n    assert is_facility_excluded(\"BV-A01\") is False\n    assert is_facility_excluded(\"HOSP-123\") is False",
+      "rationale": "Preserve check: verify that is_facility_excluded function works correctly. This function is not affected by the patch (which only changes the import in report.py), so this check ensures the fix doesn't break the underlying functionality.",
+      "target": "is_facility_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.report import summarize\nfrom mini_claim.claims import Claim, Item\nfrom mini_claim.policy import Policy\nfrom decimal import Decimal\n\ndef test_excluded_facility_property():\n    \"\"\"Generalize check: verify that excluded_facility field correctly identifies excluded facilities.\"\"\"\n    # Test with excluded facilities\n    excluded_facilities = [\"BV-X01\", \"PK-Z99\", \"bv-x01\", \"BV X01\", \"PK-Z99 \"]\n    \n    for facility_id in excluded_facilities:\n        claim = Claim(\n            claim_id=f\"CLM-{facility_id}\",\n            facility_id=facility_id,\n            items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"100000\"))]\n        )\n        policy = Policy(\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"10000000\"),\n            start=\"2024-01-01\",\n            end=\"2024-12-31\"\n        )\n        result = summarize(claim, policy)\n        assert result[\"excluded_facility\"] is True, f\"Facility {facility_id} should be excluded\"\n    \n    # Test with non-excluded facilities\n    non_excluded_facilities = [\"BV-001\", \"PK-002\", \"CLM-999\", \"HOSP-123\"]\n    \n    for facility_id in non_excluded_facilities:\n        claim = Claim(\n            claim_id=f\"CLM-{facility_id}\",\n            facility_id=facility_id,\n            items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"100000\"))]\n        )\n        policy = Policy(\n            copay_percent=Decimal(\"10\"),\n            annual_limit=Decimal(\"10000000\"),\n            start=\"2024-01-01\",\n            end=\"2024-12-31\"\n        )\n        result = summarize(claim, policy)\n        assert result[\"excluded_facility\"] is False, f\"Facility {facility_id} should not be excluded\"\n    \n    # Test with empty items\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        facility_id=\"BV-X01\",\n        items=[]\n    )\n    policy = Policy(\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        start=\"2024-01-01\",\n        end=\"2024-12-31\"\n    )\n    result = summarize(claim, policy)\n    assert result[\"excluded_facility\"] is True, \"Facility BV-X01 should be excluded even with empty items\"\n    \n    # Test with zero cost\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        facility_id=\"BV-X01\",\n        items=[Item(code=\"SVC-001\", service_date=\"2024-01-01\", cost=Decimal(\"0\"))]\n    )\n    policy = Policy(\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        start=\"2024-01-01\",\n        end=\"2024-12-31\"\n    )\n    result = summarize(claim, policy)\n    assert result[\"excluded_facility\"] is True, \"Facility BV-X01 should be excluded even with zero cost\"",
+      "rationale": "Generalize check: verify that the excluded_facility field correctly identifies excluded facilities for various facility IDs (case-insensitive, with/without spaces) and edge cases (empty items, zero cost). This property must hold for any correct fix of the ImportError bug.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 2,
+          "seconds": 0.71,
+          "log_tail": "\n==================================== ERRORS ====================================\n_____________________ ERROR collecting test_fa_check_3.py ______________________\nImportError while importing test module '/tmp/fa_wt_ixtkyfv2/test_fa_check_3.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_fa_check_3.py:2: in <module>\n    from mini_claim.report import summarize\nmini_claim/report.py:8: in <module>\n    from mini_claim.eligibility import is_excluded_facility as excluded\nE   ImportError: cannot import name 'is_excluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_3.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: could not run (rc=2)\nxcluded_facility' from 'mini_claim.eligibility' (/tmp/fa_wt_ixtkyfv2/mini_claim/eligibility.py)\n=========================== short test summary info ============================\nERROR test_fa_check_3.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+      "method": "property"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

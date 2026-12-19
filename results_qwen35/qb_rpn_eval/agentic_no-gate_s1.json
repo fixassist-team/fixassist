@@ -1,0 +1,124 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..7ac9a4e 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,7 +14,7 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n+            b = stack.pop()\n             b = stack.pop()\n             stack.append(\n                 op(token, a, b)\n",
+    "test_code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_returns_correct_result():\n    # Test the example from docstring\n    result = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n    assert result == 4.0, f\"Expected 4.0, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,7 +14,7 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n+            b = stack.pop()\n             b = stack.pop()\n             stack.append(\n                 op(token, a, b)\n```",
+    "attempt": 1,
+    "tokens": 263330,
+    "tool_calls": 35
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 187.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_returns_correct_result():\n    # Test the example from docstring\n    result = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n    assert result == 4.0, f\"Expected 4.0, got {result}\"",
+      "rationale": "The bug description states that rpn_eval returns wrong results on some inputs. The example [3.0, 5.0, '+', 2.0, '/'] should return 4.0 (which is (3.0 + 5.0) / 2.0 = 8.0 / 2.0 = 4.0). This check verifies that the function returns the correct result for this input.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_rpn_eval_returns_correct_result _____________________\n\n    def test_rpn_eval_returns_correct_result():\n        # Test the example from docstring\n        result = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n>       assert result == 4.0, f\"Expected 4.0, got {result}\"\nE       AssertionError: Expected 4.0, got 0.25\nE       assert 0.25 == 4.0\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_rpn_eval_returns_correct_result - AssertionEr...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_property():\n    \"\"\"\n    Property: For any RPN expression [a, b, '+', c, '/'], the result should be (a + b) / c.\n    This is a property-based check that verifies the RPN evaluation is consistent with mathematical operations.\n    \"\"\"\n    # Test various inputs\n    test_cases = [\n        ([1.0, 2.0, '+', 3.0, '/'], (1.0 + 2.0) / 3.0),\n        ([3.0, 5.0, '+', 2.0, '/'], (3.0 + 5.0) / 2.0),\n        ([10.0, 20.0, '+', 5.0, '/'], (10.0 + 20.0) / 5.0),\n        ([1.0, 1.0, '+', 1.0, '/'], (1.0 + 1.0) / 1.0),\n        ([0.0, 5.0, '+', 5.0, '/'], (0.0 + 5.0) / 5.0),\n        ([5.0, 0.0, '+', 5.0, '/'], (5.0 + 0.0) / 5.0),\n        ([1.0, 2.0, '*', 3.0, '/'], (1.0 * 2.0) / 3.0),\n        ([1.0, 2.0, '-', 3.0, '/'], (1.0 - 2.0) / 3.0),\n    ]\n    \n    for tokens, expected in test_cases:\n        result = rpn_eval(tokens)\n        assert abs(result - expected) < 1e-9, f\"For {tokens}, expected {expected}, got {result}\"",
+      "rationale": "This is a property-based check that verifies the RPN evaluation is consistent with mathematical operations. For any RPN expression [a, b, '+', c, '/'], the result should be (a + b) / c. This prevents overfitting because it checks many different inputs, not just a single example.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "================================\n____________________________ test_rpn_eval_property ____________________________\n\n    def test_rpn_eval_property():\n        \"\"\"\n        Property: For any RPN expression [a, b, '+', c, '/'], the result should be (a + b) / c.\n        This is a property-based check that verifies the RPN evaluation is consistent with mathematical operations.\n        \"\"\"\n        # Test various inputs\n        test_cases = [\n            ([1.0, 2.0, '+', 3.0, '/'], (1.0 + 2.0) / 3.0),\n            ([3.0, 5.0, '+', 2.0, '/'], (3.0 + 5.0) / 2.0),\n            ([10.0, 20.0, '+', 5.0, '/'], (10.0 + 20.0) / 5.0),\n            ([1.0, 1.0, '+', 1.0, '/'], (1.0 + 1.0) / 1.0),\n            ([0.0, 5.0, '+', 5.0, '/'], (0.0 + 5.0) / 5.0),\n            ([5.0, 0.0, '+', 5.0, '/'], (5.0 + 0.0) / 5.0),\n            ([1.0, 2.0, '*', 3.0, '/'], (1.0 * 2.0) / 3.0),\n            ([1.0, 2.0, '-', 3.0, '/'], (1.0 - 2.0) / 3.0),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = rpn_eval(tokens)\n>           assert abs(result - expected) < 1e-9, f\"For {tokens}, expected {expected}, got {result}\"\nE           AssertionError: For [3.0, 5.0, '+', 2.0, '/'], expected 4.0, got 0.25\nE           assert 3.75 < 1e-09\nE            +  where 3.75 = abs((0.25 - 4.0))\n\ntest_fa_check_1.py:23: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_rpn_eval_property - AssertionError: For [3.0,...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_addition():\n    \"\"\"\n    Test that addition works correctly.\n    [3.0, 5.0, '+'] should return 8.0.\n    This is a preserve check to ensure that the fix doesn't break existing correct behavior.\n    \"\"\"\n    result = rpn_eval([3.0, 5.0, '+'])\n    assert result == 8.0, f\"Expected 8.0, got {result}\"",
+      "rationale": "This is a preserve check that verifies addition works correctly. The fix should not change this behavior.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_multiplication():\n    \"\"\"\n    Test that multiplication works correctly.\n    [2.0, 3.0, '*'] should return 6.0.\n    This is a preserve check to ensure that the fix doesn't break existing correct behavior.\n    \"\"\"\n    result = rpn_eval([2.0, 3.0, '*'])\n    assert result == 6.0, f\"Expected 6.0, got {result}\"",
+      "rationale": "This is a preserve check that verifies multiplication works correctly. The fix should not change this behavior.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_single_value():\n    \"\"\"\n    Test that a single value is returned correctly.\n    [5.0] should return 5.0.\n    This is a preserve check to ensure that the fix doesn't break existing correct behavior.\n    \"\"\"\n    result = rpn_eval([5.0])\n    assert result == 5.0, f\"Expected 5.0, got {result}\"",
+      "rationale": "This is a preserve check that verifies a single value is returned correctly. The fix should not change this behavior.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

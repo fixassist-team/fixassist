@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_5",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_5",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -668,6 +668,7 @@ def unified_timestamp(date_str, day_first=True):\n     if date_str is None:\n         return None\n \n+    date_str = date_str.replace(',', ' ')\n \n     pm_delta = datetime.timedelta(hours=12 if re.search(r'(?i)PM', date_str) else 0)\n     timezone, date_str = extract_timezone(date_str)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nimport os\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import unified_timestamp\n\ndef test_unified_timestamp_am_pm_with_comma():\n    \"\"\"Test case for issue: unified_timestamp fails with 'May 16, 2016 11:15 PM'.\"\"\"\n    # Input from bug description\n    date_str = 'May 16, 2016 11:15 PM'\n    expected_timestamp = 1463440500\n    \n    result = unified_timestamp(date_str)\n    \n    assert result == expected_timestamp, f\"Expected {expected_timestamp}, got {result}\"\n",
+    "rationale": "### Phân tích lỗi\n1. **Input**: Chuỗi thời gian `'May 16, 2016 11:15 PM'`.\n2. **Hành xử hiện tại**: Hàm `unified_timestamp` nhận chuỗi, tìm thấy \"PM\", cộng thêm 12 giờ vào phần giờ (11 + 12 = 23), sau đó cố gắng parse theo định dạng `%b %d %Y %H:%M`. Tuy nhiên, sau khi cộng 12 giờ, chuỗi còn lại là `'May 16, 2016 23:15'`. Định dạng `%b %d %Y %H:%M` yêu cầu tháng phải là 3 ký tự (ví dụ: `May`), nhưng logic `extract_timezone` hoặc các bước xử lý trước đó có thể đã làm thay đổi chuỗi hoặc regex tìm định dạng không khớp do sự tồn tại của dấu phẩy (`,`). Cụ thể, regex `r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?'` chỉ loại bỏ AM/PM, không loại bỏ dấu phẩy. Khi parse với định dạng `%b %d %Y %H:%M`, Python sẽ gặp lỗi `ValueError` vì định dạng không khớp (dấu phẩy).\n3. **Mong đợi**: Trả về timestamp UNIX `1463440500` (tương đương 23:15:00 ngày 16/05/2016).\n4. **Nguyên nhân**: Hàm `unified_timestamp` không loại bỏ dấu phẩy (`,` ) sau ngày tháng trước khi thử parse theo định dạng có giờ phút, hoặc thứ tự xử lý sai khiến regex tìm định dạng thất bại.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nimport os\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import unified_timestamp\n\ndef test_unified_timestamp_am_pm_with_comma():\n    \"\"\"Test case for issue: unified_timestamp fails with 'May 16, 2016 11:15 PM'.\"\"\"\n    # Input from bug description\n    date_str = 'May 16, 2016 11:15 PM'\n    expected_timestamp = 1463440500\n    \n    result = unified_timestamp(date_str)\n    \n    assert result == expected_timestamp, f\"Expected {expected_timestamp}, got {result}\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -668,6 +668,7 @@ def unified_timestamp(date_str, day_first=True):\n     if date_str is None:\n         return None\n \n+    date_str = date_str.replace(',', ' ')\n \n     pm_delta = datetime.timedelta(hours=12 if re.search(r'(?i)PM', date_str) else 0)\n     timezone, date_str = extra",
+    "attempt": 1,
+    "tokens": 83595,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.89,
+        "log_tail": "r/youporn.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/youporn.py:46\n  /tmp/fa_wt_hw3emr8g/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  /tmp/fa_wt_hw3emr8g/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  /tmp/fa_wt_hw3emr8g/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:71\n  /tmp/fa_wt_hw3emr8g/youtube_dl/extractor/zingmp3.py:71: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zippcast.py:23\n  /tmp/fa_wt_hw3emr8g/youtube_dl/extractor/zippcast.py:23: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/YoutubeDL.py:1328\n  /tmp/fa_wt_hw3emr8g/youtube_dl/YoutubeDL.py:1328: DeprecationWarning: invalid escape sequence \\s\n    format['format_id'] = re.sub('[\\s,/+\\[\\]()]', '_', format['format_id'])\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unified_timestamp_am_pm_with_comma - Att...\n1 failed, 513 warnings in 0.70s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 34.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

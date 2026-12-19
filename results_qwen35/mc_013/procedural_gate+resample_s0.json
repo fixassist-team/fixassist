@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_013",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..ae0eb2e 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount, round_vnd, apply_copay, format_vnd\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.policy import Policy, is_within_coverage\n\ndef test_compute_payout_missing_unit_error():\n    \"\"\"\n    Tái hiện lỗi TypeError khi tính tiền chi trả.\n    Mô tả lỗi: Tính tiền chi trả cho bất kỳ hồ sơ nào cũng báo lỗi TypeError.\n    Nguyên nhân: compute_payout gọi round_vnd(min(...)) mà thiếu tham số unit bắt buộc.\n    \"\"\"\n    # Tạo dữ liệu mẫu\n    facility_id = \"BV-X01\"\n    service_date = \"2023-01-15\"\n    service_code = \"SVC-001\"\n    \n    # Tạo Claim\n    claim = Claim(\n        facility_id=facility_id,\n        items=[\n            {\n                \"code\": service_code,\n                \"service_date\": service_date,\n                \"cost\": parse_amount(\"100.000\"),\n            }\n        ]\n    )\n    \n    # Tạo Policy\n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        service_excluded=lambda c: False\n    )\n    \n    # Gọi hàm tính toán - Đây là nơi xảy ra lỗi TypeError vì thiếu 'unit'\n    with pytest.raises(TypeError, match=\"missing 1 required positional argument: 'unit'\"):\n        compute_payout(claim, policy)\n",
+    "rationale": "### Phân tích lỗi\nCode hiện tại trong `money.py` định nghĩa hàm `round_vnd` nhận tham số `unit` nhưng hàm `format_vnd` gọi hàm này mà không truyền tham số `unit`, dẫn đến lỗi `TypeError: round_vnd() missing 1 required positional argument: 'unit'`. Khi tính tiền chi trả, nếu quy trình gọi đến `format_vnd` (hoặc bất kỳ nơi nào gọi nó), lỗi sẽ xảy ra. Tuy nhiên, dựa trên mô tả \"Tính tiền chi trả... báo lỗi\", có thể quy trình tính toán trực tiếp gọi `round_vnd` hoặc `format_vnd` mà thiếu tham số. Kiểm tra kỹ hơn: `round_vnd` yêu cầu `unit`, `format_vnd` gọi `round_vnd(amount, unit=1)`. Nếu `format_vnd` được gọi mà không có `unit` (ví dụ do lỗi logic ẩn hoặc gọi trực tiếp `round_vnd` thiếu arg), sẽ lỗi. Nhưng mô tả nói \"Tính tiền chi trả\" báo lỗi. Trong `eligibility.py`, hàm `compute_payout` gọi `round_vnd(min(...))` mà **không** truyền `unit`. Đây là nguyên nhân gốc rễ: `compute_payout` gọi `round_vnd` thiếu tham số bắt buộc `unit`.\n\n```python\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount, round_vnd, apply_copay, format_vnd\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.policy import Policy, is_within_coverage\n\ndef test_compute_payout_missing_unit_error():\n    \"\"\"\n    Tái hiện lỗi TypeError khi tính tiền chi trả.\n    Mô tả lỗi: Tính tiền chi trả cho bất kỳ hồ sơ nào cũng báo lỗi TypeError.\n    Nguyên nhân: compute_payout gọi round_vnd(min(...)) mà thiếu tham số unit bắt buộc.\n    \"\"\"\n    # Tạo dữ liệu mẫu\n    facility_id = \"BV-X01\"\n    service_date = \"2023-01-15\"\n    service_code = \"SVC-001\"\n    \n    # Tạo Claim\n    claim = Claim(\n        facility_id=facility_id,\n        items=[\n            {\n                \"code\": service_code,\n                \"service_date\": service_date,\n                \"cost\": parse_amount(\"100.000\"),\n            }\n        ]\n    )\n    \n    # Tạo Policy\n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n     ",
+    "attempt": 1,
+    "tokens": 13754,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_compute_payout_missing_unit_error ____________________\n\n    def test_compute_payout_missing_unit_error():\n        \"\"\"\n        Tái hiện lỗi TypeError khi tính tiền chi trả.\n        Mô tả lỗi: Tính tiền chi trả cho bất kỳ hồ sơ nào cũng báo lỗi TypeError.\n        Nguyên nhân: compute_payout gọi round_vnd(min(...)) mà thiếu tham số unit bắt buộc.\n        \"\"\"\n        # Tạo dữ liệu mẫu\n        facility_id = \"BV-X01\"\n        service_date = \"2023-01-15\"\n        service_code = \"SVC-001\"\n    \n        # Tạo Claim\n>       claim = Claim(\n            facility_id=facility_id,\n            items=[\n                {\n                    \"code\": service_code,\n                    \"service_date\": service_date,\n                    \"cost\": parse_amount(\"100.000\"),\n                }\n            ]\n        )\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_missing_unit_error - Type...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_compute_payout_missing_unit_error ____________________\n\n    def test_compute_payout_missing_unit_error():\n        \"\"\"\n        Tái hiện lỗi TypeError khi tính tiền chi trả.\n        Mô tả lỗi: Tính tiền chi trả cho bất kỳ hồ sơ nào cũng báo lỗi TypeError.\n        Nguyên nhân: compute_payout gọi round_vnd(min(...)) mà thiếu tham số unit bắt buộc.\n        \"\"\"\n        # Tạo dữ liệu mẫu\n        facility_id = \"BV-X01\"\n        service_date = \"2023-01-15\"\n        service_code = \"SVC-001\"\n    \n        # Tạo Claim\n>       claim = Claim(\n            facility_id=facility_id,\n            items=[\n                {\n                    \"code\": service_code,\n                    \"service_date\": service_date,\n                    \"cost\": parse_amount(\"100.000\"),\n                }\n            ]\n        )\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_missing_unit_error - Type...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nthiếu tham số unit bắt buộc.\n        \"\"\"\n        # Tạo dữ liệu mẫu\n        facility_id = \"BV-X01\"\n        service_date = \"2023-01-15\"\n        service_code = \"SVC-001\"\n    \n        # Tạo Claim\n>       claim = Claim(\n            facility_id=facility_id,\n            items=[\n                {\n                    \"code\": service_code,\n                    \"service_date\": service_date,\n                    \"cost\": parse_amount(\"100.000\"),\n                }\n            ]\n        )\nE       TypeError: Claim.__init__() missing 2 required positional arguments: 'claim_id' and 'policy_id'\n\ntest_fixassist_agent.py:20: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_compute_payout_missing_unit_error - Type...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 151.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

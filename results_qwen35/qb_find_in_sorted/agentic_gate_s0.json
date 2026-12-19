@@ -1,0 +1,111 @@
+{
+  "bug_id": "qb_find_in_sorted",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_in_sorted",
+    "diff": "diff --git a/qbugs/find_in_sorted.py b/qbugs/find_in_sorted.py\nindex 223e209..e45fda0 100644\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -1,6 +1,8 @@\n def find_in_sorted(arr, x):\n     def binsearch(start, end):\n         if start == end:\n+            if arr[start] == x:\n+                return start\n             return -1\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -1,13 +1,14 @@\n def find_in_sorted(arr, x):\n     def binsearch(start, end):\n         if start == end:\n-            return -1\n+            if arr[start] == x:\n+                return start\n+            return -1\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n             return binsearch(start, mid)\n         elif x > arr[mid]:\n             return binsearch(mid, end)\n         else:\n             return mid\n \n     return binsearch(0, len(arr))\n```",
+    "attempt": 1,
+    "tokens": 164062,
+    "tool_calls": 33
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 294.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro_single_element_match():\n    \"\"\"Repro: single element array where x matches the element - this is the specific bug\"\"\"\n    arr = [5]\n    x = 5\n    result = find_in_sorted(arr, x)\n    assert result == 0, f\"Expected 0, got {result}. Bug: function returns -1 for single element match\"\n\ndef test_repro_single_element_no_match():\n    \"\"\"Repro: single element array where x doesn't match\"\"\"\n    arr = [5]\n    x = 3\n    result = find_in_sorted(arr, x)\n    assert result == -1, f\"Expected -1, got {result}\"",
+      "rationale": "Tests the specific bug where find_in_sorted returns -1 for a single element array when the element matches x. The bug is in the base case of binsearch which returns -1 without checking if arr[start] == x.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n..                                                                       [100%]\n2 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_generalize_single_element_cases():\n    \"\"\"Property: for single element arrays, find_in_sorted returns correct index or -1\"\"\"\n    test_cases = [\n        # (arr, x, expected)\n        ([5], 5, 0),  # single element match\n        ([5], 3, -1),  # single element no match\n        ([0], 0, 0),  # zero element\n        ([-100], -100, 0),  # large negative\n        ([100], 100, 0),  # large positive\n    ]\n    \n    for arr, x, expected in test_cases:\n        result = find_in_sorted(arr, x)\n        assert result == expected, f\"For arr={arr}, x={x}: expected {expected}, got {result}\"",
+      "rationale": "Tests the single element case which is the specific bug mentioned. An overfit patch that only fixes the described example would fail this check with different single element inputs.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.00s\n",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_preserve_normal_cases():\n    \"\"\"Preserve: normal sorted arrays should work correctly\"\"\"\n    test_cases = [\n        # (arr, x, expected)\n        ([1, 2, 3], 2, 1),  # middle element\n        ([1, 2, 3], 0, -1),  # not in array\n        ([1, 2, 3], 4, -1),  # not in array\n        ([1, 3, 5, 7, 9], 5, 2),  # odd numbers\n        ([-5, -3, -1, 0, 1], 0, 3),  # negative numbers\n        ([0, 0, 0, 0], 0, 0),  # all zeros\n        ([1, 2, 3, 4, 5], 3, 2),  # middle of 5 elements\n        ([10, 20, 30, 40, 50], 30, 2),  # larger numbers\n    ]\n    \n    for arr, x, expected in test_cases:\n        result = find_in_sorted(arr, x)\n        assert result == expected, f\"For arr={arr}, x={x}: expected {expected}, got {result}\"",
+      "rationale": "Preserves existing correct behavior for normal sorted arrays. The fix should not change behavior for inputs that were already working correctly.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "rve_normal_cases __________________________\n\n    def test_preserve_normal_cases():\n        \"\"\"Preserve: normal sorted arrays should work correctly\"\"\"\n        test_cases = [\n            # (arr, x, expected)\n            ([1, 2, 3], 2, 1),  # middle element\n            ([1, 2, 3], 0, -1),  # not in array\n            ([1, 2, 3], 4, -1),  # not in array\n            ([1, 3, 5, 7, 9], 5, 2),  # odd numbers\n            ([-5, -3, -1, 0, 1], 0, 3),  # negative numbers\n            ([0, 0, 0, 0], 0, 0),  # all zeros\n            ([1, 2, 3, 4, 5], 3, 2),  # middle of 5 elements\n            ([10, 20, 30, 40, 50], 30, 2),  # larger numbers\n        ]\n    \n        for arr, x, expected in test_cases:\n>           result = find_in_sorted(arr, x)\n\ntest_fa_check_2.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_normal_cases - RecursionError: maxim...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nend)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_normal_cases - RecursionError: maxim...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_caller_usage_pattern():\n    \"\"\"Caller: typical usage pattern where find_in_sorted is used to find an element\"\"\"\n    # Simulate a typical usage: find element in sorted list\n    data = [1, 3, 5, 7, 9, 11, 13, 15]\n    \n    # Find specific elements\n    assert find_in_sorted(data, 5) == 2\n    assert find_in_sorted(data, 1) == 0\n    assert find_in_sorted(data, 15) == 7\n    assert find_in_sorted(data, 13) == 6\n    \n    # Find non-existent elements\n    assert find_in_sorted(data, 0) == -1\n    assert find_in_sorted(data, 10) == -1\n    assert find_in_sorted(data, 16) == -1\n    \n    # Edge cases\n    assert find_in_sorted(data, 9) == 4\n    assert find_in_sorted(data, 11) == 5",
+      "rationale": "Tests typical usage patterns where find_in_sorted is called to find elements in a sorted list. Ensures callers still work correctly after the fix.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "___________________ test_caller_usage_pattern ___________________________\n\n    def test_caller_usage_pattern():\n        \"\"\"Caller: typical usage pattern where find_in_sorted is used to find an element\"\"\"\n        # Simulate a typical usage: find element in sorted list\n        data = [1, 3, 5, 7, 9, 11, 13, 15]\n    \n        # Find specific elements\n        assert find_in_sorted(data, 5) == 2\n        assert find_in_sorted(data, 1) == 0\n        assert find_in_sorted(data, 15) == 7\n        assert find_in_sorted(data, 13) == 6\n    \n        # Find non-existent elements\n        assert find_in_sorted(data, 0) == -1\n>       assert find_in_sorted(data, 10) == -1\n\ntest_fa_check_3.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_usage_pattern - RecursionError: maximu...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nend)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_usage_pattern - RecursionError: maximu...\n1 failed in 0.04s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

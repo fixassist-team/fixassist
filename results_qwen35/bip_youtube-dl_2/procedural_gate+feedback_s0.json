@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_2",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_2",
+    "diff": "",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass MockDownloader:\n    def __init__(self):\n        self.params = {}\n    def to_screen(self, msg):\n        pass\n    def report_warning(self, msg):\n        pass\n    def cookiejar(self):\n        class CookieJar:\n            def set_cookie(self, *args): pass\n        return CookieJar()\n    def urlopen(self, req):\n        class FakeResponse:\n            def geturl(self): return 'http://example.com/manifest.mpd'\n            def read(self): return b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<MPD type=\"static\" xmlns=\"urn:mpeg:dash:schema:mpd:2011\">\\n  <Period>\\n    <AdaptationSet mimeType=\"video/mp4\">\\n      <Representation id=\"rep1\" bandwidth=\"1000000\">\\n        <BaseURL>http://example.com/segment1.mp4</BaseURL>\\n      </Representation>\\n      <Representation id=\"rep1\" bandwidth=\"2000000\">\\n        <BaseURL>http://example.com/segment2.mp4</BaseURL>\\n      </Representation>\\n    </AdaptationSet>\\n  </Period>\\n</MPD>'\n            def headers(self): return {}\n        return FakeResponse()\n\ndef test_dash_duplicate_representation_format_preservation():\n    \"\"\"\n    Test case for: Phân tích manifest DASH (MPD) làm mất format khi nhiều Representation trùng @id: chúng bị gộp thành một format thay vì giữ thành các format riêng.\n    \n    Input: MPD có 2 Representation cùng @id=\"rep1\" nhưng khác bandwidth.\n    Expected: Trả về 2 format riêng biệt, mỗi format có format_id duy nhất (bao gồm bandwidth) và url riêng.\n    Actual (bug): 2 Representation bị gộp thành 1 format duy nhất.\n    \"\"\"\n    ie = InfoExtractor()\n    ie.set_downloader(MockDownloader())\n    \n    # Mock the _download_webpage_handle to return the specific MPD content\n    original_download = ie._download_webpage_handle\n    def mock_download(*args, **kwargs):\n        return (b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<MPD type=\"static\" xmlns=\"urn:mpeg:dash:schema:mpd:2011\">\\n  <Period>\\n    <AdaptationSet mimeType=\"video/mp4\">\\n      <Representation id=\"rep1\" bandwidth=\"1000000\">\\n        <BaseURL>http://example.com/segment1.mp4</BaseURL>\\n      </Representation>\\n      <Representation id=\"rep1\" bandwidth=\"2000000\">\\n        <BaseURL>http://example.com/segment2.mp4</BaseURL>\\n      </Representation>\\n    </AdaptationSet>\\n  </Period>\\n</MPD>', None)\n    ie._download_webpage_handle = mock_download\n\n    # Extract formats\n    result = ie._extract_mpd_formats('http://example.com/manifest.mpd', 'test_video')\n    \n    # Assert: Should have 2 formats, not 1\n    assert len(result) == 2, f\"Expected 2 formats, got {len(result)} (Bug: duplicate @id representations are merged)\"\n    \n    # Assert: Both formats should have unique format_ids including bandwidth\n    format_ids = [f['format_id'] for f in result]\n    assert len(format_ids) == len(set(format_ids)), \"Duplicate format_ids found (bandwidth not included in format_id)\"\n    \n    # Assert: URLs should be different\n    urls = [f['url'] for f in result]\n    assert len(urls) == len(set(urls)), \"Duplicate URLs found\"\n    \n    # Assert: Bandwidths should be present and different\n    bandwidths = [f.get('tbr') for f in result]\n    assert len(bandwidths) == 2, \"Expected 2 bandwidths\"\n    assert 1000000 in bandwidths, \"Missing bandwidth 1000000\"\n    assert 2000000 in bandwidths, \"Missing bandwidth 2000000\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.extractor.common import InfoExtractor\n\nclass MockDownloader:\n    def __init__(self):\n        self.params = {}\n    def to_screen(self, msg):\n        pass\n    def report_warning(self, msg):\n        pass\n    def cookiejar(self):\n        class CookieJar:\n            def set_cookie(self, *args): pass\n        return CookieJar()\n    def urlopen(self, req):\n        class FakeResponse:\n            def geturl(self): return 'http://example.com/manifest.mpd'\n            def read(self): return b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<MPD type=\"static\" xmlns=\"urn:mpeg:dash:schema:mpd:2011\">\\n  <Period>\\n    <AdaptationSet mimeType=\"video/mp4\">\\n      <Representation id=\"rep1\" bandwidth=\"1000000\">\\n        <BaseURL>http://example.com/segment1.mp4</BaseURL>\\n      </Representation>\\n      <Representation id=\"rep1\" bandwidth=\"2000000\">\\n        <BaseURL>http://example.com/segment2.mp4</BaseURL>\\n      </Representation>\\n    </AdaptationSet>\\n  </Period>\\n</MPD>'\n            def headers(self): return {}\n        return FakeResponse()\n\ndef test_dash_duplicate_representation_format_preservation():\n    \"\"\"\n    Test case for: Phân tích manifest DASH (MPD) làm mất format khi nhiều Representation trùng @id: chúng bị gộp thành một format thay vì giữ thành các format riêng.\n    \n    Input: MPD có 2 Representation cùng @id=\"rep1\" nhưng khác bandwidth.\n    Expected: Trả về 2 format riêng biệt, mỗi format có format_id duy nhất (bao gồm bandwidth) và url riêng.\n    Actual (bug): 2 Representation bị gộp thành 1 format duy nhất.\n    \"\"\"\n    ie = InfoExtractor()\n    ie.set_downloader(MockDownloader())\n    \n    # Mock the _download_webpage_handle to return the specific MPD content\n    original_download = ie._download_webpage_handle\n    def mock_download(*args, **kwargs):\n        return (b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<MPD type=\"static\" xmlns=\"urn:mpeg:dash:schema:mpd:2011\">\\n  <P",
+    "attempt": 1,
+    "tokens": 101833,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.92,
+        "log_tail": "mats('http://example.com/manifest.mpd', 'test_video')\n\ntest_fixassist_agent.py:41: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <youtube_dl.extractor.common.InfoExtractor object at 0x7fa599b94370>\nmpd_url = 'http://example.com/manifest.mpd', video_id = 'test_video'\nmpd_id = None, note = None, errnote = None, fatal = True, formats_dict = {}\n\n    def _extract_mpd_formats(self, mpd_url, video_id, mpd_id=None, note=None, errnote=None, fatal=True, formats_dict={}):\n        res = self._download_webpage_handle(\n            mpd_url, video_id,\n            note=note or 'Downloading MPD manifest',\n            errnote=errnote or 'Failed to download MPD manifest',\n            fatal=fatal)\n        if res is False:\n            return []\n        mpd, urlh = res\n>       mpd_base_url = base_url(urlh.geturl())\nE       AttributeError: 'NoneType' object has no attribute 'geturl'\n\nyoutube_dl/extractor/common.py:1747: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_6hge762g/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_dash_duplicate_representation_format_preservation\n1 failed, 1 warning in 0.74s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 288.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

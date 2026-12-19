@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..b4f4469 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,8 +14,8 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n             b = stack.pop()\n+            a = stack.pop()\n             stack.append(\n                 op(token, a, b)\n             )\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test case for subtraction order bug: [3.0, 5.0, '-'] should return -2.0 (3 - 5), not 2.0 (5 - 3).\"\"\"\n    # Input: 3.0 (left), 5.0 (right), '-'\n    # Expected: 3.0 - 5.0 = -2.0\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0\n\ndef test_rpn_eval_complex_subtraction():\n    \"\"\"Test case with multiple operations to ensure subtraction order is preserved.\"\"\"\n    # Input: 10, 2, '+', 3, '-' -> (10+2)=12, then 12-3=9\n    # If bug exists: (10+2)=12, then 3-12=-9\n    result = rpn_eval([10.0, 2.0, '+', 3.0, '-'])\n    assert result == 9.0\n",
+    "rationale": "### Phân tích ngắn\nHàm `rpn_eval` xử lý biểu thức RPN bằng cách đẩy số lên stack và khi gặp toán tử thì lấy 2 phần tử trên cùng stack (trái là `a`, phải là `b`) để thực hiện phép tính. Tuy nhiên, logic lấy phần tử sai thứ tự: `a = stack.pop()` lấy phần tử gần đỉnh nhất (phải), còn `b = stack.pop()` lấy phần tử tiếp theo (trái). Trong toán học và RPN chuẩn, khi gặp toán tử trừ (`-`), thứ tự operand phải là `(trái, phải)` tức là `b - a`. Code hiện tại thực hiện `a - b` (nghịch đảo), dẫn đến kết quả sai cho các phép trừ.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test case for subtraction order bug: [3.0, 5.0, '-'] should return -2.0 (3 - 5), not 2.0 (5 - 3).\"\"\"\n    # Input: 3.0 (left), 5.0 (right), '-'\n    # Expected: 3.0 - 5.0 = -2.0\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0\n\ndef test_rpn_eval_complex_subtraction():\n    \"\"\"Test case with multiple operations to ensure subtraction order is preserved.\"\"\"\n    # Input: 10, 2, '+', 3, '-' -> (10+2)=12, then 12-3=9\n    # If bug exists: (10+2)=12, then 3-12=-9\n    result = rpn_eval([10.0, 2.0, '+', 3.0, '-'])\n    assert result == 9.0\n```\n\n```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -12,8 +12,8 @@ def rpn_eval(tokens):\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n-            a = stack.pop()\n-            b = stack.pop()\n+            b = stack.pop()\n+            a = stack.pop()\n             stack.append(\n                 op(token, a, b)\n             )\n```",
+    "attempt": 1,
+    "tokens": 1733,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_rpn_eval_subtraction_order ________________________\n\n    def test_rpn_eval_subtraction_order():\n        \"\"\"Test case for subtraction order bug: [3.0, 5.0, '-'] should return -2.0 (3 - 5), not 2.0 (5 - 3).\"\"\"\n        # Input: 3.0 (left), 5.0 (right), '-'\n        # Expected: 3.0 - 5.0 = -2.0\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0\nE       assert 2.0 == -2.0\n\ntest_fixassist_agent.py:10: AssertionError\n______________________ test_rpn_eval_complex_subtraction _______________________\n\n    def test_rpn_eval_complex_subtraction():\n        \"\"\"Test case with multiple operations to ensure subtraction order is preserved.\"\"\"\n        # Input: 10, 2, '+', 3, '-' -> (10+2)=12, then 12-3=9\n        # If bug exists: (10+2)=12, then 3-12=-9\n        result = rpn_eval([10.0, 2.0, '+', 3.0, '-'])\n>       assert result == 9.0\nE       assert -9.0 == 9.0\n\ntest_fixassist_agent.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_subtraction_order - assert 2.0 ...\nFAILED test_fixassist_agent.py::test_rpn_eval_complex_subtraction - assert -9...\n2 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 6.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

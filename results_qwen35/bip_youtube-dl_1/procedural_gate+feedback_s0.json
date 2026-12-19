@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 027d12785..2ac02a8b2 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2585,6 +2585,12 @@ def _match_one(filter_part, dct):\n     if m:\n         op = UNARY_OPERATORS[m.group('op')]\n         actual_value = dct.get(m.group('key'))\n+        # Handle boolean values explicitly to ensure correct matching\n+        if isinstance(actual_value, bool):\n+            if op == '!':\n+                return not actual_value\n+            else:\n+                return actual_value\n         return op(actual_value)\n \n     raise ValueError('Invalid filter part %r' % filter_part)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import match_str\n\ndef test_match_str_boolean_filter_false_is_live():\n    \"\"\"\n    Test case based on user description:\n    'is_live' should NOT match when is_live=False.\n    '!is_live' SHOULD match when is_live=False.\n    \"\"\"\n    info_dict = {\n        'title': 'Test Video',\n        'is_live': False\n    }\n\n    # Case 1: 'is_live' filter should fail when is_live is False\n    # Current buggy behavior: returns True (passes filter)\n    # Expected behavior: returns False (fails filter)\n    assert match_str('is_live', info_dict) is False, \\\n        \"Filter 'is_live' should fail when is_live=False\"\n\n    # Case 2: '!is_live' filter should pass when is_live is False\n    # Current buggy behavior: returns False (fails filter)\n    # Expected behavior: returns True (passes filter)\n    assert match_str('!is_live', info_dict) is True, \\\n        \"Filter '!is_live' should pass when is_live=False\"\n\ndef test_match_str_boolean_filter_true_is_live():\n    \"\"\"\n    Test case to ensure positive case works correctly.\n    'is_live' should match when is_live=True.\n    \"\"\"\n    info_dict = {\n        'title': 'Live Stream',\n        'is_live': True\n    }\n\n    # Case 1: 'is_live' filter should pass when is_live is True\n    assert match_str('is_live', info_dict) is True, \\\n        \"Filter 'is_live' should pass when is_live=True\"\n\n    # Case 2: '!is_live' filter should fail when is_live is True\n    assert match_str('!is_live', info_dict) is False, \\\n        \"Filter '!is_live' should fail when is_live=True\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import match_str\n\ndef test_match_str_boolean_filter_false_is_live():\n    \"\"\"\n    Test case based on user description:\n    'is_live' should NOT match when is_live=False.\n    '!is_live' SHOULD match when is_live=False.\n    \"\"\"\n    info_dict = {\n        'title': 'Test Video',\n        'is_live': False\n    }\n\n    # Case 1: 'is_live' filter should fail when is_live is False\n    # Current buggy behavior: returns True (passes filter)\n    # Expected behavior: returns False (fails filter)\n    assert match_str('is_live', info_dict) is False, \\\n        \"Filter 'is_live' should fail when is_live=False\"\n\n    # Case 2: '!is_live' filter should pass when is_live is False\n    # Current buggy behavior: returns False (fails filter)\n    # Expected behavior: returns True (passes filter)\n    assert match_str('!is_live', info_dict) is True, \\\n        \"Filter '!is_live' should pass when is_live=False\"\n\ndef test_match_str_boolean_filter_true_is_live():\n    \"\"\"\n    Test case to ensure positive case works correctly.\n    'is_live' should match when is_live=True.\n    \"\"\"\n    info_dict = {\n        'title': 'Live Stream',\n        'is_live': True\n    }\n\n    # Case 1: 'is_live' filter should pass when is_live is True\n    assert match_str('is_live', info_dict) is True, \\\n        \"Filter 'is_live' should pass when is_live=True\"\n\n    # Case 2: '!is_live' filter should fail when is_live is True\n    assert match_str('!is_live', info_dict) is False, \\\n        \"Filter '!is_live' should fail when is_live=True\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1600,13 +1600,17 @@ def _match_one(filter_part, dct):\n         \\s*$\n         ''' % '|'.join(map(re.escape, UNARY_OPERATORS.keys())))\n     m = operator_rex.search(filter_part)\n     if m:\n         op = UNARY_OPERATORS[m.group('op')]\n         actual_value = dct.get(m.group('key'))\n-        return op(actual_value)\n+       ",
+    "attempt": 1,
+    "tokens": 119279,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.91,
+        "log_tail": "ld NOT match when is_live=False.\n        '!is_live' SHOULD match when is_live=False.\n        \"\"\"\n        info_dict = {\n            'title': 'Test Video',\n            'is_live': False\n        }\n    \n        # Case 1: 'is_live' filter should fail when is_live is False\n        # Current buggy behavior: returns True (passes filter)\n        # Expected behavior: returns False (fails filter)\n>       assert match_str('is_live', info_dict) is False, \\\n            \"Filter 'is_live' should fail when is_live=False\"\nE       AssertionError: Filter 'is_live' should fail when is_live=False\nE       assert True is False\nE        +  where True = match_str('is_live', {'is_live': False, 'title': 'Test Video'})\n\ntest_fixassist_agent.py:19: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt__k2bgpcq/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt__k2bgpcq/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter_false_is_live\n1 failed, 1 passed, 2 warnings in 0.72s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.91,
+        "log_tail": "e Stream',\n            'is_live': True\n        }\n    \n        # Case 1: 'is_live' filter should pass when is_live is True\n        assert match_str('is_live', info_dict) is True, \\\n            \"Filter 'is_live' should pass when is_live=True\"\n    \n        # Case 2: '!is_live' filter should fail when is_live is True\n>       assert match_str('!is_live', info_dict) is False, \\\n            \"Filter '!is_live' should fail when is_live=True\"\nE       AssertionError: Filter '!is_live' should fail when is_live=True\nE       assert True is False\nE        +  where True = match_str('!is_live', {'is_live': True, 'title': 'Live Stream'})\n\ntest_fixassist_agent.py:43: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_0wx6_bpt/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_0wx6_bpt/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter_false_is_live\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter_true_is_live - ...\n2 failed, 2 warnings in 0.72s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n=== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_0wx6_bpt/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_0wx6_bpt/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter_false_is_live\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter_true_is_live - ...\n2 failed, 2 warnings in 0.72s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 70.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

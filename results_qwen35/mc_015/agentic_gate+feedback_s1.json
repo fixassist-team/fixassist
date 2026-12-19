@@ -1,0 +1,248 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex 38de05a..453b225 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -55,7 +55,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n \n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount * item.quantity)\n+    return round_vnd(item.amount * int(item.quantity))\n \n \n def total_cost(items: list[LineItem]) -> tuple[Decimal, int]:\n",
+    "test_code": "",
+    "rationale": "Wait, I think I need to reconsider the issue. The error message \"can't multiply sequence by non-int of type 'decimal.Decimal'\" means we're trying to multiply a string (sequence) by a Decimal. \n\nLooking at line 58:\n```python\nreturn round_vnd(item.amount * item.quantity)\n```\n\nIf `item.quantity` is a string (like `\"1\"`), then `item.amount * item.quantity` would fail with this error. But the code at line 35 does `quantity=int(d.get(\"quantity\", 1))`, which should convert it to an int.\n\nHowever, I notice that the dataclass has `quantity: int = 1`, which means `quantity` has a default value of `1`. But what if someone creates a `LineItem` directly with a string for `quantity`?\n\nActually, I think the issue might be different. Let me check if there's a case where `quantity` might be a string in the test data or somewhere else.\n\nWait, I just realized something. The error message says \"can't multiply sequence by non-int of type 'decimal.Decimal'\". This could also mean that we're trying to multiply a string by a Decimal, but the string is on the left side.\n\nActually, I think the issue might be that `quantity` is being set to a string somewhere, and we need to ensure it's always an int. My previous fix should work, but let me verify by checking if there's a case where `quantity` might be a string.\n\nActually, I think the issue might be that the dataclass doesn't enforce the type at runtime. In Python, dataclasses don't enforce type hints at runtime. So if someone creates a `LineItem` with a string for `quantity`, it would still work, but then `item.amount * item.quantity` would fail.\n\nMy fix should work by converting `quantity` to an int before multiplying. Let me submit the fix:\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -56,7 +56,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount * item.quantity)\n+    r",
+    "attempt": 3,
+    "tokens": 689196,
+    "tool_calls": 60
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 1065.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\"\"\"\n    # The bug occurs when quantity is a string (not int)\n    # In the original code, item.quantity might be a string from JSON\n    item = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    # Simulate the bug: quantity as string instead of int\n    item.quantity = \"1\"  # This is what causes the bug in original code\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        line_total(item)",
+      "rationale": "Reproduces the TypeError when item.quantity is a string instead of int, which is the bug described.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_generalize_string_quantity():\n    \"\"\"Verify line_total works correctly when quantity is a string (simulating JSON loading issue).\n    \n    This is a differential oracle check: we independently compute the expected value\n    as amount * int(quantity) and assert line_total matches it.\n    \"\"\"\n    # Test various inputs where quantity is a string (simulating the bug scenario)\n    test_cases = [\n        # (code, description, amount, service_date, quantity_str)\n        (\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), \"1\"),\n        (\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), \"2\"),\n        (\"KB03\", \"Chẩn đoán\", Decimal(\"100000\"), date(2026, 3, 5), \"0\"),\n        (\"KB04\", \"Phẫu thuật\", Decimal(\"2000000\"), date(2026, 3, 6), \"3\"),\n        (\"KB05\", \"Giám sát\", Decimal(\"50000\"), date(2026, 3, 7), \"10\"),\n        (\"KB06\", \"Theo dõi\", Decimal(\"25000\"), date(2026, 3, 8), \"5\"),\n        (\"KB07\", \"Hỗ trợ\", Decimal(\"75000\"), date(2026, 3, 9), \"4\"),\n        (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), \"2\"),\n        (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), \"1\"),\n        (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), \"2\"),\n    ]\n    \n    for code, description, amount, service_date, quantity_str in test_cases:\n        item = LineItem(code, description, amount, service_date, quantity_str)\n        # Expected: amount * int(quantity)\n        expected = Decimal(amount) * int(quantity_str)\n        # Round to VND (to same precision as round_vnd does)\n        from decimal import ROUND_HALF_UP\n        expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n        result = line_total(item)\n        assert result == expected, f\"line_total({item}) = {result}, expected {expected}\"",
+      "rationale": "Verifies that line_total correctly computes amount * int(quantity) for many inputs, including edge cases where quantity is a string. This prevents overfitting to a single test case.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "\"75000\"), date(2026, 3, 9), \"4\"),\n            (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), \"2\"),\n            (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), \"1\"),\n            (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), \"2\"),\n        ]\n    \n        for code, description, amount, service_date, quantity_str in test_cases:\n            item = LineItem(code, description, amount, service_date, quantity_str)\n            # Expected: amount * int(quantity)\n            expected = Decimal(amount) * int(quantity_str)\n            # Round to VND (to same precision as round_vnd does)\n            from decimal import ROUND_HALF_UP\n            expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n>           result = line_total(item)\n\ntest_fa_check_1.py:34: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nitem = LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity='1')\n\n    def line_total(item: LineItem) -> Decimal:\n        \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n>       return round_vnd(item.amount * item.quantity)\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/claims.py:58: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_string_quantity - TypeError: can't...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_preserve_normal_inputs():\n    \"\"\"Verify line_total works correctly for normal inputs where quantity is already an int.\n    \n    This ensures the fix doesn't break existing correct behavior.\n    \"\"\"\n    # Test various normal inputs where quantity is already an int\n    test_cases = [\n        # (code, description, amount, service_date, quantity)\n        (\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), 1),\n        (\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), 2),\n        (\"KB03\", \"Chẩn đoán\", Decimal(\"100000\"), date(2026, 3, 5), 0),\n        (\"KB04\", \"Phẫu thuật\", Decimal(\"2000000\"), date(2026, 3, 6), 3),\n        (\"KB05\", \"Giám sát\", Decimal(\"50000\"), date(2026, 3, 7), 10),\n        (\"KB06\", \"Theo dõi\", Decimal(\"25000\"), date(2026, 3, 8), 5),\n        (\"KB07\", \"Hỗ trợ\", Decimal(\"75000\"), date(2026, 3, 9), 4),\n        (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), 2),\n        (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), 1),\n        (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), 2),\n    ]\n    \n    for code, description, amount, service_date, quantity in test_cases:\n        item = LineItem(code, description, amount, service_date, quantity)\n        # Expected: amount * quantity (quantity is already int)\n        expected = Decimal(amount) * quantity\n        # Round to VND (to same precision as round_vnd does)\n        from decimal import ROUND_HALF_UP\n        expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n        result = line_total(item)\n        assert result == expected, f\"line_total({item}) = {result}, expected {expected}\"",
+      "rationale": "Preserves existing correct behavior for normal inputs where quantity is already an int. The fix should not change this behavior.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, total_cost\n\ndef test_caller_total_cost():\n    \"\"\"Verify total_cost (caller of line_total) still works correctly.\n    \n    This ensures the fix doesn't break existing call sites.\n    \"\"\"\n    # Test with normal inputs\n    items = [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), 1),\n        LineItem(\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), 2),\n    ]\n    total, count = total_cost(items)\n    assert total == Decimal(\"1300000\"), f\"Expected 1300000, got {total}\"\n    assert count == 2, f\"Expected 2, got {count}\"\n    \n    # Test with empty list\n    total, count = total_cost([])\n    assert total == Decimal(\"0\"), f\"Expected 0, got {total}\"\n    assert count == 0, f\"Expected 0, got {count}\"",
+      "rationale": "Verifies that total_cost (a caller of line_total) still works correctly after the fix.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\"\"\"\n    # The bug occurs when quantity is a string (not int)\n    # In the original code, item.quantity might be a string from JSON\n    item = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    # Simulate the bug: quantity as string instead of int\n    item.quantity = \"1\"  # This is what causes the bug in original code\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        line_total(item)",
+      "rationale": "Reproduces the TypeError when item.quantity is a string instead of int, which is the bug described.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\"\"\"\n    # Create a LineItem with quantity as a string (bypassing dataclass type hint)\n    item = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), \"1\")\n    # This should trigger the bug in the original code\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        line_total(item)",
+      "rationale": "Reproduces the TypeError when item.quantity is a string instead of int, which is the bug described.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_generalize_string_quantity():\n    \"\"\"Verify line_total works correctly when quantity is a string (simulating JSON loading issue).\n    \n    This is a differential oracle check: we independently compute the expected value\n    as amount * int(quantity) and assert line_total matches it.\n    \"\"\"\n    # Test various inputs where quantity is a string (simulating the bug scenario)\n    test_cases = [\n        # (code, description, amount, service_date, quantity_str)\n        (\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), \"1\"),\n        (\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), \"2\"),\n        (\"KB03\", \"Chẩn đoán\", Decimal(\"100000\"), date(2026, 3, 5), \"0\"),\n        (\"KB04\", \"Phẫu thuật\", Decimal(\"2000000\"), date(2026, 3, 6), \"3\"),\n        (\"KB05\", \"Giám sát\", Decimal(\"50000\"), date(2026, 3, 7), \"10\"),\n        (\"KB06\", \"Theo dõi\", Decimal(\"25000\"), date(2026, 3, 8), \"5\"),\n        (\"KB07\", \"Hỗ trợ\", Decimal(\"75000\"), date(2026, 3, 9), \"4\"),\n        (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), \"2\"),\n        (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), \"1\"),\n        (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), \"2\"),\n    ]\n    \n    for code, description, amount, service_date, quantity_str in test_cases:\n        item = LineItem(code, description, amount, service_date, quantity_str)\n        # Expected: amount * int(quantity)\n        expected = Decimal(amount) * int(quantity_str)\n        # Round to VND (to same precision as round_vnd does)\n        from decimal import ROUND_HALF_UP\n        expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n        result = line_total(item)\n        assert result == expected, f\"line_total({item}) = {result}, expected {expected}\"",
+      "rationale": "Verifies that line_total correctly computes amount * int(quantity) for many inputs, including edge cases where quantity is a string. This prevents overfitting to a single test case.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "\"75000\"), date(2026, 3, 9), \"4\"),\n            (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), \"2\"),\n            (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), \"1\"),\n            (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), \"2\"),\n        ]\n    \n        for code, description, amount, service_date, quantity_str in test_cases:\n            item = LineItem(code, description, amount, service_date, quantity_str)\n            # Expected: amount * int(quantity)\n            expected = Decimal(amount) * int(quantity_str)\n            # Round to VND (to same precision as round_vnd does)\n            from decimal import ROUND_HALF_UP\n            expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n>           result = line_total(item)\n\ntest_fa_check_1.py:34: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nitem = LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity='1')\n\n    def line_total(item: LineItem) -> Decimal:\n        \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n>       return round_vnd(item.amount * item.quantity)\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/claims.py:58: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_string_quantity - TypeError: can't...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, line_total\n\ndef test_preserve_normal_inputs():\n    \"\"\"Verify line_total works correctly for normal inputs where quantity is already an int.\n    \n    This ensures the fix doesn't break existing correct behavior.\n    \"\"\"\n    # Test various normal inputs where quantity is already an int\n    test_cases = [\n        # (code, description, amount, service_date, quantity)\n        (\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), 1),\n        (\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), 2),\n        (\"KB03\", \"Chẩn đoán\", Decimal(\"100000\"), date(2026, 3, 5), 0),\n        (\"KB04\", \"Phẫu thuật\", Decimal(\"2000000\"), date(2026, 3, 6), 3),\n        (\"KB05\", \"Giám sát\", Decimal(\"50000\"), date(2026, 3, 7), 10),\n        (\"KB06\", \"Theo dõi\", Decimal(\"25000\"), date(2026, 3, 8), 5),\n        (\"KB07\", \"Hỗ trợ\", Decimal(\"75000\"), date(2026, 3, 9), 4),\n        (\"KB08\", \"Tư vấn\", Decimal(\"150000\"), date(2026, 3, 10), 2),\n        (\"KB09\", \"Điều trị\", Decimal(\"1000000\"), date(2026, 3, 11), 1),\n        (\"KB10\", \"Phục hồi\", Decimal(\"3000000\"), date(2026, 3, 12), 2),\n    ]\n    \n    for code, description, amount, service_date, quantity in test_cases:\n        item = LineItem(code, description, amount, service_date, quantity)\n        # Expected: amount * quantity (quantity is already int)\n        expected = Decimal(amount) * quantity\n        # Round to VND (to same precision as round_vnd does)\n        from decimal import ROUND_HALF_UP\n        expected = Decimal(str(expected)).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n        result = line_total(item)\n        assert result == expected, f\"line_total({item}) = {result}, expected {expected}\"",
+      "rationale": "Preserves existing correct behavior for normal inputs where quantity is already an int. The fix should not change this behavior.",
+      "target": "line_total",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, total_cost\n\ndef test_caller_total_cost():\n    \"\"\"Verify total_cost (caller of line_total) still works correctly.\n    \n    This ensures the fix doesn't break existing call sites.\n    \"\"\"\n    # Test with normal inputs\n    items = [\n        LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3), 1),\n        LineItem(\"KB02\", \"Xét nghiệm\", Decimal(\"500000\"), date(2026, 3, 4), 2),\n    ]\n    total, count = total_cost(items)\n    assert total == Decimal(\"1300000\"), f\"Expected 1300000, got {total}\"\n    assert count == 2, f\"Expected 2, got {count}\"\n    \n    # Test with empty list\n    total, count = total_cost([])\n    assert total == Decimal(\"0\"), f\"Expected 0, got {total}\"\n    assert count == 0, f\"Expected 0, got {count}\"",
+      "rationale": "Verifies that total_cost (a caller of line_total) still works correctly after the fix.",
+      "target": "total_cost",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

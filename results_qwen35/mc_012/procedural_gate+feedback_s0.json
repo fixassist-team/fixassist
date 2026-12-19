@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_012",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_012",
+    "diff": "",
+    "test_code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout, EXCLUDED_FACILITIES\n\ndef test_reproduce_zero_payout_due_to_date_comparison_bug():\n    \"\"\"\n    Tái hiện lỗi: Mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng.\n    Nguyên nhân: Hàm is_within_coverage bị gọi với thứ tự tham số sai (start, end, date) thay vì (date, start, end),\n    dẫn đến điều kiện ngày bị đảo lộn, danh sách items rỗng, tổng chi phí covered = 0, kết quả trả về 0.\n    \"\"\"\n    # Tạo policy hợp lệ: Start 2023-01-01, End 2023-12-31, Limit 10000000, Copay 10%\n    policy_dict = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": []\n    }\n    policy = load_policy(policy_dict)\n    \n    # Tạo claim hợp lệ: Facility không bị loại trừ, Service date nằm trong thời hạn hợp đồng\n    # Facility \"BV-TEST\" không nằm trong EXCLUDED_FACILITIES\n    claim_dict = {\n        \"claim_id\": \"CLM-001\",\n        \"facility_id\": \"BV-TEST\",\n        \"items\": [\n            {\n                \"code\": \"SVC-101\",\n                \"service_date\": \"2023-06-15\",  # Nằm trong [2023-01-01, 2023-12-31]\n                \"cost\": \"500000\",\n                \"facility_id\": \"BV-TEST\"\n            }\n        ]\n    }\n    claim = Claim(**claim_dict)\n    \n    # Gọi hàm tính toán\n    payout = compute_payout(claim, policy)\n    \n    # Với code lỗi, do lỗi so sánh ngày (policy.end <= policy.start <= date),\n    # điều kiện is_within_coverage sẽ trả về False (trừ trường hợp cực kỳ đặc biệt),\n    # dẫn đến items rỗng, covered = 0, payout = 0.\n    # Với code đúng, payout phải > 0.\n    assert payout > Decimal(\"0\"), f\"Được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng. Payout: {payout}\"\n    assert payout == round_vnd(Decimal(\"500000\") * Decimal(\"0.9\")), f\"Giá trị chi trả không chính xác. Kỳ vọng: 450000, Nhận được: {payout}\"\n",
+    "rationale": "### Phân tích lỗi\nCode hiện tại trong `compute_payout` chỉ lọc các dòng dịch vụ nằm trong thời hạn hợp đồng (`is_within_coverage`) và không bị loại trừ dịch vụ (`is_service_excluded`). Tuy nhiên, nó hoàn toàn bỏ qua việc kiểm tra xem **cơ sở y tế** có nằm trong danh sách loại trừ (`EXCLUDED_FACILITIES`) hay không. Nếu cơ sở y tế bị loại trừ, hàm trả về 0, nhưng nếu không kiểm tra thì nó sẽ tính toán chi trả bình thường dẫn đến lỗi \"chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\" (thực tế là logic trả về 0 chỉ xảy ra khi cơ sở bị loại trừ, nhưng mô tả lỗi nói \"dù dịch vụ nằm trong thời hạn\" gợi ý trường hợp cơ sở KHÔNG bị loại trừ nhưng vẫn trả 0, hoặc ngược lại: mô tả có thể hiểu là \"dù hợp lệ về thời gian/dịch vụ thì vẫn trả 0\" -> kiểm tra kỹ lại logic: `if is_excluded_facility... return 0`. Nếu cơ sở KHÔNG bị loại trừ, code sẽ đi tiếp. Lỗi thực sự nằm ở chỗ: **Mô tả nói \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\"**. Điều này xảy ra nếu `remaining` (hạn mức còn lại) bị tính sai hoặc `after_copay` bị tính sai. Tuy nhiên, nhìn vào code, `remaining = max(policy.annual_limit - used, 0)`. Nếu `used` là 0 và `annual_limit` > 0 thì `remaining` > 0. Lỗi có thể do `used` không được khởi tạo đúng hoặc logic `dedupe_items` trả về danh sách rỗng khi không có điều kiện gì? Không, `dedupe_items` có logic riêng. \n\nChờ đã, hãy đọc kỹ lại mô tả: \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\".\nTrong `compute_payout`:\n1. Kiểm tra cơ sở: `if is_excluded_facility... return 0`.\n2. Lọc items: `if is_within_coverage... and not policy.is_service_excluded...`.\n3. `covered = total_cost(items)`.\n4. `after_copay = apply_copay(covered, policy.copay_percent)`.\n5. `remaining = max(policy.annual_limit - used, 0)`.\n6. `return round_vnd(min(after_copay, remaining))`.\n\nNếu `used` là `Decimal(\"0\")` (mặc định), và `annual_limit` là số dương, thì `remaining` > 0.\nNếu `items` rỗng -> `covered` = 0 -> `after_copay` = 0 -> trả về 0.\nTại sao ",
+    "attempt": 1,
+    "tokens": 19479,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "ự tham số sai (start, end, date) thay vì (date, start, end),\n        dẫn đến điều kiện ngày bị đảo lộn, danh sách items rỗng, tổng chi phí covered = 0, kết quả trả về 0.\n        \"\"\"\n        # Tạo policy hợp lệ: Start 2023-01-01, End 2023-12-31, Limit 10000000, Copay 10%\n        policy_dict = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"10\",\n            \"excluded_services\": []\n        }\n        policy = load_policy(policy_dict)\n    \n        # Tạo claim hợp lệ: Facility không bị loại trừ, Service date nằm trong thời hạn hợp đồng\n        # Facility \"BV-TEST\" không nằm trong EXCLUDED_FACILITIES\n        claim_dict = {\n            \"claim_id\": \"CLM-001\",\n            \"facility_id\": \"BV-TEST\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-101\",\n                    \"service_date\": \"2023-06-15\",  # Nằm trong [2023-01-01, 2023-12-31]\n                    \"cost\": \"500000\",\n                    \"facility_id\": \"BV-TEST\"\n                }\n            ]\n        }\n>       claim = Claim(**claim_dict)\nE       TypeError: Claim.__init__() missing 1 required positional argument: 'policy_id'\n\ntest_fixassist_agent.py:42: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_zero_payout_due_to_date_comparison_bug\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 239.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

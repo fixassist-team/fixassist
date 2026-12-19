@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_007",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex d2c367d..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -55,7 +55,7 @@ def add_diagnosis(claim: Claim, code: str) -> None:\n \n def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n \n def total_cost(items: list[LineItem]) -> Decimal:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, load_claim, total_cost\n\ndef test_line_total_multi_quantity():\n    \"\"\"Test case từ mô tả lỗi: 2 hộp thuốc x 150.000đ phải ra 300.000đ.\"\"\"\n    # Tạo dữ liệu mô tả lỗi: 2 dòng, mỗi dòng 1 hộp, đơn giá 150.000đ\n    data = {\n        \"claim_id\": \"C001\",\n        \"policy_id\": \"P001\",\n        \"facility_id\": \"F001\",\n        \"items\": [\n            {\n                \"code\": \"MED001\",\n                \"description\": \"Thuốc A\",\n                \"amount\": \"150000\",\n                \"service_date\": \"2023-10-01\",\n                \"quantity\": 2\n            }\n        ],\n        \"diagnoses\": []\n    }\n    \n    claim = load_claim(data)\n    \n    # Kiểm tra tổng chi phí\n    expected_total = Decimal(\"300000\")\n    actual_total = total_cost(claim.items)\n    \n    assert actual_total == expected_total, f\"Đã phát hiện lỗi: Chi phí tính là {actual_total} thay vì {expected_total}. Hàm line_total đang bỏ qua tham số quantity.\"\n\n",
+    "rationale": "### Phân tích ngắn\nMã nguồn hiện tại định nghĩa hàm `line_total` chỉ lấy `item.amount` (đơn giá) và bỏ qua hoàn toàn tham số `quantity` (số lượng). Do đó, khi tính tổng chi phí cho 2 hộp thuốc với đơn giá 150.000đ, hàm này trả về 150.000đ thay vì 300.000đ. Cần sửa hàm `line_total` để nhân `amount` với `quantity`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, load_claim, total_cost\n\ndef test_line_total_multi_quantity():\n    \"\"\"Test case từ mô tả lỗi: 2 hộp thuốc x 150.000đ phải ra 300.000đ.\"\"\"\n    # Tạo dữ liệu mô tả lỗi: 2 dòng, mỗi dòng 1 hộp, đơn giá 150.000đ\n    data = {\n        \"claim_id\": \"C001\",\n        \"policy_id\": \"P001\",\n        \"facility_id\": \"F001\",\n        \"items\": [\n            {\n                \"code\": \"MED001\",\n                \"description\": \"Thuốc A\",\n                \"amount\": \"150000\",\n                \"service_date\": \"2023-10-01\",\n                \"quantity\": 2\n            }\n        ],\n        \"diagnoses\": []\n    }\n    \n    claim = load_claim(data)\n    \n    # Kiểm tra tổng chi phí\n    expected_total = Decimal(\"300000\")\n    actual_total = total_cost(claim.items)\n    \n    assert actual_total == expected_total, f\"Đã phát hiện lỗi: Chi phí tính là {actual_total} thay vì {expected_total}. Hàm line_total đang bỏ qua tham số quantity.\"\n\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -53,7 +53,8 @@ def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n```",
+    "attempt": 1,
+    "tokens": 2051,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 10.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_3",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_3",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex c9cbd5842..1ba4fc136 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -595,8 +595,11 @@ def unescapeHTML(s):\n         return None\n     assert type(s) == compat_str\n \n-    return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+    # Match '&' followed by an entity (optionally ending with ';')\n+    # But do not match '&' if it is immediately followed by another '&'\n+    # This prevents decoding entities that are part of a literal '&' sequence\n+    # e.g., '&a&quot;' should remain '&a\"', not decode to '&a\"' incorrectly\n+    return re.sub(r'&(?!\\&)([^;]+;)?', lambda m: _htmlentity_transform(m.group(1)), s)\n \n \n def get_subprocess_encoding():\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport unittest\nfrom youtube_dl.utils import unescapeHTML\n\nclass TestUnescapeHTMLBug(unittest.TestCase):\n    def test_unescapeHTML_ampersand_before_entity(self):\n        \"\"\"\n        Test case from bug report: unescapeHTML('&a&quot;') must return '&a\"'.\n        The current implementation incorrectly decodes the &quot; entity even\n        when it is preceded by an ampersand that is not part of an entity.\n        \"\"\"\n        input_str = '&a&quot;'\n        expected_output = '&a\"'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_normal_entity(self):\n        \"\"\"Ensure normal entities still work correctly.\"\"\"\n        input_str = '&quot;'\n        expected_output = '\"'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_ampersand_not_entity(self):\n        \"\"\"Ensure standalone ampersands are preserved.\"\"\"\n        input_str = '&&'\n        expected_output = '&&'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_mixed_case(self):\n        \"\"\"Test mixed scenarios.\"\"\"\n        input_str = '&a&quot;test'\n        expected_output = '&a\"test'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport unittest\nfrom youtube_dl.utils import unescapeHTML\n\nclass TestUnescapeHTMLBug(unittest.TestCase):\n    def test_unescapeHTML_ampersand_before_entity(self):\n        \"\"\"\n        Test case from bug report: unescapeHTML('&a&quot;') must return '&a\"'.\n        The current implementation incorrectly decodes the &quot; entity even\n        when it is preceded by an ampersand that is not part of an entity.\n        \"\"\"\n        input_str = '&a&quot;'\n        expected_output = '&a\"'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_normal_entity(self):\n        \"\"\"Ensure normal entities still work correctly.\"\"\"\n        input_str = '&quot;'\n        expected_output = '\"'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_ampersand_not_entity(self):\n        \"\"\"Ensure standalone ampersands are preserved.\"\"\"\n        input_str = '&&'\n        expected_output = '&&'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n\n    def test_unescapeHTML_mixed_case(self):\n        \"\"\"Test mixed scenarios.\"\"\"\n        input_str = '&a&quot;test'\n        expected_output = '&a\"test'\n        result = unescapeHTML(input_str)\n        self.assertEqual(result, expected_output)\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -710,7 +710,11 @@ def _htmlentity_transform(entity_with_semicolon):\n \n def unescapeHTML(s):\n     if s is None:\n         return None\n     assert type(s) == compat_str\n \n-    return re.sub(\n-        r'&([^;]+;)', lambda m: _htmlentity_transform(m.group(1)), s)\n+    # Match '&' followed by an entity (optionally ending with ';')\n+    # But do not match '&' if it is immediately followed by another '&'\n+    # This prevents decoding entities that are part of a literal '&' sequence\n+    # e.g., '&a&quot;' should remain '&a",
+    "attempt": 1,
+    "tokens": 115242,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.83,
+        "log_tail": "utput)\nE       AssertionError: '&a&quot;' != '&a\"'\nE       - &a&quot;\nE       + &a\"\n\ntest_fixassist_agent.py:15: AssertionError\n_______________ TestUnescapeHTMLBug.test_unescapeHTML_mixed_case _______________\n\nself = <test_fixassist_agent.TestUnescapeHTMLBug testMethod=test_unescapeHTML_mixed_case>\n\n    def test_unescapeHTML_mixed_case(self):\n        \"\"\"Test mixed scenarios.\"\"\"\n        input_str = '&a&quot;test'\n        expected_output = '&a\"test'\n        result = unescapeHTML(input_str)\n>       self.assertEqual(result, expected_output)\nE       AssertionError: '&a&quot;test' != '&a\"test'\nE       - &a&quot;test\nE       + &a\"test\n\ntest_fixassist_agent.py:36: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_54aos021/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_54aos021/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_ampersand_before_entity\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_mixed_case\n2 failed, 2 passed, 2 warnings in 0.64s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.98,
+        "log_tail": "\nyoutube_dl/utils.py:564: TypeError\n_______________ TestUnescapeHTMLBug.test_unescapeHTML_mixed_case _______________\n\nself = <test_fixassist_agent.TestUnescapeHTMLBug testMethod=test_unescapeHTML_mixed_case>\n\n    def test_unescapeHTML_mixed_case(self):\n        \"\"\"Test mixed scenarios.\"\"\"\n        input_str = '&a&quot;test'\n        expected_output = '&a\"test'\n        result = unescapeHTML(input_str)\n>       self.assertEqual(result, expected_output)\nE       AssertionError: '&a&quot;test' != '&a\"test'\nE       - &a&quot;test\nE       + &a\"test\n\ntest_fixassist_agent.py:36: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_u7o5k4wn/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_u7o5k4wn/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_ampersand_before_entity\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_ampersand_not_entity\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_mixed_case\n3 failed, 1 passed, 2 warnings in 0.78s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\npy:21\n  /tmp/fa_wt_u7o5k4wn/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_u7o5k4wn/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_ampersand_before_entity\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_ampersand_not_entity\nFAILED test_fixassist_agent.py::TestUnescapeHTMLBug::test_unescapeHTML_mixed_case\n3 failed, 1 passed, 2 warnings in 0.78s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 36.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

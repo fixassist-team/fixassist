@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_powerset",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_powerset",
+    "diff": "diff --git a/qbugs/powerset.py b/qbugs/powerset.py\nindex b287c51..09188e2 100644\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n",
+    "test_code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_contains_empty_set():\n    \"\"\"Repro: powerset should always contain the empty set.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, f\"Empty set should be in powerset, got {result}\"\n\ndef test_powerset_contains_full_set():\n    \"\"\"Repro: powerset should always contain the full set.\"\"\"\n    result = powerset(['a', 'b'])\n    assert ['a', 'b'] in result, f\"Full set should be in powerset, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -1,9 +1,9 @@\n \n def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n```",
+    "attempt": 3,
+    "tokens": 372190,
+    "tool_calls": 65
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.63,
+        "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_contains_empty_set _______________________\n\n    def test_powerset_contains_empty_set():\n        \"\"\"Repro: powerset should always contain the empty set.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, f\"Empty set should be in powerset, got {result}\"\nE       AssertionError: Empty set should be in powerset, got [['a', 'b']]\nE       assert [] in [['a', 'b']]\n\ntest_fixassist_agent.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_powerset_contains_empty_set - AssertionE...\n1 failed, 1 passed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.67,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 150.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_contains_empty_set():\n    \"\"\"Repro: powerset should always contain the empty set.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, f\"Empty set should be in powerset, got {result}\"\n\ndef test_powerset_contains_full_set():\n    \"\"\"Repro: powerset should always contain the full set.\"\"\"\n    result = powerset(['a', 'b'])\n    assert ['a', 'b'] in result, f\"Full set should be in powerset, got {result}\"",
+      "rationale": "The bug description states that the empty set should always be a subset of arr, and arr itself should always be a subset. The original code returns [[first] + subset for subset in rest_subsets], which never includes the empty set. The patch adds rest_subsets + ... to include it.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_contains_empty_set _______________________\n\n    def test_powerset_contains_empty_set():\n        \"\"\"Repro: powerset should always contain the empty set.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, f\"Empty set should be in powerset, got {result}\"\nE       AssertionError: Empty set should be in powerset, got [['a', 'b']]\nE       assert [] in [['a', 'b']]\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_powerset_contains_empty_set - AssertionError:...\n1 failed, 1 passed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef powerset_reference(arr):\n    \"\"\"Reference implementation using bit manipulation.\"\"\"\n    n = len(arr)\n    result = []\n    for i in range(2**n):\n        subset = []\n        for j in range(n):\n            if i & (1 << j):\n                subset.append(arr[j])\n        result.append(subset)\n    return result\n\ndef test_powerset_size_and_uniqueness():\n    \"\"\"Generalize: powerset should have exactly 2^n subsets for n elements, all unique.\"\"\"\n    test_cases = [\n        [],\n        ['a'],\n        ['a', 'b'],\n        ['a', 'b', 'c'],\n        ['x', 'y', 'z', 'w'],\n    ]\n    \n    for arr in test_cases:\n        n = len(arr)\n        result = powerset(arr)\n        ref = powerset_reference(arr)\n        \n        # Check size is 2^n\n        assert len(result) == 2**n, f\"Size should be 2^{n}, got {len(result)} for {arr}\"\n        \n        # Check all subsets are unique\n        assert len(result) == len(set(result)), f\"Subsets should be unique for {arr}\"\n        \n        # Check result matches reference (order may differ)\n        assert sorted(result) == sorted(ref), f\"Result should match reference for {arr}\"\n\ndef test_powerset_invariants():\n    \"\"\"Generalize: powerset should satisfy key invariants.\"\"\"\n    test_cases = [\n        [],\n        ['a'],\n        ['a', 'b'],\n        ['a', 'b', 'c'],\n        ['x', 'y', 'z', 'w'],\n    ]\n    \n    for arr in test_cases:\n        result = powerset(arr)\n        n = len(arr)\n        \n        # Empty set should be present\n        assert [] in result, f\"Empty set should be in powerset of {arr}\"\n        \n        # Full set should be present\n        assert arr in result, f\"Full set {arr} should be in powerset of {arr}\"\n        \n        # Size should be 2^n\n        assert len(result) == 2**n, f\"Size should be 2^{n}, got {len(result)} for {arr}\"",
+      "rationale": "Generalize check that verifies the core invariant: for any input array with n elements, the powerset should have exactly 2^n unique subsets. This property must hold for ANY correct fix, not just the specific patch. Using a differential oracle (reference implementation) to verify correctness.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": ", 'c'],\n            ['x', 'y', 'z', 'w'],\n        ]\n    \n        for arr in test_cases:\n            n = len(arr)\n            result = powerset(arr)\n            ref = powerset_reference(arr)\n    \n            # Check size is 2^n\n            assert len(result) == 2**n, f\"Size should be 2^{n}, got {len(result)} for {arr}\"\n    \n            # Check all subsets are unique\n>           assert len(result) == len(set(result)), f\"Subsets should be unique for {arr}\"\nE           TypeError: unhashable type: 'list'\n\ntest_fa_check_1.py:36: TypeError\n___________________________ test_powerset_invariants ___________________________\n\n    def test_powerset_invariants():\n        \"\"\"Generalize: powerset should satisfy key invariants.\"\"\"\n        test_cases = [\n            [],\n            ['a'],\n            ['a', 'b'],\n            ['a', 'b', 'c'],\n            ['x', 'y', 'z', 'w'],\n        ]\n    \n        for arr in test_cases:\n            result = powerset(arr)\n            n = len(arr)\n    \n            # Empty set should be present\n>           assert [] in result, f\"Empty set should be in powerset of {arr}\"\nE           AssertionError: Empty set should be in powerset of ['a']\nE           assert [] in [['a']]\n\ntest_fa_check_1.py:56: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_uniqueness - TypeError: unh...\nFAILED test_fa_check_1.py::test_powerset_invariants - AssertionError: Empty s...\n2 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n______________________ test_powerset_size_and_uniqueness _______________________\n\n    def test_powerset_size_and_uniqueness():\n        \"\"\"Generalize: powerset should have exactly 2^n subsets for n elements, all unique.\"\"\"\n        test_cases = [\n            [],\n            ['a'],\n            ['a', 'b'],\n            ['a', 'b', 'c'],\n            ['x', 'y', 'z', 'w'],\n        ]\n    \n        for arr in test_cases:\n            n = len(arr)\n            result = powerset(arr)\n            ref = powerset_reference(arr)\n    \n            # Check size is 2^n\n            assert len(result) == 2**n, f\"Size should be 2^{n}, got {len(result)} for {arr}\"\n    \n            # Check all subsets are unique\n>           assert len(result) == len(set(result)), f\"Subsets should be unique for {arr}\"\nE           TypeError: unhashable type: 'list'\n\ntest_fa_check_1.py:36: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_uniqueness - TypeError: unh...\n1 failed, 1 passed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_empty_array():\n    \"\"\"Preserve: empty array should return [[]] - this is the only case original code handles correctly.\"\"\"\n    result = powerset([])\n    assert result == [[]], f\"Expected [[]], got {result}\"",
+      "rationale": "Preserve check for the empty array case, which is the only input where the original code produces correct output.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.77,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

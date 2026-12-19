@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..1760988 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -2,7 +2,7 @@ def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n+    elif a and b and a[0] == b[0]:\n         return a[0] + longest_common_subsequence(a[1:], b)\n \n     else:\n@@ -12,6 +12,10 @@ def longest_common_subsequence(a, b):\n             key=len\n         )\n \n+    # Fallback cho trường hợp rỗng sau khi cắt (tránh lỗi index out of bounds nếu một chuỗi rỗng)\n+    if not a or not b:\n+        return ''\n+\n \n \n \"\"\"\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nsys.setrecursionlimit(2000)  # Giới hạn recursion để tránh lỗi stack overflow trong môi trường test nhưng vẫn đủ lớn để test logic\n\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_lcs_recursive_overflow_case():\n    \"\"\"\n    Test trường hợp gây tràn stack hoặc kết quả sai do đệ quy không có memoization.\n    Sử dụng chuỗi dài với nhiều ký tự lặp lại để kích hoạt hành vi xấu của thuật toán O(2^n).\n    \"\"\"\n    # Tạo chuỗi dài 50 ký tự\n    a = \"a\" * 50 + \"b\"\n    b = \"b\" + \"a\" * 50\n    \n    # Kết quả mong đợi: \"a\" * 50 + \"b\" (hoặc \"b\" + \"a\" * 50 tùy cách ghép, nhưng độ dài phải là 51)\n    # Vì 'b' ở đầu b và 'a' ở đầu a không khớp ngay, ta phải tìm LCS.\n    # LCS của \"aaaa...b\" và \"b...aaaa\" là \"a\" * 50 (từ a) và \"a\" * 50 (từ b, bỏ b đầu) -> độ dài 50.\n    # Hoặc \"b\" (từ a) và \"b\" (từ b) -> độ dài 1.\n    # Thực tế: a = \"a\"*50 + \"b\", b = \"b\" + \"a\"*50.\n    # LCS là \"a\"*50 (vì a có 50 'a', b có 50 'a' sau 'b').\n    expected = \"a\" * 50\n    \n    result = longest_common_subsequence(a, b)\n    \n    # Kiểm tra độ dài và nội dung\n    assert len(result) == len(expected), f\"Độ dài kết quả sai: {len(result)} != {len(expected)}\"\n    assert result == expected, f\"Nội dung kết quả sai: {result} != {expected}\"\n\ndef test_lcs_medium_length_failure():\n    \"\"\"\n    Test trường hợp trung bình gây ra kết quả sai do cắt gọt nhánh không tối ưu.\n    \"\"\"\n    a = \"abcde\" * 10\n    b = \"abcde\" * 10 + \"f\"\n    \n    # LCS phải là \"abcde\" * 10\n    expected = \"abcde\" * 10\n    result = longest_common_subsequence(a, b)\n    assert result == expected, f\"Test medium length fail: {result} != {expected}\"\n",
+    "rationale": "### Phân tích ngắn\nMã hiện tại sử dụng đệ quy không có bộ nhớ (memoization), dẫn đến độ phức tạp thời gian O(2^(n+m)). Khi gặp các chuỗi dài hoặc các trường hợp đặc biệt (như chuỗi có nhiều ký tự trùng lặp nhưng vị trí khác nhau), hàm đệ quy sẽ bị tràn stack hoặc chạy quá lâu trước khi trả về kết quả sai. Ví dụ cụ thể là khi `a` và `b` có độ dài lớn hơn khoảng 30-40 ký tự, hoặc các chuỗi như \"aaaa...b\" và \"b...aaaa...\", logic đệ quy sẽ lặp lại các trạng thái giống nhau vô tận. Kết quả trả về thường là chuỗi rỗng hoặc chuỗi ngắn hơn thực tế do cắt gọt sai nhánh tìm kiếm.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nsys.setrecursionlimit(2000)  # Giới hạn recursion để tránh lỗi stack overflow trong môi trường test nhưng vẫn đủ lớn để test logic\n\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_lcs_recursive_overflow_case():\n    \"\"\"\n    Test trường hợp gây tràn stack hoặc kết quả sai do đệ quy không có memoization.\n    Sử dụng chuỗi dài với nhiều ký tự lặp lại để kích hoạt hành vi xấu của thuật toán O(2^n).\n    \"\"\"\n    # Tạo chuỗi dài 50 ký tự\n    a = \"a\" * 50 + \"b\"\n    b = \"b\" + \"a\" * 50\n    \n    # Kết quả mong đợi: \"a\" * 50 + \"b\" (hoặc \"b\" + \"a\" * 50 tùy cách ghép, nhưng độ dài phải là 51)\n    # Vì 'b' ở đầu b và 'a' ở đầu a không khớp ngay, ta phải tìm LCS.\n    # LCS của \"aaaa...b\" và \"b...aaaa\" là \"a\" * 50 (từ a) và \"a\" * 50 (từ b, bỏ b đầu) -> độ dài 50.\n    # Hoặc \"b\" (từ a) và \"b\" (từ b) -> độ dài 1.\n    # Thực tế: a = \"a\"*50 + \"b\", b = \"b\" + \"a\"*50.\n    # LCS là \"a\"*50 (vì a có 50 'a', b có 50 'a' sau 'b').\n    expected = \"a\" * 50\n    \n    result = longest_common_subsequence(a, b)\n    \n    # Kiểm tra độ dài và nội dung\n    assert len(result) == len(expected), f\"Độ dài kết quả sai: {len(result)} != {len(expected)}\"\n    assert result == expected, f\"Nội dung kết quả sai: {result} != {expected}\"\n\ndef test_lcs_medium_length_failure():\n    \"\"\"\n    Test trường hợp trung bình gây ra kết quả",
+    "attempt": 1,
+    "tokens": 20945,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.7,
+        "log_tail": " longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:6: in longest_common_subsequence\n    return a[0] + longest_common_subsequence(a[1:], b)\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\na = 'e', b = 'ef'\n\n>   def longest_common_subsequence(a, b):\nE   Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/longest_common_subsequence.py:1: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_lcs_medium_length_failure - Failed: Time...\n1 failed, 1 passed in 60.07s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.73,
+        "log_tail": "mmon_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:6: in longest_common_subsequence\n    return a[0] + longest_common_subsequence(a[1:], b)\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:11: in longest_common_subsequence\n    longest_common_subsequence(a[1:], b),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:6: in longest_common_subsequence\n    return a[0] + longest_common_subsequence(a[1:], b)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\na = '', b = 'ef'\n\n>   def longest_common_subsequence(a, b):\nE   Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/longest_common_subsequence.py:1: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_lcs_medium_length_failure - Failed: Time...\n1 failed, 1 passed in 60.07s (0:01:00)\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:10: in longest_common_subsequence\n    longest_common_subsequence(a, b[1:]),\nqbugs/longest_common_subsequence.py:6: in longest_common_subsequence\n    return a[0] + longest_common_subsequence(a[1:], b)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\na = '', b = 'ef'\n\n>   def longest_common_subsequence(a, b):\nE   Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/longest_common_subsequence.py:1: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_lcs_medium_length_failure - Failed: Time...\n1 failed, 1 passed in 60.07s (0:01:00)\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 295.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

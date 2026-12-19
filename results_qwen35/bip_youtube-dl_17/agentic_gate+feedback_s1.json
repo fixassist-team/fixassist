@@ -1,0 +1,126 @@
+{
+  "bug_id": "bip_youtube-dl_17",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_17",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex fdf5e29e7..c9cbd5842 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2733,6 +2733,8 @@ def cli_option(params, command_option, param):\n \n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n+    if param is None:\n+        return []\n     assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2734,7 +2734,9 @@ def cli_valueless_option(params, command_option, param, expected_value=True):\n def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n     param = params.get(param)\n-    assert isinstance(param, bool)\n+    if param is None:\n+        return []\n+    assert isinstance(param, bool)\n     if separator:\n         return [command_option + separator + (true_value if param else false_value)]\n     return [command_option, true_value if param else false_value]\n```",
+    "attempt": 1,
+    "tokens": 676362,
+    "tool_calls": 65
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 404.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom youtube_dl.utils import cli_bool_option\n\ndef test_cli_bool_option_missing_param_repro():\n    \"\"\"Reproduces the bug: when param is not in params, should return [] not raise AssertionError\"\"\"\n    # On original code: this raises AssertionError (bug)\n    # On patched code: this returns [] (fixed)\n    pytest.raises(AssertionError, cli_bool_option, {}, '--test-option', 'missing_param')",
+      "rationale": "Reproduces the exact bug described: when the parameter is not in params dict, cli_bool_option should return [] but instead raises AssertionError due to the isinstance check failing on None.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.84,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_xdtxpl7g/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_xdtxpl7g/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.66s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_xdtxpl7g/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.66s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom youtube_dl.utils import cli_bool_option\n\ndef test_cli_bool_option_missing_param_generalize():\n    \"\"\"Generalize: when param is not in params, should return [] for ANY input values\"\"\"\n    # Test with various true_value and false_value combinations\n    test_cases = [\n        ({}, '--opt', 'missing', 'true', 'false', None),\n        ({}, '--opt', 'missing', 'true', 'false', '='),\n        ({}, '--opt', 'missing', '1', '0'),\n        ({}, '--opt', 'missing', 'yes', 'no'),\n        ({}, '--opt', 'missing', 'TRUE', 'FALSE'),\n    ]\n    \n    for params, command_option, param, true_value, false_value, separator in test_cases:\n        result = cli_bool_option(params, command_option, param, true_value, false_value, separator)\n        # The core invariant: when param is missing, result must be empty list\n        assert result == [], f\"Expected [] for missing param, got {result}\"",
+      "rationale": "Verifies that when the parameter is missing from params dict, cli_bool_option returns empty list regardless of the true_value, false_value, or separator values. This is a property check that ensures the fix handles all cases of missing parameters.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.41,
+          "log_tail": "ES ===================================\n________________ test_cli_bool_option_missing_param_generalize _________________\n\n    def test_cli_bool_option_missing_param_generalize():\n        \"\"\"Generalize: when param is not in params, should return [] for ANY input values\"\"\"\n        # Test with various true_value and false_value combinations\n        test_cases = [\n            ({}, '--opt', 'missing', 'true', 'false', None),\n            ({}, '--opt', 'missing', 'true', 'false', '='),\n            ({}, '--opt', 'missing', '1', '0'),\n            ({}, '--opt', 'missing', 'yes', 'no'),\n            ({}, '--opt', 'missing', 'TRUE', 'FALSE'),\n        ]\n    \n        for params, command_option, param, true_value, false_value, separator in test_cases:\n>           result = cli_bool_option(params, command_option, param, true_value, false_value, separator)\n\ntest_fa_check_1.py:16: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nparams = {}, command_option = '--opt', param = None, true_value = 'true'\nfalse_value = 'false', separator = None\n\n    def cli_bool_option(params, command_option, param, true_value='true', false_value='false', separator=None):\n        param = params.get(param)\n>       assert isinstance(param, bool)\nE       AssertionError\n\nyoutube_dl/utils.py:2736: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_cli_bool_option_missing_param_generalize - As...\n1 failed in 0.23s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.86,
+          "log_tail": "li_bool_option_missing_param_generalize _________________\n\n    def test_cli_bool_option_missing_param_generalize():\n        \"\"\"Generalize: when param is not in params, should return [] for ANY input values\"\"\"\n        # Test with various true_value and false_value combinations\n        test_cases = [\n            ({}, '--opt', 'missing', 'true', 'false', None),\n            ({}, '--opt', 'missing', 'true', 'false', '='),\n            ({}, '--opt', 'missing', '1', '0'),\n            ({}, '--opt', 'missing', 'yes', 'no'),\n            ({}, '--opt', 'missing', 'TRUE', 'FALSE'),\n        ]\n    \n>       for params, command_option, param, true_value, false_value, separator in test_cases:\nE       ValueError: not enough values to unpack (expected 6, got 5)\n\ntest_fa_check_0.py:15: ValueError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  /tmp/fa_wt_i6n2uyzi/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_i6n2uyzi/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_cli_bool_option_missing_param_generalize - Va...\n1 failed, 2 warnings in 0.68s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom youtube_dl.utils import cli_bool_option\n\ndef test_cli_bool_option_normal_behavior_preserve():\n    \"\"\"Preserve: existing correct behavior with present parameters should not change\"\"\"\n    # Test with True value\n    assert cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', 'nocheckcertificate') == ['--no-check-certificate', 'true']\n    assert cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', 'nocheckcertificate', separator='=') == ['--no-check-certificate=true']\n    \n    # Test with False value\n    assert cli_bool_option({'nocheckcertificate': False}, '--check-certificate', 'nocheckcertificate', 'false', 'true') == ['--check-certificate', 'true']\n    assert cli_bool_option({'nocheckcertificate': False}, '--check-certificate', 'nocheckcertificate', 'false', 'true', separator='=') == ['--check-certificate=true']\n    \n    # Test with swapped true/false values\n    assert cli_bool_option({'nocheckcertificate': True}, '--check-certificate', 'nocheckcertificate', 'false', 'true') == ['--check-certificate', 'false']\n    assert cli_bool_option({'nocheckcertificate': True}, '--check-certificate', 'nocheckcertificate', 'false', 'true', separator='=') == ['--check-certificate=false']",
+      "rationale": "Preserves the existing correct behavior of cli_bool_option when the parameter is present in params dict. Ensures the fix doesn't break normal operation.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.33,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom youtube_dl.utils import cli_bool_option\n\ndef test_cli_bool_option_caller_existing_tests():\n    \"\"\"Caller: existing test cases from test/test_utils.py should still work\"\"\"\n    # These are the existing tests from test/test_utils.py\n    assert cli_bool_option(\n        {'nocheckcertificate': True}, '--no-check-certificate', 'nocheckcertificate') == ['--no-check-certificate', 'true']\n    assert cli_bool_option(\n        {'nocheckcertificate': True}, '--no-check-certificate', 'nocheckcertificate', separator='=') == ['--no-check-certificate=true']\n    assert cli_bool_option(\n        {'nocheckcertificate': True}, '--check-certificate', 'nocheckcertificate', 'false', 'true') == ['--check-certificate', 'false']\n    assert cli_bool_option(\n        {'nocheckcertificate': True}, '--check-certificate', 'nocheckcertificate', 'false', 'true', separator='=') == ['--check-certificate=false']\n    assert cli_bool_option(\n        {'nocheckcertificate': False}, '--check-certificate', 'nocheckcertificate', 'false', 'true') == ['--check-certificate', 'true']\n    assert cli_bool_option(\n        {'nocheckcertificate': False}, '--check-certificate', 'nocheckcertificate', 'false', 'true', separator='=') == ['--check-certificate=true']",
+      "rationale": "Ensures that existing callers of cli_bool_option (like those in test/test_utils.py) continue to work correctly. This check verifies the normal behavior with present parameters.",
+      "target": "cli_bool_option",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

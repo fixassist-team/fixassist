@@ -1,0 +1,154 @@
+{
+  "bug_id": "mc_010",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_010",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex 83301a4..16547f1 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, 0)\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: Khách đã dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n    \n    Setup:\n    - Policy with annual_limit = 10tr (10,000,000)\n    - Customer has already used 8tr (8,000,000)\n    - New claim with cost 5tr (5,000,000)\n    \n    Expected: payout should be 2tr (2,000,000) = min(5tr, 10tr - 8tr)\n    Bug: payout is 5tr (5,000,000) = min(5tr, 10tr) - ignores used parameter\n    \"\"\"\n    # Create a policy with 10tr annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"0\",\n    })\n    \n    # Create a claim with 5tr cost\n    claim = load_claim({\n        \"claim_id\": \"CLM-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Service 1\",\n                \"amount\": \"5000000\",\n                \"service_date\": \"2024-06-15\",\n                \"quantity\": 1,\n            }\n        ],\n    })\n    \n    # Customer has already used 8tr\n    used = Decimal(\"8000000\")\n    \n    # Compute payout\n    payout = compute_payout(claim, policy, used)\n    \n    # Expected: min(5tr, 10tr - 8tr) = min(5tr, 2tr) = 2tr\n    expected = Decimal(\"2000000\")\n    \n    # This should FAIL on original code (payout = 5tr) and PASS when fixed (payout = 2tr)\n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+    "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,5 +33,5 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) ->\n     ]\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n-    remaining = policy.annual_limit\n+    remaining = max(policy.annual_limit - used, 0)\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 314813,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "olicy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"0\",\n        })\n    \n        # Create a claim with 5tr cost\n        claim = load_claim({\n            \"claim_id\": \"CLM-001\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Service 1\",\n                    \"amount\": \"5000000\",\n                    \"service_date\": \"2024-06-15\",\n                    \"quantity\": 1,\n                }\n            ],\n        })\n    \n        # Customer has already used 8tr\n        used = Decimal(\"8000000\")\n    \n        # Compute payout\n        payout = compute_payout(claim, policy, used)\n    \n        # Expected: min(5tr, 10tr - 8tr) = min(5tr, 2tr) = 2tr\n        expected = Decimal(\"2000000\")\n    \n        # This should FAIL on original code (payout = 5tr) and PASS when fixed (payout = 2tr)\n>       assert payout == expected, f\"Expected {expected}, got {payout}\"\nE       AssertionError: Expected 2000000, got 5000000\nE       assert Decimal('5000000') == Decimal('2000000')\n\ntest_fixassist_agent.py:57: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected 200...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 726.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: Khách đã dùng 8tr/10tr hạn mức năm, hồ sơ mới 5tr vẫn được chi đủ 5tr thay vì 2tr còn lại.\n    \n    Setup:\n    - Policy with annual_limit = 10tr (10,000,000)\n    - Customer has already used 8tr (8,000,000)\n    - New claim with cost 5tr (5,000,000)\n    \n    Expected: payout should be 2tr (2,000,000) = min(5tr, 10tr - 8tr)\n    Bug: payout is 5tr (5,000,000) = min(5tr, 10tr) - ignores used parameter\n    \"\"\"\n    # Create a policy with 10tr annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"0\",\n    })\n    \n    # Create a claim with 5tr cost\n    claim = load_claim({\n        \"claim_id\": \"CLM-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Service 1\",\n                \"amount\": \"5000000\",\n                \"service_date\": \"2024-06-15\",\n                \"quantity\": 1,\n            }\n        ],\n    })\n    \n    # Customer has already used 8tr\n    used = Decimal(\"8000000\")\n    \n    # Compute payout\n    payout = compute_payout(claim, policy, used)\n    \n    # Expected: min(5tr, 10tr - 8tr) = min(5tr, 2tr) = 2tr\n    expected = Decimal(\"2000000\")\n    \n    # This should FAIL on original code (payout = 5tr) and PASS when fixed (payout = 2tr)\n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+      "rationale": "Reproduces the exact bug described: when a customer has already used 8tr of their 10tr annual limit, a new claim with 5tr cost should only be paid 2tr (the remaining limit), not 5tr. The original code ignores the `used` parameter and always uses the full annual_limit.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "    policy = load_policy({\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"HOLDER-001\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"0\",\n        })\n    \n        # Create a claim with 5tr cost\n        claim = load_claim({\n            \"claim_id\": \"CLM-001\",\n            \"policy_id\": \"POL-001\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Service 1\",\n                    \"amount\": \"5000000\",\n                    \"service_date\": \"2024-06-15\",\n                    \"quantity\": 1,\n                }\n            ],\n        })\n    \n        # Customer has already used 8tr\n        used = Decimal(\"8000000\")\n    \n        # Compute payout\n        payout = compute_payout(claim, policy, used)\n    \n        # Expected: min(5tr, 10tr - 8tr) = min(5tr, 2tr) = 2tr\n        expected = Decimal(\"2000000\")\n    \n        # This should FAIL on original code (payout = 5tr) and PASS when fixed (payout = 2tr)\n>       assert payout == expected, f\"Expected {expected}, got {payout}\"\nE       AssertionError: Expected 2000000, got 5000000\nE       assert Decimal('5000000') == Decimal('2000000')\n\ntest_fa_check_0.py:57: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 2000000,...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom decimal import Decimal\nfrom datetime import date, timedelta\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_generalize_limit_enforcement():\n    \"\"\"\n    Generalize: The payout should never exceed (annual_limit - used).\n    \n    This is the core invariant that separates buggy behavior from correct behavior.\n    The bug was that payout could exceed (annual_limit - used) when used > 0.\n    \n    Test many inputs to ensure the fix works for all cases, not just the specific example.\n    \"\"\"\n    random.seed(0)\n    \n    # Generate many test cases\n    for _ in range(20):\n        # Generate random annual limit\n        annual_limit = Decimal(str(random.randint(1000000, 100000000)))\n        \n        # Generate random used amount (can be 0, up to annual_limit)\n        used = Decimal(str(random.randint(0, int(annual_limit))))\n        \n        # Generate random claim cost\n        claim_cost = Decimal(str(random.randint(100000, 10000000)))\n        \n        # Create policy\n        policy = load_policy({\n            \"policy_id\": f\"POL-{_}\",\n            \"holder\": \"HOLDER\",\n            \"start\": \"2024-01-01\",\n            \"end\": \"2024-12-31\",\n            \"annual_limit\": str(annual_limit),\n            \"copay_percent\": \"0\",\n        })\n        \n        # Create claim\n        claim = load_claim({\n            \"claim_id\": f\"CLM-{_}\",\n            \"policy_id\": \"POL-{_}\",\n            \"facility_id\": \"FAC-001\",\n            \"items\": [\n                {\n                    \"code\": \"SVC-001\",\n                    \"description\": \"Service 1\",\n                    \"amount\": str(claim_cost),\n                    \"service_date\": \"2024-06-15\",\n                    \"quantity\": 1,\n                }\n            ],\n        })\n        \n        # Compute payout\n        payout = compute_payout(claim, policy, used)\n        \n        # Core invariant: payout should never exceed (annual_limit - used)\n        # This is the key property that the buggy code violates\n        max_allowed = annual_limit - used\n        assert payout <= max_allowed, f\"payout {payout} exceeds max_allowed {max_allowed} for used={used}, annual_limit={annual_limit}\"\n        \n        # Also: payout should never be negative\n        assert payout >= Decimal(\"0\"), f\"payout {payout} is negative for used={used}, annual_limit={annual_limit}\"",
+      "rationale": "Generalize check that verifies the core invariant: payout should never exceed (annual_limit - used). This property must hold for ANY correct fix, not just the specific example in the bug description. The buggy code violates this when used > 0. Using property-based testing with 20 random inputs ensures the fix works generally, not just for the specific case.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "01-01\",\n                \"end\": \"2024-12-31\",\n                \"annual_limit\": str(annual_limit),\n                \"copay_percent\": \"0\",\n            })\n    \n            # Create claim\n            claim = load_claim({\n                \"claim_id\": f\"CLM-{_}\",\n                \"policy_id\": \"POL-{_}\",\n                \"facility_id\": \"FAC-001\",\n                \"items\": [\n                    {\n                        \"code\": \"SVC-001\",\n                        \"description\": \"Service 1\",\n                        \"amount\": str(claim_cost),\n                        \"service_date\": \"2024-06-15\",\n                        \"quantity\": 1,\n                    }\n                ],\n            })\n    \n            # Compute payout\n            payout = compute_payout(claim, policy, used)\n    \n            # Core invariant: payout should never exceed (annual_limit - used)\n            # This is the key property that the buggy code violates\n            max_allowed = annual_limit - used\n>           assert payout <= max_allowed, f\"payout {payout} exceeds max_allowed {max_allowed} for used={used}, annual_limit={annual_limit}\"\nE           AssertionError: payout 7156020 exceeds max_allowed 1841291 for used=50865458, annual_limit=52706749\nE           assert Decimal('7156020') <= Decimal('1841291')\n\ntest_fa_check_1.py:64: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_limit_enforcement - AssertionError...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_preserve_zero_used():\n    \"\"\"\n    Preserve: When used = 0, the payout should work correctly.\n    \n    This is existing correct behavior that the fix must NOT change.\n    When a customer has no prior usage, they should be able to use up to their full annual_limit.\n    \"\"\"\n    # Create a policy with 10tr annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"0\",\n    })\n    \n    # Create a claim with 5tr cost\n    claim = load_claim({\n        \"claim_id\": \"CLM-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Service 1\",\n                \"amount\": \"5000000\",\n                \"service_date\": \"2024-06-15\",\n                \"quantity\": 1,\n            }\n        ],\n    })\n    \n    # Customer has used 0\n    used = Decimal(\"0\")\n    \n    # Compute payout\n    payout = compute_payout(claim, policy, used)\n    \n    # Expected: min(5tr, 10tr - 0) = min(5tr, 10tr) = 5tr\n    expected = Decimal(\"5000000\")\n    \n    # This should PASS on both original and fixed code\n    assert payout == expected, f\"Expected {expected}, got {payout}\"",
+      "rationale": "Preserve check: When used = 0 (no prior usage), the payout should correctly use the full annual_limit. This is existing correct behavior that must not be changed by the fix.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem, load_claim\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.report import summarize\n\ndef test_caller_summarize_structure():\n    \"\"\"\n    Caller: The summarize function (which calls compute_payout) should work correctly\n    and return a valid structure.\n    \n    This tests that the call site still works after the fix.\n    The summarize function itself has no bug - it just calls compute_payout.\n    \"\"\"\n    # Create a policy with 10tr annual limit\n    policy = load_policy({\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"HOLDER-001\",\n        \"start\": \"2024-01-01\",\n        \"end\": \"2024-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"0\",\n    })\n    \n    # Create a claim with 5tr cost\n    claim = load_claim({\n        \"claim_id\": \"CLM-001\",\n        \"policy_id\": \"POL-001\",\n        \"facility_id\": \"FAC-001\",\n        \"items\": [\n            {\n                \"code\": \"SVC-001\",\n                \"description\": \"Service 1\",\n                \"amount\": \"5000000\",\n                \"service_date\": \"2024-06-15\",\n                \"quantity\": 1,\n            }\n        ],\n    })\n    \n    # Customer has already used 8tr\n    used = Decimal(\"8000000\")\n    \n    # Call summarize (which internally calls compute_payout)\n    result = summarize(claim, policy, used)\n    \n    # Verify the result has the expected structure\n    assert \"claim_id\" in result\n    assert \"total\" in result\n    assert \"payout\" in result\n    assert \"excluded_facility\" in result\n    \n    # Verify the payout is a valid string (even if the value is wrong due to the bug)\n    assert isinstance(result[\"payout\"], str)\n    assert \" đ\" in result[\"payout\"]",
+      "rationale": "Caller check: Verifies that the summarize function (which calls compute_payout) still works correctly and returns a valid structure. The summarize function itself has no bug - it just calls compute_payout. This check should PASS on both original and fixed code.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

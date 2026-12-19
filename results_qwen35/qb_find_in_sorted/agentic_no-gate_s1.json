@@ -1,0 +1,67 @@
+{
+  "bug_id": "qb_find_in_sorted",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_find_in_sorted",
+    "diff": "diff --git a/qbugs/find_in_sorted.py b/qbugs/find_in_sorted.py\nindex 223e209..4b20ebf 100644\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -1,12 +1,14 @@\n def find_in_sorted(arr, x):\n     def binsearch(start, end):\n         if start == end:\n+            if arr[start] == x:\n+                return start\n             return -1\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n-            return binsearch(start, mid)\n+            return binsearch(start, mid - 1)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n",
+    "test_code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro_bug():\n    \"\"\"Test case that demonstrates the bug in find_in_sorted - infinite recursion.\"\"\"\n    # When searching for a value greater than mid, the bug causes infinite recursion\n    arr = [1, 2, 3, 4, 5]\n    result = find_in_sorted(arr, 6)\n    # Should return -1, but causes infinite recursion due to wrong bounds\n    assert result == -1, f\"Expected -1, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -1,13 +1,13 @@\n def find_in_sorted(arr, x):\n     def binsearch(start, end):\n         if start == end:\n-            return -1\n+            if arr[start] == x:\n+                return start\n+            return -1\n         mid = start + (end - start) // 2\n         if x < arr[mid]:\n-            return binsearch(start, mid)\n+            return binsearch(start, mid - 1)\n         elif x > arr[mid]:\n-            return binsearch(mid, end)\n+            return binsearch(mid + 1, end)\n         else:\n             return mid\n \n     return binsearch(0, len(arr))\n```",
+    "attempt": 1,
+    "tokens": 199536,
+    "tool_calls": 35
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 454.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_repro_bug():\n    \"\"\"Test case that demonstrates the bug in find_in_sorted - infinite recursion.\"\"\"\n    # When searching for a value greater than mid, the bug causes infinite recursion\n    arr = [1, 2, 3, 4, 5]\n    result = find_in_sorted(arr, 6)\n    # Should return -1, but causes infinite recursion due to wrong bounds\n    assert result == -1, f\"Expected -1, got {result}\"",
+      "rationale": "The bug causes infinite recursion when searching for values greater than the middle element because the code uses binsearch(mid, end) instead of binsearch(mid + 1, end). This test verifies that the function returns -1 for a value not in the array, which should not cause infinite recursion.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Test case that demonstrates the bug in find_in_sorted - infinite recursion.\"\"\"\n        # When searching for a value greater than mid, the bug causes infinite recursion\n        arr = [1, 2, 3, 4, 5]\n>       result = find_in_sorted(arr, 6)\n\ntest_fa_check_0.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - RecursionError: maximum recursion...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_generalize_binary_search_correctness():\n    \"\"\"Property check: find_in_sorted must return the correct index for any sorted array.\"\"\"\n    # Generate various test cases\n    test_cases = [\n        # Empty array\n        ([], 5),\n        # Single element\n        ([1], 1),\n        ([1], 2),\n        # Two elements\n        ([1, 2], 1),\n        ([1, 2], 2),\n        ([1, 2], 0),\n        # Three elements\n        ([1, 2, 3], 1),\n        ([1, 2, 3], 2),\n        ([1, 2, 3], 3),\n        # With duplicates\n        ([1, 2, 2, 2, 3], 2),\n        # Negative numbers\n        ([-5, -3, -1, 0, 2], -1),\n        # Large array\n        (list(range(100)), 50),\n        # Value not in array\n        ([1, 2, 3, 4, 5], 10),\n        # Value at boundaries\n        ([1, 2, 3, 4, 5], 1),\n        ([1, 2, 3, 4, 5], 5),\n    ]\n    \n    for arr, x in test_cases:\n        result = find_in_sorted(arr, x)\n        # Verify the result is correct\n        assert result == -1 or arr[result] == x, f\"For {arr}, searching for {x}, got {result}, expected index where arr[index] == x or -1\"\n        # Verify the index is within bounds\n        assert 0 <= result < len(arr) or result == -1, f\"Index {result} out of bounds for array of length {len(arr)}\"\n        # Verify the found element matches\n        if result != -1:\n            assert arr[result] == x, f\"arr[{result}] = {arr[result]} != {x}\"",
+      "rationale": "This property check verifies that find_in_sorted returns the correct index for any sorted array. It tests various edge cases including empty arrays, single elements, duplicates, negative numbers, and values not in the array. The check asserts that if result != -1, then arr[result] == x, and the index is within bounds.",
+      "target": "find_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "r any sorted array.\"\"\"\n        # Generate various test cases\n        test_cases = [\n            # Empty array\n            ([], 5),\n            # Single element\n            ([1], 1),\n            ([1], 2),\n            # Two elements\n            ([1, 2], 1),\n            ([1, 2], 2),\n            ([1, 2], 0),\n            # Three elements\n            ([1, 2, 3], 1),\n            ([1, 2, 3], 2),\n            ([1, 2, 3], 3),\n            # With duplicates\n            ([1, 2, 2, 2, 3], 2),\n            # Negative numbers\n            ([-5, -3, -1, 0, 2], -1),\n            # Large array\n            (list(range(100)), 50),\n            # Value not in array\n            ([1, 2, 3, 4, 5], 10),\n            # Value at boundaries\n            ([1, 2, 3, 4, 5], 1),\n            ([1, 2, 3, 4, 5], 5),\n        ]\n    \n        for arr, x in test_cases:\n>           result = find_in_sorted(arr, x)\n\ntest_fa_check_1.py:36: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_binary_search_correctness - Recurs...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

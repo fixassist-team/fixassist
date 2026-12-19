@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_006",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..f565a1b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,7 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "import pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\nfrom decimal import Decimal\n\ndef test_service_excluded_case_insensitive():\n    \"\"\"\n    Test case: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi: Hàm is_service_excluded không chuẩn hóa mã dịch vụ trước khi so sánh.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ là 'XN01'\n    policy_dict = {\n        \"policy_id\": \"POL123\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_dict)\n    \n    # Gọi hàm kiểm tra loại trừ với mã dịch vụ 'xn01' (chữ thường)\n    # Kết quả mong đợi: True (vì 'XN01' và 'xn01' là cùng một dịch vụ)\n    is_excluded = policy.is_service_excluded(\"xn01\")\n    \n    # Assert hành vi quan sát được: Dịch vụ loại trừ 'XN01' phải bị loại trừ khi gọi với 'xn01'\n    assert is_excluded is True, f\"Dịch vụ 'xn01' bị loại trừ bởi 'XN01' nhưng hàm trả về {is_excluded}\"\n\ndef test_service_excluded_with_spaces():\n    \"\"\"\n    Test case: Dịch vụ ' xN01 ' (có khoảng trắng) vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi: Hàm is_service_excluded không bỏ khoảng trắng trước khi so sánh.\n    \"\"\"\n    policy_dict = {\n        \"policy_id\": \"POL456\",\n        \"holder\": \"Jane Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_dict)\n    \n    # Gọi hàm kiểm tra loại trừ với mã dịch vụ có khoảng trắng\n    is_excluded = policy.is_service_excluded(\" xN01 \")\n    \n    assert is_excluded is True, f\"Dịch vụ ' xN01 ' bị loại trừ bởi 'XN01' nhưng hàm trả về {is_excluded}\"\n",
+    "rationale": "### Phân tích ngắn\nMã hiện tại kiểm tra loại trừ bằng `code in self.excluded_services`, nhưng hàm `is_service_excluded` nhận tham số `code` chưa được chuẩn hóa (việc gọi từ bên ngoài chưa gọi `_norm_code`). Do mô tả lỗi nói hợp đồng loại trừ 'XN01' nhưng dịch vụ 'xn01' vẫn được chi trả, nguyên nhân là so sánh chuỗi 'xn01' với 'XN01' thất bại do thiếu việc chuyển sang chữ hoa và bỏ khoảng trắng trước khi kiểm tra.\n\n```python\nimport pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\nfrom decimal import Decimal\n\ndef test_service_excluded_case_insensitive():\n    \"\"\"\n    Test case: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi: Hàm is_service_excluded không chuẩn hóa mã dịch vụ trước khi so sánh.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ là 'XN01'\n    policy_dict = {\n        \"policy_id\": \"POL123\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_dict)\n    \n    # Gọi hàm kiểm tra loại trừ với mã dịch vụ 'xn01' (chữ thường)\n    # Kết quả mong đợi: True (vì 'XN01' và 'xn01' là cùng một dịch vụ)\n    is_excluded = policy.is_service_excluded(\"xn01\")\n    \n    # Assert hành vi quan sát được: Dịch vụ loại trừ 'XN01' phải bị loại trừ khi gọi với 'xn01'\n    assert is_excluded is True, f\"Dịch vụ 'xn01' bị loại trừ bởi 'XN01' nhưng hàm trả về {is_excluded}\"\n\ndef test_service_excluded_with_spaces():\n    \"\"\"\n    Test case: Dịch vụ ' xN01 ' (có khoảng trắng) vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi: Hàm is_service_excluded không bỏ khoảng trắng trước khi so sánh.\n    \"\"\"\n    policy_dict = {\n        \"policy_id\": \"POL456\",\n        \"holder\": \"Jane Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_p",
+    "attempt": 1,
+    "tokens": 2201,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 14.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

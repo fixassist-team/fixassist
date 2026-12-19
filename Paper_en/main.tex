@@ -51,7 +51,9 @@ agentic engine, which is already 93\% correct, the gate raises precision to 99\%
 rejects 15\% of correct patches. The feedback loop mainly rescues correct patches that were
 falsely rejected (procedural: false reject 19\%\,$\to$\,4\%, fix\% 83\%\,$\to$\,92\%). When
 replayed on 30 real bug-fix commits, the system builds a reproduction test for 80\% of the
-commits, whereas only 0.5\% of the repository's bug-fix commits include a test. The numbers in
+commits, whereas only 0.5\% of the repository's bug-fix commits include a test. With a much smaller second model
+(Qwen3.5-4B), fix\% drops sharply, but the gate still raises the agentic proposal precision from
+36\% to 92\%. The numbers in
 this version correct a scoring bug in the previous version; the old and new tables are placed
 side by side in the threats section.
 \keywords{Automated program repair \and Large language models \and Verification \and
@@ -111,8 +113,8 @@ FixAssist lies at the intersection of five research areas.
 \emph{LLM-based repair and repository-level agents.} The SWE-bench line of
 work~\cite{swebench2024} has driven many agents that resolve issues in real repositories, such
 as SWE-agent~\cite{yang2024sweagent}, Agentless~\cite{xia2025agentless},
-AutoCodeRover~\cite{zhang2024autocoderover}, and the conversational loop
-ChatRepair~\cite{xia2024chatrepair}. These systems optimize the \emph{resolution} rate and
+AutoCodeRover~\cite{zhang2024autocoderover}, RepairAgent~\cite{bouzenia2025repairagent}, and the
+conversational loop ChatRepair~\cite{xia2024chatrepair}. These systems optimize the \emph{resolution} rate and
 rarely separate the \emph{acceptance} step from the generation step --- exactly what RQ1 and
 RQ2 target.
 
@@ -122,20 +124,52 @@ automatically, but most are \emph{post-hoc} and require a reference fix --- whic
 available in real deployment, so a run-time gate such as Gate~1 is needed.
 
 \emph{LLM-based bug-reproduction test generation.} LLMs can build fail-to-pass tests that
-reproduce a bug, but if the test is written by the same agent that generates the patch, it is
+reproduce a bug, and SWT-Bench~\cite{mundler2024swtbench} shows that generated tests can filter
+the patches of a code agent; but if the test is written by the same agent that generates the patch, it is
 easily biased toward the patch; FixAssist uses a separate, independent validator that may only
 run tests on the buggy code.
 
 \emph{Change impact analysis and API evolution.} Impact analysis techniques and detection of
-breaking API changes provide the basis for measuring the impact on call sites, but they have
-not been attached to an acceptance gate for \emph{bug-fix} patches, which is the gap Gate~2
-fills.
+breaking API changes provide the basis for measuring the impact on call sites;
+Ripple~\cite{ripple2026} measures broken callers for LLM-generated refactorings. Among the papers
+we found, none attaches call-site analysis to an acceptance gate for \emph{bug-fix} patches,
+which is what Gate~2 targets.
 
-\emph{Industrial APR deployment and code review.} Practical reports show that automated repair
-can enter the workflow, and that reviewers' \emph{trust} in automated patches is the main
+\emph{Industrial APR deployment and code review.} Practical reports such as
+SapFix~\cite{marginean2019sapfix} show that automated repair can enter the workflow, and that reviewers' \emph{trust} in automated patches is the main
 barrier. The common gap across the five areas: few works bring \emph{verifiable evidence}
 directly into the review step in a comment-only manner --- exactly what FixAssist and RQ4
 target.
+
+Table~\ref{tab:relcmp} places FixAssist next to the five closest works along four properties:
+an automated gate that decides whether a patch is proposed, a validator independent of the
+patch generator, call-site analysis, and use in a real workflow. Each work has one or two of
+these properties; FixAssist combines all four, although its deployment is so far limited to
+replay and shadow runs in a sandbox. The ``none'' statements above hold only within the scope
+of our search of 16~Dec.~2026 (Semantic Scholar, arXiv; 21 papers retained; log in
+\texttt{docs/search\_log/} and Table~1.6 of the full report) and the 66 systems of the
+survey~\cite{survey2026}.
+
+\begin{table}[t]\centering
+\caption{FixAssist and the five closest works. Cells reflect what the papers themselves report
+(abstract and method sections); ``not stated'' means the paper does not describe it, not that the
+system certainly lacks it.}
+\label{tab:relcmp}
+\setlength{\tabcolsep}{3pt}\scriptsize\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+\textbf{Work} & \textbf{Acceptance gate} & \textbf{Independent validator} & \textbf{Call-site analysis} & \textbf{Real deployment} \\
+\midrule
+SapFix \cite{marginean2019sapfix} (crash fixes) & Yes: patches must pass tests before being sent to engineers for review & Partly: re-runs the crash-reproducing test generated by Sapienz & Not stated & Yes: 6 production systems at Facebook \\
+RepairAgent \cite{bouzenia2025repairagent} & Not separate: the agent runs tests itself and decides when to stop & No: same agent & Not stated & No (Defects4J) \\
+SWT-Bench \cite{mundler2024swtbench} & Yes, as an experiment: generated tests filter SWE-Agent's patches & Yes: tests generated separately from the issue description & Not stated & No (benchmark) \\
+BSG-VA \cite{bsgva2026} & No: post hoc, needs the gold fix G; tests returning the B-replay outcome to the agent & No: analyzes tests run by the agent itself & No & No (110 benchmark tasks) \\
+Ripple \cite{ripple2026} (refactoring) & No: risk categorization after generation, for the study & Not stated & Yes: counts broken downstream callers (Java, textual patterns) & No (15 open-source Java repositories) \\
+\midrule
+\textbf{FixAssist} & Yes: Gate~1 (FAIL@B, PASS@S) and Gate~2 & Yes: validator separate from the fixer, runs only on B & Yes: Gate~2 (AST and constrained LLM, Python) & Partly: replay and shadow in GreenNode's sandbox, comment-only \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ===================== 3. BACKGROUND =====================
 \section{Background}
@@ -402,7 +436,7 @@ public repository \texttt{github.com/fixassist-team/mini-claim}), QuixBugs (29 f
 one-line bug~\cite{quixbugs2017}), BugsInPy (16 real bugs of
 \code{youtube-dl}~\cite{bugsinpy2020}) and GreenNode (14 real bugs of the internal
 insurance-agent service). The model is \code{z-ai/glm-5.3} via GreenNode's internal endpoint,
-with a maximum of three attempts. Four modes: no-gate, gate, gate+feedback, and gate+resample
+with a maximum of three attempts (a second model is evaluated in \S\ref{sec:llm2}). Four modes: no-gate, gate, gate+feedback, and gate+resample
 (retrying without feedback --- a control to separate the effect of the feedback content from
 the effect of retrying). Each configuration is run for two repeated runs on both engines; each
 repeated run is an independent execution at temperature 0.2 (\texttt{run.py} does not pass a
@@ -647,6 +681,71 @@ no\_repro --- could not reproduce & 0\% (0) & 5\% (1) \\
 \end{tabular}
 \end{table}
 
+\subsection{A Second Model}\label{sec:llm2}
+Following the reviewer's request for ``a second LLM'', on 17~Dec. we re-ran the whole matrix on
+the same 74 bugs with \code{Qwen3.5-4B}, a small open model served locally with vLLM (thinking
+disabled, temperature 0.2, at most three attempts); code, prompts, both gates and scoring are
+unchanged. The agentic engine has two repeated runs (592 runs), the procedural engine one (296
+runs). Table~\ref{tab:llm2} is generated by \texttt{eval/make\_tables.py}; raw data for the three
+public benchmarks are in \texttt{results\_qwen35/}, and only aggregate numbers are published for
+GreenNode. The fix rate depends strongly on the model: pooled over the four benchmarks, agentic
+reaches only 36--54\% depending on the mode (GLM rerun: 88--96\%, Table~\ref{tab:rerun}) and
+procedural 31--43\% (GLM: 80--92\%). The gate still filters: proposal precision rises from 36\%
+to 92\% (33/36) for agentic and from 35\% to 100\% (16/16) for procedural, and the share of wrong
+patches that get through drops from 100\% to 3\% (3/94) and 0\% (0/51); in exchange, false
+rejects are higher than with GLM (39\% and 30\%, versus 12--19\%). No-gate and gate do not
+differ in fix\% (pooled McNemar 21 vs.\ 22 and 11 vs.\ 8 discordant pairs, $p\ge0.65$).
+Gate+feedback beats gate when pooled for agentic (17 vs.\ 33 discordant pairs, $p=0.033$); the
+procedural direction is the same but not significant (5 vs.\ 14, $p=0.064$); per benchmark, only
+procedural on mini-claim reaches $p<0.05$ (0 vs.\ 6, $p=0.031$). However, unlike with GLM,
+retrying without feedback (gate+resample) gives an even higher agentic fix\% than gate+feedback
+(54 vs.\ 47\%; 23 vs.\ 13 discordant pairs, $p=0.13$), and feedback increases the wrong patches
+that get through on GreenNode (5/18), so the gain cannot be attributed to the \emph{content} of
+the feedback. The $p$-values are not corrected for multiple comparisons. In short, the filtering
+value of Gate~1 replicates on a model of a very different size, whereas the absolute fix\%, the
+false-reject rate and the benefit of the feedback content depend on the model; we have not
+tried another large model besides GLM.
+
+\begin{table}[t]\centering
+\caption{Second model \texttt{Qwen3.5-4B} (agentic: two repeated runs, procedural: one; the
+number in parentheses is the number of bugs). fix\% with Wilson 95\% CI; Prec., FA, FR as in
+Table~\ref{tab:results}; FA and FR given as count/denominator.}
+\label{tab:llm2}
+\setlength{\tabcolsep}{2pt}\scriptsize
+\begin{tabular}{@{}llcrrrcrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{\textbf{Agentic}} & \multicolumn{4}{c}{\textbf{Procedural}} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+\textbf{Benchmark} & \textbf{Mode} & fix\% [CI] & Prec. & FA & FR & fix\% [CI] & Prec. & FA & FR \\
+\midrule
+mini-claim (15) & no-gate & 57 [39;73] & 57 & 13/13 & 0/17 & 47 [25;70] & 47 & 8/8 & 0/7 \\
+ & gate & 60 [42;75] & 100 & 0/12 & 8/18 & 40 [20;64] & 100 & 0/9 & 1/6 \\
+ & gate+feedback & 77 [59;88] & 100 & 0/7 & 4/23 & 80 [55;93] & 100 & 0/3 & 4/12 \\
+ & gate+resample & 93 [79;98] & 100 & 0/2 & 8/28 & 67 [42;85] & 100 & 0/5 & 3/10 \\
+\midrule
+QuixBugs (29) & no-gate & 48 [36;61] & 48 & 30/30 & 0/28 & 45 [28;62] & 45 & 16/16 & 0/13 \\
+ & gate & 41 [30;54] & 94 & 1/34 & 9/24 & 38 [23;56] & 100 & 0/18 & 4/11 \\
+ & gate+feedback & 48 [36;61] & 96 & 1/30 & 6/28 & 52 [34;69] & 100 & 0/14 & 5/15 \\
+ & gate+resample & 57 [44;69] & 92 & 2/25 & 9/33 & 45 [28;62] & 85 & 2/16 & 2/13 \\
+\midrule
+BugsInPy (16) & no-gate & 9 [3;24] & 9 & 29/29 & 0/3 & 12 [3;36] & 12 & 14/14 & 0/2 \\
+ & gate & 16 [7;32] & 80 & 1/27 & 1/5 & 19 [7;43] & 100 & 0/13 & 1/3 \\
+ & gate+feedback & 28 [16;45] & 100 & 0/23 & 2/9 & 12 [3;36] & 100 & 0/14 & 0/2 \\
+ & gate+resample & 28 [16;45] & 100 & 0/23 & 2/9 & 19 [7;43] & 100 & 0/13 & 0/3 \\
+\midrule
+\rowcolor{black!6}GreenNode (14) & no-gate & 18 [8;36] & 18 & 23/23 & 0/5 & 29 [12;55] & 29 & 10/10 & 0/4 \\
+\rowcolor{black!6} & gate & 25 [13;43] & 80 & 1/21 & 3/7 & 21 [8;48] & 100 & 0/11 & 1/3 \\
+\rowcolor{black!6} & gate+feedback & 36 [21;54] & 38 & 5/18 & 7/10 & 21 [8;48] & 75 & 1/11 & 0/3 \\
+\rowcolor{black!6} & gate+resample & 36 [21;54] & 88 & 1/18 & 3/10 & 43 [21;67] & 71 & 2/8 & 1/6 \\
+\midrule
+\textbf{Pooled (74)} & no-gate & 36 [29;44] & 36 & 95/95 & 0/53 & 35 [25;46] & 35 & 48/48 & 0/26 \\
+ & gate & 36 [29;44] & 92 & 3/94 & 21/54 & 31 [22;42] & 100 & 0/51 & 7/23 \\
+ & gate+feedback & 47 [39;55] & 89 & 6/78 & 19/70 & 43 [33;55] & 96 & 1/42 & 9/32 \\
+ & gate+resample & 54 [46;62] & 95 & 3/68 & 22/80 & 43 [33;55] & 87 & 4/42 & 6/32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Threats to Validity}\label{sec:threats}
 \emph{Fixed scoring bug.} Table~\ref{tab:oldnew} places the agentic fix\% from the version
 submitted on 14~Dec. next to the re-scored numbers on the same runs. The differences are
@@ -700,7 +799,8 @@ public repository that may already be in the training data, and the BugsInPy iss
 descriptions mention the names of the buggy functions (\texttt{match\_str},
 \texttt{str\_to\_int}, \texttt{urljoin}, \ldots), so the BugsInPy fix\% may be optimistic; the
 mini-claim bugs were seeded by the team and are therefore easier than naturally occurring
-production bugs; all results use a single model; and the pilot participants are colleagues at
+production bugs; the main results use a single model (the second model in \S\ref{sec:llm2} is
+only a small one); and the pilot participants are colleagues at
 the company, so there is a risk of self-report bias. The scope of applicability is limited to
 deterministic logic bugs that can be reproduced with offline tests.
 
@@ -727,11 +827,13 @@ fixed it and re-run the scoring (Section~\ref{sec:threats}).
 
 Compared with repository-level repair agents~\cite{yang2024sweagent,xia2025agentless},
 FixAssist does not compete on resolution rate but adds a layer of evidence placed in front of
-the reviewer; compared with traditional impact analysis, Gate~2 is one of the few cases that
-attach call-site analysis to an acceptance gate for \emph{bug-fix} patches and measure
-precision/recall against ground-truth labels --- something the original
-paper~\cite{ripple2026} could not do because it lacked labels. Limitations were stated in
-\S\ref{sec:exp}: small sample sizes, a single model, seeded bugs, and internal evaluators; the
+the reviewer; compared with traditional impact analysis, within the scope of our search of 16~Dec.~2026 (21
+papers retained) and the 66 systems of the survey~\cite{survey2026}, we found no other work that
+attaches call-site analysis to an acceptance gate for \emph{bug-fix} patches
+(Table~\ref{tab:relcmp}); this statement is limited to that search, not to the literature as a
+whole. Gate~2 also measures precision/recall against ground-truth labels --- something the
+original paper~\cite{ripple2026} could not do because it lacked labels. Limitations were stated
+in \S\ref{sec:exp}: small sample sizes, a single main model, seeded bugs, and internal evaluators; the
 rate at which wrong patches get through increases when feedback is enabled (on small
 denominators), a trade-off that would require tightening the thresholds if more automation is
 desired later.
@@ -749,7 +851,8 @@ test in 80\% of cases. The core contribution is to place the acceptance decision
 program analysis instead of trusting the LLM: every claim about a patch is a hypothesis that can
 be refuted by execution. Future work: extending the Gate~2 ground truth to real API-changing
 commits; a pilot with at least six independent reviewers; triggering via GitLab webhooks with
-fallback polling; and checking the degree of model dependence with a second LLM.
+fallback polling; and trying other large models besides GLM (this version only adds
+Qwen3.5-4B, \S\ref{sec:llm2}).
 
 \subsubsection*{Author Contributions (CRediT) and AI-Use Statement.}
 Contributions to the system and the research (for the assignment of writing each section of the
@@ -757,7 +860,7 @@ report, see Appendix A of the full report). Bui Minh Duc: lead, architecture, wr
 introduction and conclusion. Truong Thanh Hung: background, related work. Phan Trong Cuong:
 agentic engine. Nguyen Thanh Tung: Gate~1. Nguyen Quang Minh: Gate~2, CI integration. Pham Gia
 Khanh: experiments, analysis. Nguyen Thi Hue: current-state survey, user evaluation. The GLM-5.3
-model is the object of study. The team used the coding assistant Claude Code (Anthropic) to
+and Qwen3.5-4B models are the objects of study. The team used the coding assistant Claude Code (Anthropic) to
 write code, write tests, review pull requests and proofread text; every change was re-read by
 the responsible member before merging. The RQ1--RQ3 measurement runs were launched by the team
 lead using scripts; all tables were generated with \texttt{eval/make\_tables.py} from the result
@@ -777,5 +880,8 @@ team, which takes responsibility for them.
 \bibitem{zhang2024autocoderover} Y. Zhang, H. Ruan, Z. Fan, and A. Roychoudhury, ``AutoCodeRover: Autonomous Program Improvement,'' in \textit{Proc. ISSTA}, 2024, pp. 1592--1604.
 \bibitem{xia2024chatrepair} C. S. Xia and L. Zhang, ``Automated Program Repair via Conversation,'' in \textit{Proc. ISSTA}, 2024, pp. 819--831.
 \bibitem{xia2025agentless} C. S. Xia, Y. Deng, S. Dunn, and L. Zhang, ``Demystifying LLM-based Software Engineering Agents,'' \textit{Proc. ACM Softw. Eng.}, vol. 2, no. FSE, pp. 801--824, 2025.
+\bibitem{bouzenia2025repairagent} I. Bouzenia, P. Devanbu, and M. Pradel, ``RepairAgent: An Autonomous, LLM-Based Agent for Program Repair,'' in \textit{Proc. ICSE}, 2025.
+\bibitem{mundler2024swtbench} N. M\"undler \textit{et al.}, ``SWT-Bench: Testing and Validating Real-World Bug-Fixes with Code Agents,'' in \textit{Proc. NeurIPS}, 2024.
+\bibitem{marginean2019sapfix} A. Marginean \textit{et al.}, ``SapFix: Automated End-to-End Repair at Scale,'' in \textit{Proc. ICSE-SEIP}, 2019, pp. 269--278.
 \end{thebibliography}
 \end{document}

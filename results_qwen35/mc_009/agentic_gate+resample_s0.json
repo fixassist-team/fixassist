@@ -1,0 +1,154 @@
+{
+  "bug_id": "mc_009",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_009",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex b89599e..e57bfb5 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -45,7 +45,7 @@ def load_claim(d: dict) -> Claim:\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\") or [],\n     )\n \n \n",
+    "test_code": "import pytest\nfrom mini_claim.claims import load_claim\n\n# Test that demonstrates the bug: two separate calls with missing diagnoses\n# should NOT share the same diagnoses list\ndef test_no_shared_diagnoses_between_calls():\n    \"\"\"\n    Bug: When diagnoses key is missing or None, the original code uses _NO_DX\n    which is a shared list. This causes diagnoses from one claim to leak to another.\n    \n    Expected: Each call should get its own empty list.\n    \"\"\"\n    # First call with missing diagnoses key\n    claim1 = load_claim({\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\"})\n    \n    # Second call with missing diagnoses key\n    claim2 = load_claim({\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\"})\n    \n    # The bug: claim2.diagnoses would be the same list as claim1.diagnoses (both _NO_DX)\n    # The fix: each should get a fresh empty list\n    \n    # Add a diagnosis to claim1\n    claim1.diagnoses.append(\"TEST_DX\")\n    \n    # After fix: claim2 should NOT have this diagnosis\n    # After bug: claim2.diagnoses == claim1.diagnoses\n    assert claim2.diagnoses == [], f\"Bug: claim2 leaked diagnoses from claim1: {claim2.diagnoses}\"",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -45,7 +45,7 @@ def load_claim(d: dict) -> Claim:\n         policy_id=d[\"policy_id\"],\n         facility_id=d[\"facility_id\"],\n         items=[_load_item(it) for it in d.get(\"items\", [])],\n-        diagnoses=d.get(\"diagnoses\", _NO_DX),\n+        diagnoses=d.get(\"diagnoses\") or [],\n     )\n \n \n def add_diagnosis(claim: Claim, code: str) -> None:\n```",
+    "attempt": 1,
+    "tokens": 202043,
+    "tool_calls": 31
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": " ____________________\n\n    def test_no_shared_diagnoses_between_calls():\n        \"\"\"\n        Bug: When diagnoses key is missing or None, the original code uses _NO_DX\n        which is a shared list. This causes diagnoses from one claim to leak to another.\n    \n        Expected: Each call should get its own empty list.\n        \"\"\"\n        # First call with missing diagnoses key\n        claim1 = load_claim({\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\"})\n    \n        # Second call with missing diagnoses key\n        claim2 = load_claim({\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\"})\n    \n        # The bug: claim2.diagnoses would be the same list as claim1.diagnoses (both _NO_DX)\n        # The fix: each should get a fresh empty list\n    \n        # Add a diagnosis to claim1\n        claim1.diagnoses.append(\"TEST_DX\")\n    \n        # After fix: claim2 should NOT have this diagnosis\n        # After bug: claim2.diagnoses == claim1.diagnoses\n>       assert claim2.diagnoses == [], f\"Bug: claim2 leaked diagnoses from claim1: {claim2.diagnoses}\"\nE       AssertionError: Bug: claim2 leaked diagnoses from claim1: ['TEST_DX']\nE       assert ['TEST_DX'] == []\nE         \nE         Left contains one more item: 'TEST_DX'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_no_shared_diagnoses_between_calls - Asse...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.56,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 819.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.claims import load_claim\n\n# Test that demonstrates the bug: two separate calls with missing diagnoses\n# should NOT share the same diagnoses list\ndef test_no_shared_diagnoses_between_calls():\n    \"\"\"\n    Bug: When diagnoses key is missing or None, the original code uses _NO_DX\n    which is a shared list. This causes diagnoses from one claim to leak to another.\n    \n    Expected: Each call should get its own empty list.\n    \"\"\"\n    # First call with missing diagnoses key\n    claim1 = load_claim({\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\"})\n    \n    # Second call with missing diagnoses key\n    claim2 = load_claim({\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\"})\n    \n    # The bug: claim2.diagnoses would be the same list as claim1.diagnoses (both _NO_DX)\n    # The fix: each should get a fresh empty list\n    \n    # Add a diagnosis to claim1\n    claim1.diagnoses.append(\"TEST_DX\")\n    \n    # After fix: claim2 should NOT have this diagnosis\n    # After bug: claim2.diagnoses == claim1.diagnoses\n    assert claim2.diagnoses == [], f\"Bug: claim2 leaked diagnoses from claim1: {claim2.diagnoses}\"",
+      "rationale": "Reproduces the bug where missing diagnoses key causes shared reference to _NO_DX list, leading to cross-contamination between claims.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "calls ____________________\n\n    def test_no_shared_diagnoses_between_calls():\n        \"\"\"\n        Bug: When diagnoses key is missing or None, the original code uses _NO_DX\n        which is a shared list. This causes diagnoses from one claim to leak to another.\n    \n        Expected: Each call should get its own empty list.\n        \"\"\"\n        # First call with missing diagnoses key\n        claim1 = load_claim({\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\"})\n    \n        # Second call with missing diagnoses key\n        claim2 = load_claim({\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\"})\n    \n        # The bug: claim2.diagnoses would be the same list as claim1.diagnoses (both _NO_DX)\n        # The fix: each should get a fresh empty list\n    \n        # Add a diagnosis to claim1\n        claim1.diagnoses.append(\"TEST_DX\")\n    \n        # After fix: claim2 should NOT have this diagnosis\n        # After bug: claim2.diagnoses == claim1.diagnoses\n>       assert claim2.diagnoses == [], f\"Bug: claim2 leaked diagnoses from claim1: {claim2.diagnoses}\"\nE       AssertionError: Bug: claim2 leaked diagnoses from claim1: ['TEST_DX']\nE       assert ['TEST_DX'] == []\nE         \nE         Left contains one more item: 'TEST_DX'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_no_shared_diagnoses_between_calls - Assertion...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.56,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.claims import load_claim\n\ndef test_diagnoses_independence_property():\n    \"\"\"\n    Property: Each call to load_claim with missing diagnoses should get\n    an independent empty list. Modifying one claim's diagnoses should never\n    affect another claim's diagnoses.\n    \n    This is a stronger check than repro because it verifies the invariant holds\n    for many different inputs, not just one specific scenario.\n    \"\"\"\n    # Test with various input patterns\n    test_cases = [\n        {\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\"},  # missing key\n        {\"claim_id\": \"C2\", \"policy_id\": \"P2\", \"facility_id\": \"F2\"},  # missing key\n        {\"claim_id\": \"C3\", \"policy_id\": \"P3\", \"facility_id\": \"F3\"},  # missing key\n        {\"claim_id\": \"C4\", \"policy_id\": \"P4\", \"facility_id\": \"F4\", \"diagnoses\": [\"DX1\"]},  # has diagnoses\n    ]\n    \n    # Generate multiple claims\n    claims = [load_claim(tc) for tc in test_cases]\n    \n    # Verify each claim has its own independent diagnoses list\n    for i, claim in enumerate(claims):\n        # Each claim should have its own list object\n        assert claim.diagnoses is not None, f\"Claim {i} has None diagnoses\"\n        \n        # Test independence: modify claim i and verify others are unaffected\n        for j, other in enumerate(claims):\n            if i != j:\n                # Save original\n                original = other.diagnoses.copy()\n                # Modify claim i\n                claim.diagnoses.append(f\"MODIFIED_{i}\")\n                # Verify other is unchanged\n                assert other.diagnoses == original, f\"Claim {j} was affected by modifying claim {i}\"\n                # Restore\n                other.diagnoses = original\n    \n    # Verify claims with diagnoses have them preserved\n    assert claims[3].diagnoses == [\"DX1\"], \"Claims with diagnoses should preserve them\"\n    \n    # Verify claims without diagnoses have empty lists\n    for i in range(3):\n        assert claims[i].diagnoses == [], f\"Claim {i} should have empty diagnoses\"",
+      "rationale": "Generalize check: verifies that each load_claim call gets an independent diagnoses list, preventing cross-contamination between claims. Uses property-based testing over multiple inputs.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "olicy_id\": \"P3\", \"facility_id\": \"F3\"},  # missing key\n            {\"claim_id\": \"C4\", \"policy_id\": \"P4\", \"facility_id\": \"F4\", \"diagnoses\": [\"DX1\"]},  # has diagnoses\n        ]\n    \n        # Generate multiple claims\n        claims = [load_claim(tc) for tc in test_cases]\n    \n        # Verify each claim has its own independent diagnoses list\n        for i, claim in enumerate(claims):\n            # Each claim should have its own list object\n            assert claim.diagnoses is not None, f\"Claim {i} has None diagnoses\"\n    \n            # Test independence: modify claim i and verify others are unaffected\n            for j, other in enumerate(claims):\n                if i != j:\n                    # Save original\n                    original = other.diagnoses.copy()\n                    # Modify claim i\n                    claim.diagnoses.append(f\"MODIFIED_{i}\")\n                    # Verify other is unchanged\n>                   assert other.diagnoses == original, f\"Claim {j} was affected by modifying claim {i}\"\nE                   AssertionError: Claim 1 was affected by modifying claim 0\nE                   assert ['MODIFIED_0'] == []\nE                     \nE                     Left contains one more item: 'MODIFIED_0'\nE                     Use -v to get more diff\n\ntest_fa_check_1.py:37: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_diagnoses_independence_property - AssertionEr...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "ms\n        claims = [load_claim(tc) for tc in test_cases]\n    \n        # Verify each claim has its own independent diagnoses list\n        for i, claim in enumerate(claims):\n            # Each claim should have its own list object\n            assert claim.diagnoses is not None, f\"Claim {i} has None diagnoses\"\n    \n            # Test independence: modify claim i and verify others are unaffected\n            for j, other in enumerate(claims):\n                if i != j:\n                    # Save original\n                    original = other.diagnoses.copy()\n                    # Modify claim i\n                    claim.diagnoses.append(f\"MODIFIED_{i}\")\n                    # Verify other is unchanged\n                    assert other.diagnoses == original, f\"Claim {j} was affected by modifying claim {i}\"\n                    # Restore\n                    other.diagnoses = original\n    \n        # Verify claims with diagnoses have them preserved\n>       assert claims[3].diagnoses == [\"DX1\"], \"Claims with diagnoses should preserve them\"\nE       AssertionError: Claims with diagnoses should preserve them\nE       assert ['DX1', 'MODI... 'MODIFIED_3'] == ['DX1']\nE         \nE         Left contains 3 more items, first extra item: 'MODIFIED_3'\nE         Use -v to get more diff\n\ntest_fa_check_1.py:42: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_diagnoses_independence_property - AssertionEr...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.claims import load_claim, LineItem\nfrom decimal import Decimal\nfrom datetime import date\n\n# Test that normal inputs (with diagnoses) work correctly\ndef test_load_claim_with_diagnoses():\n    \"\"\"\n    Preserve: When diagnoses are provided, they should be preserved correctly.\n    \"\"\"\n    RAW = {\n        \"claim_id\": \"C1\", \n        \"policy_id\": \"P1\", \n        \"facility_id\": \"BV-A01\", \n        \"diagnoses\": [\"J01\", \"J02\"],\n        \"items\": [\n            {\"code\": \"KB01\", \"description\": \"Khám bệnh\", \"amount\": \"300.000\", \"service_date\": \"2026-03-03\"},\n            {\"code\": \"XN02\", \"description\": \"Xét nghiệm máu\", \"amount\": \"1.250.000\", \"service_date\": \"2026-03-03\"}\n        ]\n    }\n    \n    c = load_claim(RAW)\n    assert c.claim_id == \"C1\"\n    assert c.facility_id == \"BV-A01\"\n    assert c.diagnoses == [\"J01\", \"J02\"], f\"Expected ['J01', 'J02'], got {c.diagnoses}\"\n    assert len(c.items) == 2\n    assert c.items[0].amount == Decimal(\"300000\")\n    assert c.items[1].amount == Decimal(\"1250000\")\n\n# Test that empty items work\ndef test_load_claim_with_empty_items():\n    \"\"\"\n    Preserve: Claims with empty items list should work correctly.\n    \"\"\"\n    c = load_claim({\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"F1\", \"items\": []})\n    assert c.items == []\n    assert c.diagnoses == []\n\n# Test that items with diagnoses work\ndef test_load_claim_items_with_diagnoses():\n    \"\"\"\n    Preserve: Claims with both items and diagnoses should work correctly.\n    \"\"\"\n    c = load_claim({\n        \"claim_id\": \"C1\",\n        \"policy_id\": \"P1\",\n        \"facility_id\": \"F1\",\n        \"diagnoses\": [\"DX1\", \"DX2\"],\n        \"items\": [\n            {\"code\": \"KB01\", \"description\": \"Khám\", \"amount\": \"100.000\", \"service_date\": \"2026-01-01\"}\n        ]\n    })\n    assert c.diagnoses == [\"DX1\", \"DX2\"]\n    assert len(c.items) == 1",
+      "rationale": "Preserve checks: Verify that normal inputs with diagnoses, empty items, and combined inputs work correctly after the fix.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom mini_claim.claims import load_claim, total_cost\nfrom decimal import Decimal\n\n# Test from tests/test_claims.py: test_load_claim\nRAW = {\"claim_id\": \"C1\", \"policy_id\": \"P1\", \"facility_id\": \"BV-A01\", \"diagnoses\": [\"J01\"],\n       \"items\": [{\"code\": \"KB01\", \"description\": \"Khám bệnh\", \"amount\": \"300.000\", \"service_date\": \"2026-03-03\"},\n                 {\"code\": \"XN02\", \"description\": \"Xét nghiệm máu\", \"amount\": \"1.250.000\", \"service_date\": \"2026-03-03\"}]}\n\ndef test_caller_load_claim_basic():\n    \"\"\"\n    Caller: Verify load_claim works as called in tests/test_claims.py line 12\n    \"\"\"\n    c = load_claim(RAW)\n    assert c.claim_id == \"C1\" and c.facility_id == \"BV-A01\"\n    assert [it.amount for it in c.items] == [Decimal(\"300000\"), Decimal(\"1250000\")]\n\n# Test from tests/test_claims.py: test_total_cost\ndef test_caller_total_cost():\n    \"\"\"\n    Caller: Verify total_cost works with load_claim as called in tests/test_claims.py line 24\n    \"\"\"\n    assert total_cost(load_claim(RAW).items) == Decimal(\"1550000\")\n    assert total_cost([]) == Decimal(\"0\")",
+      "rationale": "Caller checks: Verify that existing call sites of load_claim (in tests/test_claims.py) still work correctly after the fix.",
+      "target": "load_claim",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

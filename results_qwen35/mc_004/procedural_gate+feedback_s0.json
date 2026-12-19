@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_004",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom datetime import date\nfrom mini_claim.policy import load_policy, Policy\n\ndef test_policy_coverage_includes_end_date():\n    \"\"\"\n    Mô tả lỗi: Khám ngày 31/12/2026 bị từ chối dù hợp đồng có hiệu lực đến hết 31/12/2026.\n    Logic hiện tại: is_within_coverage(start, end, service_date) dùng điều kiện start <= service_date < end.\n    Điều này loại trừ ngày cuối cùng (end).\n    \"\"\"\n    policy_dict = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": []\n    }\n    policy = load_policy(policy_dict)\n    \n    # Thử nghiệm ngày cuối cùng của hợp đồng (31/12/2026)\n    service_date = date(2026, 12, 31)\n    \n    # Kỳ vọng: Hợp đồng phải bao phủ ngày cuối cùng\n    assert policy.covers(service_date) == True, f\"Policy should cover end date {service_date}, but got {policy.covers(service_date)}\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom datetime import date\nfrom mini_claim.policy import load_policy, Policy\n\ndef test_policy_coverage_includes_end_date():\n    \"\"\"\n    Mô tả lỗi: Khám ngày 31/12/2026 bị từ chối dù hợp đồng có hiệu lực đến hết 31/12/2026.\n    Logic hiện tại: is_within_coverage(start, end, service_date) dùng điều kiện start <= service_date < end.\n    Điều này loại trừ ngày cuối cùng (end).\n    \"\"\"\n    policy_dict = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": []\n    }\n    policy = load_policy(policy_dict)\n    \n    # Thử nghiệm ngày cuối cùng của hợp đồng (31/12/2026)\n    service_date = date(2026, 12, 31)\n    \n    # Kỳ vọng: Hợp đồng phải bao phủ ngày cuối cùng\n    assert policy.covers(service_date) == True, f\"Policy should cover end date {service_date}, but got {policy.covers(service_date)}\"\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -18,7 +18,7 @@ def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n```",
+    "attempt": 3,
+    "tokens": 6217,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "y 31/12/2026 bị từ chối dù hợp đồng có hiệu lực đến hết 31/12/2026.\n        Logic hiện tại: is_within_coverage(start, end, service_date) dùng điều kiện start <= service_date < end.\n        Điều này loại trừ ngày cuối cùng (end).\n        \"\"\"\n        policy_dict = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"1000000\",\n            \"copay_percent\": \"10\",\n            \"excluded_services\": []\n        }\n        policy = load_policy(policy_dict)\n    \n        # Thử nghiệm ngày cuối cùng của hợp đồng (31/12/2026)\n        service_date = date(2026, 12, 31)\n    \n        # Kỳ vọng: Hợp đồng phải bao phủ ngày cuối cùng\n>       assert policy.covers(service_date) == True, f\"Policy should cover end date {service_date}, but got {policy.covers(service_date)}\"\nE       AssertionError: Policy should cover end date 2026-12-31, but got False\nE       assert False == True\nE        +  where False = covers(datetime.date(2026, 12, 31))\nE        +    where covers = Policy(policy_id='POL-001', holder='John Doe', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('1000000'), copay_percent=Decimal('10'), excluded_services=[]).covers\n\ntest_fixassist_agent.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_policy_coverage_includes_end_date - Asse...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 33.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,166 @@
+{
+  "bug_id": "qb_bucketsort",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_bucketsort",
+    "diff": "diff --git a/qbugs/bucketsort.py b/qbugs/bucketsort.py\nindex 620e64e..b3f453a 100644\n--- a/qbugs/bucketsort.py\n+++ b/qbugs/bucketsort.py\n@@ -4,7 +4,7 @@ def bucketsort(arr, k):\n         counts[x] += 1\n \n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n \n     return sorted_arr\n",
+    "test_code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_bug():\n    # Test case that demonstrates the bug\n    # arr = [1, 0, 1, 0] with k=2\n    # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n    # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n    # which gives [0, 2] instead of [0, 0, 1, 1]\n    arr = [1, 0, 1, 0]\n    k = 2\n    result = bucketsort(arr, k)\n    expected = [0, 0, 1, 1]\n    assert result == expected, f\"Expected {expected}, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/bucketsort.py\n+++ b/qbugs/bucketsort.py\n@@ -1,11 +1,11 @@\n def bucketsort(arr, k):\n     counts = [0] * k\n     for x in arr:\n         counts[x] += 1\n \n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n \n     return sorted_arr\n```",
+    "attempt": 1,
+    "tokens": 106319,
+    "tool_calls": 27
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_bucketsort_bug ______________________________\n\n    def test_bucketsort_bug():\n        # Test case that demonstrates the bug\n        # arr = [1, 0, 1, 0] with k=2\n        # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n        # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n        # which gives [0, 2] instead of [0, 0, 1, 1]\n        arr = [1, 0, 1, 0]\n        k = 2\n        result = bucketsort(arr, k)\n        expected = [0, 0, 1, 1]\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [0, 0, 1, 1], got [0, 2]\nE       assert [0, 2] == [0, 0, 1, 1]\nE         \nE         At index 1 diff: 2 != 0\nE         Right contains 2 more items, first extra item: 1\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_bucketsort_bug - AssertionError: Expecte...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 141.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_bug():\n    # Test case that demonstrates the bug\n    # arr = [1, 0, 1, 0] with k=2\n    # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n    # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n    # which gives [0, 2] instead of [0, 0, 1, 1]\n    arr = [1, 0, 1, 0]\n    k = 2\n    result = bucketsort(arr, k)\n    expected = [0, 0, 1, 1]\n    assert result == expected, f\"Expected {expected}, got {result}\"",
+      "rationale": "Reproduces the bug where bucketsort iterates over arr instead of counts, producing wrong output.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_bucketsort_bug ______________________________\n\n    def test_bucketsort_bug():\n        # Test case that demonstrates the bug\n        # arr = [1, 0, 1, 0] with k=2\n        # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n        # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n        # which gives [0, 2] instead of [0, 0, 1, 1]\n        arr = [1, 0, 1, 0]\n        k = 2\n        result = bucketsort(arr, k)\n        expected = [0, 0, 1, 1]\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [0, 0, 1, 1], got [0, 2]\nE       assert [0, 2] == [0, 0, 1, 1]\nE         \nE         At index 1 diff: 2 != 0\nE         Right contains 2 more items, first extra item: 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_bucketsort_bug - AssertionError: Expected [0,...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_generalize():\n    \"\"\"\n    Generalize check: bucketsort must return a sorted permutation of the input.\n    This invariant must hold for ANY correct implementation, not just the specific bug case.\n    \"\"\"\n    test_cases = [\n        # Empty list\n        ([], 1),\n        # Single element\n        ([0], 1),\n        # All same elements\n        ([1, 1, 1], 2),\n        # Duplicates\n        ([0, 0, 1, 1, 2, 2], 3),\n        # Reverse sorted\n        ([3, 2, 1, 0], 4),\n        # Mixed\n        ([1, 2, 0, 3, 1, 2], 4),\n        # Boundary values\n        ([0, 1], 2),\n        # More elements\n        ([0, 1, 2], 3),\n    ]\n    \n    for arr, k in test_cases:\n        result = bucketsort(arr, k)\n        \n        # Invariant 1: result is a permutation of arr (same elements, same counts)\n        assert sorted(result) == sorted(arr), f\"Permutation invariant failed for {arr}\"\n        \n        # Invariant 2: result is sorted\n        assert result == sorted(result), f\"Sorted invariant failed for {arr}, got {result}\"\n        \n        # Invariant 3: length is preserved\n        assert len(result) == len(arr), f\"Length invariant failed for {arr}\"",
+      "rationale": "Verifies that bucketsort returns a sorted permutation of the input for various test cases. This invariant must hold for any correct implementation and prevents overfitting patches.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "===================\n__________________________ test_bucketsort_generalize __________________________\n\n    def test_bucketsort_generalize():\n        \"\"\"\n        Generalize check: bucketsort must return a sorted permutation of the input.\n        This invariant must hold for ANY correct implementation, not just the specific bug case.\n        \"\"\"\n        test_cases = [\n            # Empty list\n            ([], 1),\n            # Single element\n            ([0], 1),\n            # All same elements\n            ([1, 1, 1], 2),\n            # Duplicates\n            ([0, 0, 1, 1, 2, 2], 3),\n            # Reverse sorted\n            ([3, 2, 1, 0], 4),\n            # Mixed\n            ([1, 2, 0, 3, 1, 2], 4),\n            # Boundary values\n            ([0, 1], 2),\n            # More elements\n            ([0, 1, 2], 3),\n        ]\n    \n        for arr, k in test_cases:\n            result = bucketsort(arr, k)\n    \n            # Invariant 1: result is a permutation of arr (same elements, same counts)\n>           assert sorted(result) == sorted(arr), f\"Permutation invariant failed for {arr}\"\nE           AssertionError: Permutation invariant failed for [0]\nE           assert [] == [0]\nE             \nE             Right contains one more item: 0\nE             Use -v to get more diff\n\ntest_fa_check_1.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_bucketsort_generalize - AssertionError: Permu...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_preserve():\n    \"\"\"\n    Preserve check: Verify that bucketsort works correctly on normal inputs\n    that should not be affected by the bug.\n    \"\"\"\n    # Normal inputs that should work correctly\n    test_cases = [\n        # Already sorted\n        ([1, 2, 3, 4, 5], 6),\n        # Single element\n        ([42], 100),\n        # Two elements\n        ([1, 2], 3),\n        # All zeros\n        ([0, 0, 0], 1),\n        # All same non-zero\n        ([5, 5, 5], 6),\n        # Increasing sequence\n        ([0, 1, 2, 3, 4, 5], 6),\n        # Decreasing sequence\n        ([5, 4, 3, 2, 1, 0], 6),\n    ]\n    \n    for arr, k in test_cases:\n        result = bucketsort(arr, k)\n        expected = sorted(arr)\n        assert result == expected, f\"For {arr}, expected {expected}, got {result}\"",
+      "rationale": "Verifies that bucketsort produces correct output on normal inputs after the fix.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "tsort_preserve ___________________________\n\n    def test_bucketsort_preserve():\n        \"\"\"\n        Preserve check: Verify that bucketsort works correctly on normal inputs\n        that should not be affected by the bug.\n        \"\"\"\n        # Normal inputs that should work correctly\n        test_cases = [\n            # Already sorted\n            ([1, 2, 3, 4, 5], 6),\n            # Single element\n            ([42], 100),\n            # Two elements\n            ([1, 2], 3),\n            # All zeros\n            ([0, 0, 0], 1),\n            # All same non-zero\n            ([5, 5, 5], 6),\n            # Increasing sequence\n            ([0, 1, 2, 3, 4, 5], 6),\n            # Decreasing sequence\n            ([5, 4, 3, 2, 1, 0], 6),\n        ]\n    \n        for arr, k in test_cases:\n            result = bucketsort(arr, k)\n            expected = sorted(arr)\n>           assert result == expected, f\"For {arr}, expected {expected}, got {result}\"\nE           AssertionError: For [1, 2, 3, 4, 5], expected [1, 2, 3, 4, 5], got [0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4]\nE           assert [0, 1, 1, 2, 2, 2, ...] == [1, 2, 3, 4, 5]\nE             \nE             At index 0 diff: 0 != 1\nE             Left contains 10 more items, first extra item: 2\nE             Use -v to get more diff\n\ntest_fa_check_2.py:30: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_bucketsort_preserve - AssertionError: For [1,...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nontains 10 more items, first extra item: 2\nE             Use -v to get more diff\n\ntest_fa_check_2.py:30: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_bucketsort_preserve - AssertionError: For [1,...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_caller():\n    \"\"\"\n    Caller check: Verify that bucketsort can be called and used in typical scenarios.\n    This ensures the function signature and basic usage pattern is preserved.\n    \"\"\"\n    # Typical usage pattern\n    data = [3, 1, 4, 1, 5, 9, 2, 6]\n    k = 10\n    \n    result = bucketsort(data, k)\n    \n    # Verify it returns a list\n    assert isinstance(result, list), \"bucketsort should return a list\"\n    \n    # Verify it's sorted\n    assert result == sorted(result), \"Result should be sorted\"\n    \n    # Verify length is preserved\n    assert len(result) == len(data), \"Length should be preserved\"\n    \n    # Verify all elements are in the valid range\n    for x in result:\n        assert 0 <= x < k, f\"Element {x} is out of range [0, {k})\"",
+      "rationale": "Verifies that bucketsort works correctly in typical usage scenarios after the fix.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_bucketsort_caller ____________________________\n\n    def test_bucketsort_caller():\n        \"\"\"\n        Caller check: Verify that bucketsort can be called and used in typical scenarios.\n        This ensures the function signature and basic usage pattern is preserved.\n        \"\"\"\n        # Typical usage pattern\n        data = [3, 1, 4, 1, 5, 9, 2, 6]\n        k = 10\n    \n        result = bucketsort(data, k)\n    \n        # Verify it returns a list\n        assert isinstance(result, list), \"bucketsort should return a list\"\n    \n        # Verify it's sorted\n        assert result == sorted(result), \"Result should be sorted\"\n    \n        # Verify length is preserved\n>       assert len(result) == len(data), \"Length should be preserved\"\nE       AssertionError: Length should be preserved\nE       assert 31 == 8\nE        +  where 31 = len([0, 0, 0, 1, 2, 2, ...])\nE        +  and   8 = len([3, 1, 4, 1, 5, 9, ...])\n\ntest_fa_check_3.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_bucketsort_caller - AssertionError: Length sh...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n len([0, 0, 0, 1, 2, 2, ...])\nE        +  and   8 = len([3, 1, 4, 1, 5, 9, ...])\n\ntest_fa_check_3.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_bucketsort_caller - AssertionError: Length sh...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.bucketsort import bucketsort\n\ndef test_bucketsort_bug():\n    # Test case that demonstrates the bug\n    # arr = [1, 0, 1, 0] with k=2\n    # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n    # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n    # which gives [0, 2] instead of [0, 0, 1, 1]\n    arr = [1, 0, 1, 0]\n    k = 2\n    result = bucketsort(arr, k)\n    expected = [0, 0, 1, 1]\n    assert result == expected, f\"Expected {expected}, got {result}\"",
+      "rationale": "Reproduces the bug where bucketsort iterates over arr instead of counts, producing wrong output.",
+      "target": "bucketsort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_bucketsort_bug ______________________________\n\n    def test_bucketsort_bug():\n        # Test case that demonstrates the bug\n        # arr = [1, 0, 1, 0] with k=2\n        # Expected: [0, 0, 1, 1] (two 0s, two 1s in sorted order)\n        # Bug: iterates over arr instead of counts, so it uses indices 0,1,0,1 from arr\n        # which gives [0, 2] instead of [0, 0, 1, 1]\n        arr = [1, 0, 1, 0]\n        k = 2\n        result = bucketsort(arr, k)\n        expected = [0, 0, 1, 1]\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [0, 0, 1, 1], got [0, 2]\nE       assert [0, 2] == [0, 0, 1, 1]\nE         \nE         At index 1 diff: 2 != 0\nE         Right contains 2 more items, first extra item: 1\nE         Use -v to get more diff\n\ntest_fa_check_4.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_bucketsort_bug - AssertionError: Expected [0,...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

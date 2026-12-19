@@ -1,0 +1,105 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..546075a 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -1,14 +1,13 @@\n def lcs_length(s, t):\n-    from collections import Counter\n+    m, n = len(s), len(t)\n+    dp = [[0] * (n + 1) for _ in range(m + 1)]\n \n-    dp = Counter()\n+    for i in range(1, m + 1):\n+        for j in range(1, n + 1):\n+            if s[i - 1] == t[j - 1]:\n+                dp[i][j] = dp[i - 1][j - 1] + 1\n \n-    for i in range(len(s)):\n-        for j in range(len(t)):\n-            if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n-\n-    return max(dp.values()) if dp else 0\n+    return max(max(row) for row in dp)\n \n \n \n",
+    "test_code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.lcs_length import lcs_length\n\ndef test_lcs_length_basic():\n    # Test case: 'witch' and 'sandwich' - expected 2 (common substring \"ch\")\n    result = lcs_length('witch', 'sandwich')\n    assert result == 2, f\"Expected 2, got {result}\"\n\ndef test_lcs_length_meow():\n    # Test case: 'meow' and 'homeowner' - expected 4 (common substring \"meow\")\n    result = lcs_length('meow', 'homeowner')\n    assert result == 4, f\"Expected 4, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -1,12 +1,14 @@\n def lcs_length(s, t):\n-    from collections import Counter\n-\n-    dp = Counter()\n-\n-    for i in range(len(s)):\n-        for j in range(len(t)):\n-            if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n-\n-    return max(dp.values()) if dp else 0\n+    m, n = len(s), len(t)\n+    dp = [[0] * (n + 1) for _ in range(m + 1)]\n+\n+    for i in range(1, m + 1):\n+        for j in range(1, n + 1):\n+            if s[i - 1] == t[j - 1]:\n+                dp[i][j] = dp[i - 1][j - 1] + 1\n+\n+    return max(max(row) for row in dp)\n```",
+    "attempt": 1,
+    "tokens": 165285,
+    "tool_calls": 34
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 138.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.lcs_length import lcs_length\n\ndef test_lcs_length_basic():\n    # Test case: 'witch' and 'sandwich' - expected 2 (common substring \"ch\")\n    result = lcs_length('witch', 'sandwich')\n    assert result == 2, f\"Expected 2, got {result}\"\n\ndef test_lcs_length_meow():\n    # Test case: 'meow' and 'homeowner' - expected 4 (common substring \"meow\")\n    result = lcs_length('meow', 'homeowner')\n    assert result == 4, f\"Expected 4, got {result}\"",
+      "rationale": "Reproduces the bug described: lcs_length returns wrong results on basic inputs. The function should return 2 for ('witch', 'sandwich') and 4 for ('meow', 'homeowner').",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n____________________________ test_lcs_length_basic _____________________________\n\n    def test_lcs_length_basic():\n        # Test case: 'witch' and 'sandwich' - expected 2 (common substring \"ch\")\n        result = lcs_length('witch', 'sandwich')\n>       assert result == 2, f\"Expected 2, got {result}\"\nE       AssertionError: Expected 2, got 1\nE       assert 1 == 2\n\ntest_fa_check_0.py:8: AssertionError\n_____________________________ test_lcs_length_meow _____________________________\n\n    def test_lcs_length_meow():\n        # Test case: 'meow' and 'homeowner' - expected 4 (common substring \"meow\")\n        result = lcs_length('meow', 'homeowner')\n>       assert result == 4, f\"Expected 4, got {result}\"\nE       AssertionError: Expected 4, got 1\nE       assert 1 == 4\n\ntest_fa_check_0.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_lcs_length_basic - AssertionError: Expected 2...\nFAILED test_fa_check_0.py::test_lcs_length_meow - AssertionError: Expected 4,...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.lcs_length import lcs_length\n\ndef brute_force_lcs_length(s, t):\n    \"\"\"Brute-force reference implementation for Longest Common Substring\"\"\"\n    m, n = len(s), len(t)\n    if m == 0 or n == 0:\n        return 0\n    \n    max_len = 0\n    for i in range(m):\n        for j in range(n):\n            if s[i] == t[j]:\n                # Found a match, check how long the substring is\n                length = 1\n                k = i + 1\n                while k < m and s[k] == t[j + length]:\n                    length += 1\n                    k += 1\n                max_len = max(max_len, length)\n    return max_len\n\ndef test_lcs_length_generalize():\n    \"\"\"Generalize check: verify lcs_length matches brute-force reference on many inputs\"\"\"\n    test_cases = [\n        ('witch', 'sandwich'),  # expected 2\n        ('meow', 'homeowner'),  # expected 4\n        ('', 'abc'),  # expected 0\n        ('abc', ''),  # expected 0\n        ('abc', 'abc'),  # expected 3\n        ('abc', 'def'),  # expected 0\n        ('aaa', 'aaa'),  # expected 3\n        ('abcde', 'cdeab'),  # expected 3\n        ('hello', 'world'),  # expected 0\n        ('hello', 'worldh'),  # expected 1\n        ('test', 'testing'),  # expected 3\n        ('abab', 'baba'),  # expected 2\n        ('aaaa', 'aa'),  # expected 2\n        ('ab', 'ab'),  # expected 2\n        ('a', 'a'),  # expected 1\n        ('a', 'b'),  # expected 0\n    ]\n    \n    for s, t in test_cases:\n        result = lcs_length(s, t)\n        expected = brute_force_lcs_length(s, t)\n        assert result == expected, f\"For ({s!r}, {t!r}): expected {expected}, got {result}\"",
+      "rationale": "Generalize check: verifies lcs_length returns correct Longest Common Substring length by comparing against a brute-force reference implementation on many diverse inputs. This prevents overfit patches that only work on specific examples.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "====================\n__________________________ test_lcs_length_generalize __________________________\n\n    def test_lcs_length_generalize():\n        \"\"\"Generalize check: verify lcs_length matches brute-force reference on many inputs\"\"\"\n        test_cases = [\n            ('witch', 'sandwich'),  # expected 2\n            ('meow', 'homeowner'),  # expected 4\n            ('', 'abc'),  # expected 0\n            ('abc', ''),  # expected 0\n            ('abc', 'abc'),  # expected 3\n            ('abc', 'def'),  # expected 0\n            ('aaa', 'aaa'),  # expected 3\n            ('abcde', 'cdeab'),  # expected 3\n            ('hello', 'world'),  # expected 0\n            ('hello', 'worldh'),  # expected 1\n            ('test', 'testing'),  # expected 3\n            ('abab', 'baba'),  # expected 2\n            ('aaaa', 'aa'),  # expected 2\n            ('ab', 'ab'),  # expected 2\n            ('a', 'a'),  # expected 1\n            ('a', 'b'),  # expected 0\n        ]\n    \n        for s, t in test_cases:\n            result = lcs_length(s, t)\n            expected = brute_force_lcs_length(s, t)\n>           assert result == expected, f\"For ({s!r}, {t!r}): expected {expected}, got {result}\"\nE           AssertionError: For ('witch', 'sandwich'): expected 2, got 1\nE           assert 1 == 2\n\ntest_fa_check_1.py:48: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_lcs_length_generalize - AssertionError: For (...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.lcs_length import lcs_length\n\ndef test_lcs_length_no_overlap():\n    \"\"\"Preserve: strings with no common characters should return 0\"\"\"\n    assert lcs_length('abc', 'def') == 0\n    assert lcs_length('xyz', 'uvw') == 0\n\ndef test_lcs_length_one_match():\n    \"\"\"Preserve: strings with exactly one matching character\"\"\"\n    assert lcs_length('abc', 'dbc') == 1  # 'b' matches\n    assert lcs_length('abc', 'bde') == 1  # 'b' matches",
+      "rationale": "Preserve check: verifies that lcs_length correctly handles edge cases with no overlap or single character matches. These cases should work correctly in both original and patched code.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.lcs_length import lcs_length\n\ndef test_lcs_length_no_overlap():\n    \"\"\"Preserve: strings with no common characters should return 0\"\"\"\n    assert lcs_length('abc', 'def') == 0\n    assert lcs_length('xyz', 'uvw') == 0\n\ndef test_lcs_length_one_match():\n    \"\"\"Preserve: strings with exactly one matching character\"\"\"\n    assert lcs_length('abc', 'dbc') == 1  # 'b' matches\n    assert lcs_length('abc', 'bde') == 1  # 'b' matches",
+      "rationale": "Preserve check: verifies that lcs_length correctly handles edge cases with no overlap or single character matches. These cases should work correctly in both original and patched code.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

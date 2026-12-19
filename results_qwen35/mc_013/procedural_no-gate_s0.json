@@ -1,0 +1,28 @@
+{
+  "bug_id": "mc_013",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..ae0eb2e 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\nfrom mini_claim.money import apply_copay, round_vnd\n\ndef test_compute_payout_decimal_unit_error():\n    \"\"\"Tái hiện lỗi TypeError khi tính tiền chi trả do truyền Decimal vào tham số unit của round_vnd.\"\"\"\n    # Tạo một policy hợp lệ\n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        is_service_excluded=lambda code: False\n    )\n    \n    # Tạo một claim đơn giản\n    claim = Claim(\n        facility_id=\"BV-X01\",\n        items=[\n            {\n                \"code\": \"SVC-001\",\n                \"service_date\": \"2023-06-15\",\n                \"cost\": Decimal(\"50000\")\n            }\n        ]\n    )\n    \n    # Gọi hàm tính toán - dự kiến sẽ throw TypeError vì round_vnd nhận Decimal thay vì int\n    with pytest.raises(TypeError, match=\"expected int, got Decimal\"):\n        compute_payout(claim, policy)\n",
+    "rationale": "### Phân tích lỗi\nMã nguồn hiện tại trong `mini_claim/eligibility.py` gọi hàm `round_vnd` từ `mini_claim.money`. Hàm `round_vnd` nhận tham số `unit` (kiểu `int`) và chuyển đổi nó sang `Decimal` bên trong. Tuy nhiên, hàm `apply_copay` trong `mini_claim/money.py` trả về kết quả là `Decimal`. Khi `compute_payout` gọi `round_vnd(min(after_copay, remaining))`, nó truyền một giá trị `Decimal` vào tham số `unit` (được định nghĩa là `int` trong signature hàm). Python không tự động chuyển đổi `Decimal` sang `int`, dẫn đến lỗi `TypeError: expected int, got Decimal`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\nfrom mini_claim.money import apply_copay, round_vnd\n\ndef test_compute_payout_decimal_unit_error():\n    \"\"\"Tái hiện lỗi TypeError khi tính tiền chi trả do truyền Decimal vào tham số unit của round_vnd.\"\"\"\n    # Tạo một policy hợp lệ\n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=Decimal(\"10\"),\n        annual_limit=Decimal(\"10000000\"),\n        is_service_excluded=lambda code: False\n    )\n    \n    # Tạo một claim đơn giản\n    claim = Claim(\n        facility_id=\"BV-X01\",\n        items=[\n            {\n                \"code\": \"SVC-001\",\n                \"service_date\": \"2023-06-15\",\n                \"cost\": Decimal(\"50000\")\n            }\n        ]\n    )\n    \n    # Gọi hàm tính toán - dự kiến sẽ throw TypeError vì round_vnd nhận Decimal thay vì int\n    with pytest.raises(TypeError, match=\"expected int, got Decimal\"):\n        compute_payout(claim, policy)\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -40,7 +40,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\"))\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.cop",
+    "attempt": 1,
+    "tokens": 2656,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 9.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

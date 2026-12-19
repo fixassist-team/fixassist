@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_levenshtein",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_levenshtein",
+    "diff": "diff --git a/qbugs/levenshtein.py b/qbugs/levenshtein.py\nindex ba5c682..bb9875e 100644\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,7 +3,7 @@ def levenshtein(source, target):\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n",
+    "test_code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\n# Test case: first characters match, but strings are different\n# Expected: levenshtein(\"abc\", \"abd\") should be 1 (change 'c' to 'd')\n# Buggy behavior: returns 2+ (incorrectly adds 1 when first chars match)\ndef test_repro_first_chars_match():\n    result = levenshtein(\"abc\", \"abd\")\n    assert result == 1, f\"Expected 1, got {result}. Bug: when first chars match, should not add 1\"",
+    "rationale": "I see the issue - I need to output the diff as a code block with the proper format. Let me write it correctly:\n\n```diff\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,7 +3,7 @@ def levenshtein(source, target):\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n```\n\nThis is the fix. The bug was that when the first characters match, the function was incorrectly adding 1 to the result. The Levenshtein distance should be 0 when characters match (no edit needed), so we should just recursively call with the remaining substrings without adding 1.",
+    "attempt": 1,
+    "tokens": 162824,
+    "tool_calls": 24
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_first_chars_match _________________________\n\n    def test_repro_first_chars_match():\n        result = levenshtein(\"abc\", \"abd\")\n>       assert result == 1, f\"Expected 1, got {result}. Bug: when first chars match, should not add 1\"\nE       AssertionError: Expected 1, got 3. Bug: when first chars match, should not add 1\nE       assert 3 == 1\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_first_chars_match - AssertionError...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 188.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\n# Test case: first characters match, but strings are different\n# Expected: levenshtein(\"abc\", \"abd\") should be 1 (change 'c' to 'd')\n# Buggy behavior: returns 2+ (incorrectly adds 1 when first chars match)\ndef test_repro_first_chars_match():\n    result = levenshtein(\"abc\", \"abd\")\n    assert result == 1, f\"Expected 1, got {result}. Bug: when first chars match, should not add 1\"",
+      "rationale": "Reproduces the bug where levenshtein incorrectly adds 1 when source[0] == target[0]. The correct behavior is to return just the recursive call without adding 1.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_first_chars_match _________________________\n\n    def test_repro_first_chars_match():\n        result = levenshtein(\"abc\", \"abd\")\n>       assert result == 1, f\"Expected 1, got {result}. Bug: when first chars match, should not add 1\"\nE       AssertionError: Expected 1, got 3. Bug: when first chars match, should not add 1\nE       assert 3 == 1\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_first_chars_match - AssertionError: Exp...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\ndef levenshtein_reference(source, target):\n    \"\"\"Reference implementation of Levenshtein distance.\"\"\"\n    if not source or not target:\n        return len(source) + len(target)\n    \n    m, n = len(source), len(target)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    \n    for i in range(m + 1):\n        dp[i][0] = i\n    for j in range(n + 1):\n        dp[0][j] = j\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if source[i-1] == target[j-1]:\n                dp[i][j] = dp[i-1][j-1]\n            else:\n                dp[i][j] = 1 + min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1])\n    \n    return dp[m][n]\n\ndef test_generalize_differential():\n    \"\"\"Test levenshtein against reference implementation on many inputs.\"\"\"\n    test_cases = [\n        (\"\", \"\"),\n        (\"a\", \"\"),\n        (\"\", \"a\"),\n        (\"a\", \"a\"),\n        (\"ab\", \"\"),\n        (\"\", \"ab\"),\n        (\"a\", \"b\"),\n        (\"ab\", \"ac\"),\n        (\"abc\", \"abd\"),\n        (\"abc\", \"def\"),\n        (\"hello\", \"hello\"),\n        (\"hello\", \"hallo\"),\n        (\"hello\", \"world\"),\n        (\"\", \"hello\"),\n        (\"hello\", \"\"),\n        (\"aaa\", \"bbb\"),\n        (\"abc\", \"abc\"),\n        (\"abc\", \"xyz\"),\n        (\"test\", \"testing\"),\n        (\"testing\", \"test\"),\n    ]\n    \n    for source, target in test_cases:\n        expected = levenshtein_reference(source, target)\n        result = levenshtein(source, target)\n        assert result == expected, f\"levenshtein({source!r}, {target!r}) = {result}, expected {expected}\"",
+      "rationale": "Differential check that verifies levenshtein returns correct values against a reference implementation on many diverse inputs (empty strings, single chars, duplicates, different lengths, etc.). This ensures the fix works generally, not just for the specific bug case.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "                                                     [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        \"\"\"Test levenshtein against reference implementation on many inputs.\"\"\"\n        test_cases = [\n            (\"\", \"\"),\n            (\"a\", \"\"),\n            (\"\", \"a\"),\n            (\"a\", \"a\"),\n            (\"ab\", \"\"),\n            (\"\", \"ab\"),\n            (\"a\", \"b\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"abd\"),\n            (\"abc\", \"def\"),\n            (\"hello\", \"hello\"),\n            (\"hello\", \"hallo\"),\n            (\"hello\", \"world\"),\n            (\"\", \"hello\"),\n            (\"hello\", \"\"),\n            (\"aaa\", \"bbb\"),\n            (\"abc\", \"abc\"),\n            (\"abc\", \"xyz\"),\n            (\"test\", \"testing\"),\n            (\"testing\", \"test\"),\n        ]\n    \n        for source, target in test_cases:\n            expected = levenshtein_reference(source, target)\n            result = levenshtein(source, target)\n>           assert result == expected, f\"levenshtein({source!r}, {target!r}) = {result}, expected {expected}\"\nE           AssertionError: levenshtein('a', 'a') = 1, expected 0\nE           assert 1 == 0\n\ntest_fa_check_1.py:54: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: lev...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\ndef test_preserve_empty_strings():\n    \"\"\"Test empty string cases - these should work correctly.\"\"\"\n    # Empty string cases\n    assert levenshtein(\"\", \"\") == 0\n    assert levenshtein(\"a\", \"\") == 1\n    assert levenshtein(\"\", \"a\") == 1",
+      "rationale": "Preserve check for empty string cases which should work correctly in both original and fixed code.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\ndef test_caller_basic_usage():\n    \"\"\"Test that levenshtein can be called from external code.\"\"\"\n    # Basic usage from external code\n    result = levenshtein(\"hello\", \"world\")\n    # Just verify it returns a number\n    assert isinstance(result, int)\n    \n    # Another basic call\n    result2 = levenshtein(\"test\", \"testing\")\n    assert isinstance(result2, int)",
+      "rationale": "Caller check to verify levenshtein can be called from external code and returns a valid integer.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\ndef test_preserve_single_char_different():\n    \"\"\"Test single character strings with different first chars.\"\"\"\n    # When first chars are different, the else branch is taken\n    assert levenshtein(\"a\", \"b\") == 1\n    assert levenshtein(\"x\", \"y\") == 1",
+      "rationale": "Preserve check for single character strings with different first chars - these should work correctly.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

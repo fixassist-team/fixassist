@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Now I understand the bug. Looking at the code:\n\n1. The `UNARY_OPERATORS` dictionary at line 2576-2579 handles unary operators like `!` (not) and empty string (is not None).\n2. The issue is that `match_str` is supposed to handle boolean fields like `is_live` and `!is_live`, but the current regex pattern at line 2580-2583 only matches `!` as an operator, not `!is_live` as a complete filter.\n\nWait, let me re-read the bug description:\n- `'is_live'` still matches when `is_live=False` (should not match)\n- `'!is_live'` does not match when `is_live=False` (should match)\n\nThe problem is that the current code doesn't handle boolean values properly. Looking at the regex patterns:\n- Line 2532-2541: Comparison operators regex\n- Line 2580-2583: Unary operators regex\n\nThe issue is that when we have `is_live` (without an operator), it's being treated as a comparison with an empty operator, but the regex at line 2532-2541 expects an operator between key and value. Let me trace through what happens:\n\n1. For `is_live` filter: The regex at line 2532-2541 tries to match, but `is_live` doesn't have an operator, so it won't match. Then the regex at line 2580-2583 tries to match, but it also requires an operator (`!` or empty string).\n\nWait, looking more carefully at line 2577-2578:\n```python\nUNARY_OPERATORS = {\n    '': lambda v: v is not None,\n    '!': lambda v: v is None,\n}\n```\n\nThe empty string `''` means \"is not None\", and `!` means \"is None\". But this doesn't handle boolean values!\n\nThe bug is that:\n1. `is_live` should mean \"is_live is True\" (or \"is_live is not None and is_live is truthy\")\n2. `!is_live` should mean \"is_live is False\" (or \"is_live is None or is_live is falsy\")\n\nBut currently:\n- `is_live` is not handled at all (falls through to raise ValueError)\n- `!is_live` uses the `!` operator which checks if the value is `None`, not if it's `False`\n\nLet me check what the expected behavior should be. The bug says:\n- `'is_live'` still matches when `is_live=False` - this is wrong, it s",
+    "attempt": 1,
+    "tokens": 87476,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 379.1,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

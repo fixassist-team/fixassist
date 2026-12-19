@@ -1,0 +1,154 @@
+{
+  "bug_id": "bip_youtube-dl_11",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_11",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex b14603d8a..fc7074e0c 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -3521,6 +3521,8 @@ def str_to_int(int_str):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return None\n+    if isinstance(int_str, int):\n+        return int_str\n     int_str = re.sub(r'[,\\.\\+]', '', int_str)\n     return int(int_str)\n \n",
+    "test_code": "import pytest\nfrom youtube_dl.utils import str_to_int\n\ndef test_repro():\n    # Bug: str_to_int(523) should return 523 but currently raises TypeError\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -3519,6 +3519,8 @@ def str_or_none(v, default=None):\n \n def str_to_int(int_str):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return None\n+    if isinstance(int_str, int):\n+        return int_str\n     int_str = re.sub(r'[,\\.\\+]', '', int_str)\n     return int(int_str)\n```",
+    "attempt": 1,
+    "tokens": 262383,
+    "tool_calls": 31
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.01,
+        "log_tail": "                [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: str_to_int(523) should return 523 but currently raises TypeError\n>       result = str_to_int(523)\n\ntest_fixassist_agent.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:3524: in str_to_int\n    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = '[,\\\\.\\\\+]', repl = '', string = 523, count = 0, flags = 0\n\n    def sub(pattern, repl, string, count=0, flags=0):\n        \"\"\"Return the string obtained by replacing the leftmost\n        non-overlapping occurrences of the pattern in string by the\n        replacement repl.  repl can be either a string or a callable;\n        if a string, backslash escapes in it are processed.  If it is\n        a callable, it's passed the Match object and must return\n        a replacement string to be used.\"\"\"\n>       return _compile(pattern, flags).sub(repl, string, count)\nE       TypeError: expected string or bytes-like object\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:210: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - TypeError: expected string or by...\n1 failed in 0.82s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.9,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.72s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 227.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom youtube_dl.utils import str_to_int\n\ndef test_repro():\n    # Bug: str_to_int(523) should return 523 but currently raises TypeError\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"",
+      "rationale": "Reproduces the bug where str_to_int fails with TypeError when input is already an integer. The function should return the integer as-is without trying to process it as a string.",
+      "target": "str_to_int",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.92,
+          "log_tail": "                     [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: str_to_int(523) should return 523 but currently raises TypeError\n>       result = str_to_int(523)\n\ntest_fa_check_0.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:3524: in str_to_int\n    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = '[,\\\\.\\\\+]', repl = '', string = 523, count = 0, flags = 0\n\n    def sub(pattern, repl, string, count=0, flags=0):\n        \"\"\"Return the string obtained by replacing the leftmost\n        non-overlapping occurrences of the pattern in string by the\n        replacement repl.  repl can be either a string or a callable;\n        if a string, backslash escapes in it are processed.  If it is\n        a callable, it's passed the Match object and must return\n        a replacement string to be used.\"\"\"\n>       return _compile(pattern, flags).sub(repl, string, count)\nE       TypeError: expected string or bytes-like object\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:210: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - TypeError: expected string or bytes-l...\n1 failed in 0.74s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.96,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.76s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom youtube_dl.utils import str_to_int\n\ndef test_generalize():\n    \"\"\"Property: str_to_int should return the same value when input is already an int.\"\"\"\n    # Test various integer inputs\n    test_cases = [\n        0,\n        1,\n        -1,\n        523,\n        1000000,\n        -123456,\n        2**31 - 1,  # Max 32-bit signed int\n        2**31,      # Just above max 32-bit signed int\n    ]\n    \n    for val in test_cases:\n        result = str_to_int(val)\n        assert result == val, f\"str_to_int({val}) should return {val}, got {result}\"",
+      "rationale": "Property check that verifies str_to_int returns the same value when input is already an integer. This prevents overfitting patches that only handle the specific example (523) but not general integer inputs.",
+      "target": "str_to_int",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.44,
+          "log_tail": "r inputs\n        test_cases = [\n            0,\n            1,\n            -1,\n            523,\n            1000000,\n            -123456,\n            2**31 - 1,  # Max 32-bit signed int\n            2**31,      # Just above max 32-bit signed int\n        ]\n    \n        for val in test_cases:\n>           result = str_to_int(val)\n\ntest_fa_check_1.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:3524: in str_to_int\n    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = '[,\\\\.\\\\+]', repl = '', string = 0, count = 0, flags = 0\n\n    def sub(pattern, repl, string, count=0, flags=0):\n        \"\"\"Return the string obtained by replacing the leftmost\n        non-overlapping occurrences of the pattern in string by the\n        replacement repl.  repl can be either a string or a callable;\n        if a string, backslash escapes in it are processed.  If it is\n        a callable, it's passed the Match object and must return\n        a replacement string to be used.\"\"\"\n>       return _compile(pattern, flags).sub(repl, string, count)\nE       TypeError: expected string or bytes-like object\n\n/data/ducbm3/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:210: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - TypeError: expected string or by...\n1 failed in 0.25s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.37,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom youtube_dl.utils import str_to_int\n\ndef test_preserve():\n    \"\"\"Preserve existing correct behavior for string inputs.\"\"\"\n    # Existing test cases from test_utils.py\n    assert str_to_int('123,456') == 123456\n    assert str_to_int('123.456') == 123456\n    \n    # Additional edge cases for strings\n    assert str_to_int('123') == 123\n    assert str_to_int('-123') == -123\n    assert str_to_int('+123') == 123\n    assert str_to_int('1,234,567') == 1234567\n    assert str_to_int('1.234.567') == 1234567\n    assert str_to_int('1+2+3') == 123  # All + signs are removed\n    \n    # None handling\n    assert str_to_int(None) is None",
+      "rationale": "Preserves existing correct behavior for string inputs. The patch should not change how str_to_int handles string inputs with commas, dots, and plus signs.",
+      "target": "str_to_int",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom youtube_dl.utils import str_to_int\n\ndef test_caller():\n    \"\"\"Test that str_to_int works correctly in typical caller scenarios.\"\"\"\n    # Simulate typical usage patterns from extractors\n    # where str_to_int is called with values from regex searches\n    \n    # Case 1: String with comma (European number format)\n    view_count = str_to_int('123,456')\n    assert view_count == 123456\n    \n    # Case 2: String with dot (European number format)\n    like_count = str_to_int('1,234')\n    assert like_count == 1234\n    \n    # Case 3: Plain string\n    comment_count = str_to_int('567')\n    assert comment_count == 567\n    \n    # Case 4: Negative number\n    duration = str_to_int('-120')\n    assert duration == -120\n    \n    # Case 5: With plus sign\n    timestamp = str_to_int('+1234567890')\n    assert timestamp == 1234567890\n    \n    # Case 6: None value (should return None)\n    optional_value = str_to_int(None)\n    assert optional_value is None",
+      "rationale": "Tests that str_to_int works correctly in typical caller scenarios from extractors where it's used to parse view counts, like counts, etc.",
+      "target": "str_to_int",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

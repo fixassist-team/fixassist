@@ -1,0 +1,180 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 027d12785..532812ab1 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2574,8 +2574,8 @@ def _match_one(filter_part, dct):\n         return op(actual_value, comparison_value)\n \n     UNARY_OPERATORS = {\n-        '': lambda v: v is not None,\n-        '!': lambda v: v is None,\n+        '': lambda v: v,\n+        '!': lambda v: not v,\n     }\n     operator_rex = re.compile(r'''(?x)\\s*\n         (?P<op>%s)\\s*(?P<key>[a-z_]+)\n",
+    "test_code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_repro_boolean_filter():\n    \"\"\"Test that boolean field filtering works correctly.\n    \n    Bug: 'is_live' matches when is_live=False (should not)\n         '!is_live' does not match when is_live=False (should)\n    \"\"\"\n    # Test case 1: is_live=False should NOT match 'is_live'\n    # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n    # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n    assert match_str('is_live', {'is_live': False}) == False, \\\n        \"'is_live' should not match when is_live=False\"\n    \n    # Test case 2: is_live=False should match '!is_live'\n    # With buggy code: match_str('!is_live', {'is_live': False}) returns False (WRONG)\n    # With fixed code: match_str('!is_live', {'is_live': False}) returns True (CORRECT)\n    assert match_str('!is_live', {'is_live': False}) == True, \\\n        \"'!is_live' should match when is_live=False\"",
+    "rationale": "I see - the tool is not available. Let me just provide the final answer directly:\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2574,8 +2574,8 @@ def _match_one(filter_part, dct):\n         return op(actual_value, comparison_value)\n \n     UNARY_OPERATORS = {\n-        '': lambda v: v is not None,\n-        '!': lambda v: v is None,\n+        '': lambda v: v,\n+        '!': lambda v: not v,\n     }\n     operator_rex = re.compile(r'''(?x)\\s*\n         (?P<op>%s)\\s*(?P<key>[a-z_]+)\n```",
+    "attempt": 1,
+    "tokens": 315069,
+    "tool_calls": 32
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.95,
+        "log_tail": "g works correctly.\n    \n        Bug: 'is_live' matches when is_live=False (should not)\n             '!is_live' does not match when is_live=False (should)\n        \"\"\"\n        # Test case 1: is_live=False should NOT match 'is_live'\n        # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n        # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n>       assert match_str('is_live', {'is_live': False}) == False, \\\n            \"'is_live' should not match when is_live=False\"\nE       AssertionError: 'is_live' should not match when is_live=False\nE       assert True == False\nE        +  where True = match_str('is_live', {'is_live': False})\n\ntest_fixassist_agent.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_9pr4w11k/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_9pr4w11k/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_boolean_filter - AssertionError: '...\n1 failed, 2 warnings in 0.71s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.87,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_v99hpei8/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_v99hpei8/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.69s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 337.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_repro_boolean_filter():\n    \"\"\"Test that boolean field filtering works correctly.\n    \n    Bug: 'is_live' matches when is_live=False (should not)\n         '!is_live' does not match when is_live=False (should)\n    \"\"\"\n    # Test case 1: is_live=False should NOT match 'is_live'\n    # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n    # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n    assert match_str('is_live', {'is_live': False}) == False, \\\n        \"'is_live' should not match when is_live=False\"\n    \n    # Test case 2: is_live=False should match '!is_live'\n    # With buggy code: match_str('!is_live', {'is_live': False}) returns False (WRONG)\n    # With fixed code: match_str('!is_live', {'is_live': False}) returns True (CORRECT)\n    assert match_str('!is_live', {'is_live': False}) == True, \\\n        \"'!is_live' should match when is_live=False\"",
+      "rationale": "Reproduces the exact bug described: 'is_live' incorrectly matches when is_live=False, and '!is_live' incorrectly doesn't match when is_live=False. The check must FAIL on original code and PASS when the bug is fixed.",
+      "target": "match_str",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.9,
+          "log_tail": "tering works correctly.\n    \n        Bug: 'is_live' matches when is_live=False (should not)\n             '!is_live' does not match when is_live=False (should)\n        \"\"\"\n        # Test case 1: is_live=False should NOT match 'is_live'\n        # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n        # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n>       assert match_str('is_live', {'is_live': False}) == False, \\\n            \"'is_live' should not match when is_live=False\"\nE       AssertionError: 'is_live' should not match when is_live=False\nE       assert True == False\nE        +  where True = match_str('is_live', {'is_live': False})\n\ntest_fa_check_0.py:13: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_vds_7zc2/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_vds_7zc2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_boolean_filter - AssertionError: 'is_li...\n1 failed, 2 warnings in 0.72s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.89,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_ri7iwn4b/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_ri7iwn4b/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.70s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_generalize_boolean_filter_property():\n    \"\"\"Property: For any boolean value, the filter behavior is consistent.\n    \n    Invariant: \n    - 'key' matches iff the value is truthy\n    - '!key' matches iff the value is falsy\n    \n    This ensures the fix is general, not just for the specific 'is_live' case.\n    \"\"\"\n    # Test with various falsy values\n    falsy_values = [False, 0, '', None, [], {}, 0.0]\n    truthy_values = [True, 1, 'a', 1, [1], {'a': 1}, 1.5]\n    \n    for val in falsy_values:\n        dct = {'key': val}\n        # 'key' should NOT match falsy values\n        assert match_str('key', dct) == False, \\\n            f\"'key' should not match falsy value {val!r}\"\n        # '!key' should match falsy values\n        assert match_str('!key', dct) == True, \\\n            f\"'!key' should match falsy value {val!r}\"\n    \n    for val in truthy_values:\n        dct = {'key': val}\n        # 'key' should match truthy values\n        assert match_str('key', dct) == True, \\\n            f\"'key' should match truthy value {val!r}\"\n        # '!key' should NOT match truthy values\n        assert match_str('!key', dct) == False, \\\n            f\"'!key' should not match truthy value {val!r}\"",
+      "rationale": "Generalize check using property-based testing. Asserts that 'key' matches iff value is truthy, and '!key' matches iff value is falsy. This invariant must hold for ANY correct fix, not just the specific 'is_live' case. FAILS on original code, PASSES on correct fix.",
+      "target": "match_str",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.38,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_generalize_boolean_filter_property ____________________\n\n    def test_generalize_boolean_filter_property():\n        \"\"\"Property: For any boolean value, the filter behavior is consistent.\n    \n        Invariant:\n        - 'key' matches iff the value is truthy\n        - '!key' matches iff the value is falsy\n    \n        This ensures the fix is general, not just for the specific 'is_live' case.\n        \"\"\"\n        # Test with various falsy values\n        falsy_values = [False, 0, '', None, [], {}, 0.0]\n        truthy_values = [True, 1, 'a', 1, [1], {'a': 1}, 1.5]\n    \n        for val in falsy_values:\n            dct = {'key': val}\n            # 'key' should NOT match falsy values\n>           assert match_str('key', dct) == False, \\\n                f\"'key' should not match falsy value {val!r}\"\nE           AssertionError: 'key' should not match falsy value False\nE           assert True == False\nE            +  where True = match_str('key', {'key': False})\n\ntest_fa_check_1.py:20: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_boolean_filter_property - Assertio...\n1 failed in 0.20s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_preserve_boolean_true():\n    \"\"\"Preserve: Boolean True values should have the same behavior before and after the fix.\n    \n    For 'key' filter: True should match (both before and after)\n    For '!key' filter: True should not match (both before and after)\n    \"\"\"\n    # Test with boolean True\n    assert match_str('is_live', {'is_live': True}) == True\n    assert match_str('!is_live', {'is_live': True}) == False\n    \n    # Test with other truthy values (should also have the same behavior)\n    assert match_str('name', {'name': 'hello'}) == True\n    assert match_str('!name', {'name': 'hello'}) == False\n    assert match_str('count', {'count': 5}) == True\n    assert match_str('!count', {'count': 5}) == False\n    assert match_str('active', {'active': True}) == True\n    assert match_str('!active', {'active': True}) == False\n    \n    # Test with None (should have the same behavior for both operators)\n    assert match_str('name', {'name': None}) == False\n    assert match_str('!name', {'name': None}) == True",
+      "rationale": "Preserve check: Tests that boolean True values and None have the same behavior before and after the fix. These cases are not affected by the bug (which is specifically about boolean False values). Must PASS on original code.",
+      "target": "match_str",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_caller_match_str():\n    \"\"\"Caller: match_str should work correctly as a caller of _match_one.\n    \n    This tests that match_str can be called and returns a result.\n    The check verifies that match_str works as a caller of _match_one.\n    \"\"\"\n    # Test that match_str can be called with various inputs\n    result = match_str('name', {'name': 'test'})\n    assert result is not None, \"match_str should return a result\"\n    \n    result = match_str('name', {})\n    assert result is not None, \"match_str should return a result for empty dict\"\n    \n    result = match_str('name', {'name': None})\n    assert result is not None, \"match_str should return a result for None\"\n    \n    # Test with boolean values\n    result = match_str('is_live', {'is_live': True})\n    assert result is not None, \"match_str should return a result\"\n    \n    result = match_str('is_live', {'is_live': False})\n    assert result is not None, \"match_str should return a result\"\n    \n    # Test with ! operator\n    result = match_str('!is_live', {'is_live': True})\n    assert result is not None, \"match_str should return a result\"\n    \n    result = match_str('!is_live', {'is_live': False})\n    assert result is not None, \"match_str should return a result\"",
+      "rationale": "Caller check: Tests that match_str (caller of _match_one) works correctly by being callable and returning results. Must PASS on original code.",
+      "target": "_match_one",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.34,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom youtube_dl.utils import match_str\n\ndef test_repro_boolean_filter():\n    \"\"\"Test that boolean field filtering works correctly.\n    \n    Bug: 'is_live' matches when is_live=False (should not)\n         '!is_live' does not match when is_live=False (should)\n    \"\"\"\n    # Test case 1: is_live=False should NOT match 'is_live'\n    # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n    # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n    assert match_str('is_live', {'is_live': False}) == False, \\\n        \"'is_live' should not match when is_live=False\"\n    \n    # Test case 2: is_live=False should match '!is_live'\n    # With buggy code: match_str('!is_live', {'is_live': False}) returns False (WRONG)\n    # With fixed code: match_str('!is_live', {'is_live': False}) returns True (CORRECT)\n    assert match_str('!is_live', {'is_live': False}) == True, \\\n        \"'!is_live' should match when is_live=False\"",
+      "rationale": "Reproduces the exact bug described: 'is_live' incorrectly matches when is_live=False, and '!is_live' incorrectly doesn't match when is_live=False. The check must FAIL on original code and PASS when the bug is fixed.",
+      "target": "match_str",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.38,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_repro_boolean_filter ___________________________\n\n    def test_repro_boolean_filter():\n        \"\"\"Test that boolean field filtering works correctly.\n    \n        Bug: 'is_live' matches when is_live=False (should not)\n             '!is_live' does not match when is_live=False (should)\n        \"\"\"\n        # Test case 1: is_live=False should NOT match 'is_live'\n        # With buggy code: match_str('is_live', {'is_live': False}) returns True (WRONG)\n        # With fixed code: match_str('is_live', {'is_live': False}) returns False (CORRECT)\n>       assert match_str('is_live', {'is_live': False}) == False, \\\n            \"'is_live' should not match when is_live=False\"\nE       AssertionError: 'is_live' should not match when is_live=False\nE       assert True == False\nE        +  where True = match_str('is_live', {'is_live': False})\n\ntest_fa_check_4.py:13: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_repro_boolean_filter - AssertionError: 'is_li...\n1 failed in 0.20s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

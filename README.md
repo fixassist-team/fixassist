@@ -47,6 +47,7 @@ fixer ─► precheck ─► validator ─► run_checks ─► gate1 ─► dec
 | Lần chạy 08–09/12 (mini-claim, QuixBugs, BugsInPy; 960 lượt) | `results_v2/` | `python eval/make_tables.py results_v2 --engine agentic` |
 | Cùng các lượt agentic, chấm lại sau khi sửa lỗi sàn diff thô | `results_v2_rescored/` | `python eval/rescore_floor.py ...` rồi `make_tables.py` |
 | Chạy lại 16/12 với mã đã sửa | `results_v3/` | `python tools/rerun_matrix.py ...` rồi `make_tables.py` |
+| Mô hình thứ hai Qwen3.5-4B (17/12; agentic 592 + procedural 296 lượt) | `results_qwen35/` | `python eval/make_tables.py results_qwen35 --engine agentic` (và `--engine procedural`) |
 | GreenNode (replay, shadow, 14 lỗi) — chỉ bảng ẩn danh | `results_greennode/` | `python tools/anon_greennode.py ...` |
 | Pilot mô phỏng (reviewer là LLM) | `pilot/llm_reviewer_sim/` | xem README trong thư mục |
 | Số liệu hiện trạng từ git | `docs/asis_gitstats.{md,csv}` | `python tools/asis_gitstats.py <repo> --since ... --until ...` |

@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_12",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_12",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Now I can see the issue. Looking at lines 1064-1083, the `STR_OPERATORS` dictionary defines the string operators, but the negation handling at line 1080-1083 only checks for `m.group('negation')` which is captured in the regex at line 1072. However, the regex pattern at line 1070-1075 has an issue:\n\nThe regex pattern is:\n```\n\\s*(?P<key>ext|acodec|vcodec|container|protocol|format_id)\n\\s*(?P<negation>!\\s*)?(?P<op>%s)(?P<none_inclusive>\\s*\\?)?\n\\s*(?P<value>[a-zA-Z0-9._-]+)\n\\s*$\n```\n\nThe problem is that the `!` character is being captured by the `negation` group, but the regex uses `!\\s*` which means it expects `!` followed by optional whitespace. However, the issue is that the regex is looking for `!` followed by whitespace, but the actual negation operators in the bug description are `!=`, `!^=`, `!$=`, `!*=`.\n\nLet me look more closely at the regex. The pattern `(?P<negation>!\\s*)?` means \"optional group containing `!` followed by optional whitespace\". But when we have `!=`, the `=` is not captured by the negation group - it's part of the operator.\n\nWait, let me re-read the regex more carefully:\n- `(?P<negation>!\\s*)?` - optional negation group with `!` and optional whitespace\n- `(?P<op>%s)` - the operator\n\nSo for `!=abc`, the regex would match:\n- key: `format_id`\n- negation: `!` (with optional whitespace after)\n- op: `=`\n- value: `abc`\n\nAnd then at line 1080-1083, if `m.group('negation')` is truthy, it sets `op = lambda attr, value: not str_op`.\n\nBut wait, there's a problem! The regex at line 1072 has `!\\s*` which means `!` followed by optional whitespace. But the actual operators are `!=`, `!^=`, `!$=`, `!*=`. The issue is that the regex is looking for `!` followed by whitespace, but the operators have `!` immediately followed by the operator character.\n\nLet me check the regex more carefully. The pattern is:\n```\n\\s*(?P<key>ext|acodec|vcodec|container|protocol|format_id)\n\\s*(?P<negation>!\\s*)?(?P<op>%s)(?P<none_inclusive>\\s*\\?)?\n\\s*(?P<value>[a-zA-Z0-9._-]+)\n\\s*$\n```",
+    "attempt": 1,
+    "tokens": 81583,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 1501.0,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

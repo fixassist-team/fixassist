@@ -1,0 +1,43 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -1,16 +1,17 @@\n def shunting_yard(tokens):\n     precedence = {\n         '+': 1,\n         '-': 1,\n         '*': 2,\n         '/': 2\n     }\n \n     rpntokens = []\n     opstack = []\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n+            opstack.append(token)\n+            while opstack and precedence[token] <= precedence[opstack[-1]]:\n+                rpntokens.append(opstack.pop())\n+                opstack.pop()\n+            opstack.pop()\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n \n     return rpntokens\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_missing_operator():\n    \"\"\"Test case from user description: [10, '-', 5, '-', 2] should return [10, 5, '-', 2, '-']\"\"\"\n    result = shunting_yard([10, '-', 5, '-', 2])\n    expected = [10, 5, '-', 2, '-']\n    assert result == expected\n\ndef test_shunting_yard_complex_mixed():\n    \"\"\"Test case from user description: [4, '+', 9, '*', 9, '-', 10, '+', 13]\"\"\"\n    result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n    expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n    assert result == expected\n\ndef test_shunting_yard_division_subtraction():\n    \"\"\"Test case from user description: [34, '-', 12, '/', 5]\"\"\"\n    result = shunting_yard([34, '-', 12, '/', 5])\n    expected = [34, 12, 5, '/', '-']\n    assert result == expected\n",
+    "rationale": "### Phân tích ngắn\nMã nguồn hiện tại thiếu vòng lặp `while` để xử lý các toán tử có độ ưu tiên thấp hơn hoặc bằng toán tử trên đỉnh stack. Khi gặp một toán tử có độ ưu tiên thấp hơn hoặc bằng, vòng lặp `while` không được kích hoạt (do điều kiện `precedence[token] <= precedence[opstack[-1]]` không bao giờ đúng nếu stack rỗng hoặc top có độ ưu tiên cao hơn, và ngay cả khi đúng, logic bị sai vì thiếu việc đẩy toán tử mới lên stack trước khi xử lý). Kết quả là các toán tử bị bỏ sót hoặc xếp sai vị trí trong RPN. Ví dụ: `[10, '-', 5, '-', 2]` sẽ trả về `[10, 5, '-', 2]` (thiếu toán tử trừ đầu tiên) thay vì `[10, 5, '-', 2, '-']`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_missing_operator():\n    \"\"\"Test case from user description: [10, '-', 5, '-', 2] should return [10, 5, '-', 2, '-']\"\"\"\n    result = shunting_yard([10, '-', 5, '-', 2])\n    expected = [10, 5, '-', 2, '-']\n    assert result == expected\n\ndef test_shunting_yard_complex_mixed():\n    \"\"\"Test case from user description: [4, '+', 9, '*', 9, '-', 10, '+', 13]\"\"\"\n    result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n    expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n    assert result == expected\n\ndef test_shunting_yard_division_subtraction():\n    \"\"\"Test case from user description: [34, '-', 12, '/', 5]\"\"\"\n    result = shunting_yard([34, '-', 12, '/', 5])\n    expected = [34, 12, 5, '/', '-']\n    assert result == expected\n```\n\n```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -1,16 +1,17 @@\n def shunting_yard(tokens):\n     precedence = {\n         '+': 1,\n         '-': 1,\n         '*': 2,\n         '/': 2\n     }\n \n     rpntokens = []\n     opstack = []\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n+            opstack.append(token)\n+            while opstack and precedence[token] <= precedence[opst",
+    "attempt": 1,
+    "tokens": 2027,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "hunting_yard_complex_mixed _______________________\n\n    def test_shunting_yard_complex_mixed():\n        \"\"\"Test case from user description: [4, '+', 9, '*', 9, '-', 10, '+', 13]\"\"\"\n        result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n        expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n>       assert result == expected\nE       AssertionError: assert [4, 9, 9, 10, 13] == [4, 9, 9, '*', '+', 10, ...]\nE         \nE         At index 3 diff: 10 != '*'\nE         Right contains 4 more items, first extra item: 10\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:15: AssertionError\n___________________ test_shunting_yard_division_subtraction ____________________\n\n    def test_shunting_yard_division_subtraction():\n        \"\"\"Test case from user description: [34, '-', 12, '/', 5]\"\"\"\n        result = shunting_yard([34, '-', 12, '/', 5])\n        expected = [34, 12, 5, '/', '-']\n>       assert result == expected\nE       AssertionError: assert [34, 12, 5] == [34, 12, 5, '/', '-']\nE         \nE         Right contains 2 more items, first extra item: '/'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_shunting_yard_missing_operator - Asserti...\nFAILED test_fixassist_agent.py::test_shunting_yard_complex_mixed - AssertionE...\nFAILED test_fixassist_agent.py::test_shunting_yard_division_subtraction - Ass...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 12.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

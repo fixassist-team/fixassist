@@ -1,0 +1,102 @@
+{
+  "bug_id": "mc_001",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_001",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex 0e04a34..132b016 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,7 @@ def parse_amount(text: str) -> Decimal:\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\"))\n \n \n def round_vnd(amount: Decimal) -> Decimal:\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n    result = parse_amount(\"1.234.567,50\")\n    assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,7 @@ def parse_amount(text: str) -> Decimal:\n     s = \"\".join(str(text).split())\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\"))\n \n \n\ndef apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n```",
+    "attempt": 3,
+    "tokens": 275487,
+    "tool_calls": 50
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n        result = parse_amount(\"1.234.567,50\")\n>       assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"\nE       AssertionError: Expected 1234567.50, got 123456750\nE       assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fixassist_agent.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected 123...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n>       result = parse_amount(\"1.234.567,50\")\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '1.234.567,50'\n\n    def parse_amount(text: str) -> Decimal:\n        \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n    \n        '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n        Chuỗi không hợp lệ -> ValueError.\n        \"\"\"\n        s = \"\".join(str(text).split())\n        s = _SUFFIX.sub(\"\", s)\n        if not _VN_NUMBER.fullmatch(s):\n            raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n>       return Decimal(s.replace(\".\", \"\"))\nE       decimal.InvalidOperation: [<class 'decimal.ConversionSyntax'>]\n\nmini_claim/money.py:21: InvalidOperation\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - decimal.InvalidOperation: [<...\n1 failed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n    result = parse_amount(\"1.234.567,50\")\n    assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n>       result = parse_amount(\"1.234.567,50\")\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '1.234.567,50'\n\n    def parse_amount(text: str) -> Decimal:\n        \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n    \n        '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n        Chuỗi không hợp lệ -> ValueError.\n        \"\"\"\n        s = \"\".join(str(text).split())\n        s = _SUFFIX.sub(\"\", s)\n        if not _VN_NUMBER.fullmatch(s):\n            raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n>       return Decimal(s.replace(\".\", \"\"))\nE       decimal.InvalidOperation: [<class 'decimal.ConversionSyntax'>]\n\nmini_claim/money.py:21: InvalidOperation\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - decimal.InvalidOperation: [<...\n1 failed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 190.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n    result = parse_amount(\"1.234.567,50\")\n    assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"",
+      "rationale": "Reproduces the exact bug described: parsing \"1.234.567,50\" incorrectly gives 123456750 instead of 1234567.50 because the comma (decimal separator) is being removed along with the thousands separator dots.",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n        result = parse_amount(\"1.234.567,50\")\n>       assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"\nE       AssertionError: Expected 1234567.50, got 123456750\nE       assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 1234567....\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should parse to 1234567.50, not 123456750.\"\"\"\n>       result = parse_amount(\"1.234.567,50\")\n\ntest_fa_check_0.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '1.234.567,50'\n\n    def parse_amount(text: str) -> Decimal:\n        \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n    \n        '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n        Chuỗi không hợp lệ -> ValueError.\n        \"\"\"\n        s = \"\".join(str(text).split())\n        s = _SUFFIX.sub(\"\", s)\n        if not _VN_NUMBER.fullmatch(s):\n            raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n>       return Decimal(s.replace(\".\", \"\"))\nE       decimal.InvalidOperation: [<class 'decimal.ConversionSyntax'>]\n\nmini_claim/money.py:21: InvalidOperation\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - decimal.InvalidOperation: [<class...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_generalize_decimal_separator():\n    \"\"\"Verify that comma is preserved as decimal separator for various inputs.\n    \n    This check uses a differential oracle approach - it asserts that the comma\n    (decimal separator) is preserved while dots (thousands separator) are removed.\n    Any correct fix must pass all these test cases.\n    \"\"\"\n    # Test cases: (input, expected)\n    test_cases = [\n        (\"1.234.567,50\", Decimal(\"1234567.50\")),\n        (\"1.000.000,00\", Decimal(\"1000000.00\")),\n        (\"1.000,00\", Decimal(\"1000.00\")),\n        (\"100,50\", Decimal(\"100.50\")),\n        (\"1.234,567\", Decimal(\"1234.567\")),\n        (\"0,50\", Decimal(\"0.50\")),\n        (\"1.234.567\", Decimal(\"1234567\")),\n        (\"500.000,00\", Decimal(\"500000.00\")),\n    ]\n    \n    for text, expected in test_cases:\n        result = parse_amount(text)\n        assert result == expected, f\"For {text!r}: expected {expected}, got {result}\"",
+      "rationale": "Generalize check that verifies the decimal separator (comma) is preserved for various inputs. This prevents overfitting patches that only fix the specific example \"1.234.567,50\" but fail on other inputs with decimal parts.",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "===== FAILURES ===================================\n______________________ test_generalize_decimal_separator _______________________\n\n    def test_generalize_decimal_separator():\n        \"\"\"Verify that comma is preserved as decimal separator for various inputs.\n    \n        This check uses a differential oracle approach - it asserts that the comma\n        (decimal separator) is preserved while dots (thousands separator) are removed.\n        Any correct fix must pass all these test cases.\n        \"\"\"\n        # Test cases: (input, expected)\n        test_cases = [\n            (\"1.234.567,50\", Decimal(\"1234567.50\")),\n            (\"1.000.000,00\", Decimal(\"1000000.00\")),\n            (\"1.000,00\", Decimal(\"1000.00\")),\n            (\"100,50\", Decimal(\"100.50\")),\n            (\"1.234,567\", Decimal(\"1234.567\")),\n            (\"0,50\", Decimal(\"0.50\")),\n            (\"1.234.567\", Decimal(\"1234567\")),\n            (\"500.000,00\", Decimal(\"500000.00\")),\n        ]\n    \n        for text, expected in test_cases:\n            result = parse_amount(text)\n>           assert result == expected, f\"For {text!r}: expected {expected}, got {result}\"\nE           AssertionError: For '1.234.567,50': expected 1234567.50, got 123456750\nE           assert Decimal('123456750') == Decimal('1234567.50')\n\ntest_fa_check_1.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_decimal_separator - AssertionError...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "ases.\n        \"\"\"\n        # Test cases: (input, expected)\n        test_cases = [\n            (\"1.234.567,50\", Decimal(\"1234567.50\")),\n            (\"1.000.000,00\", Decimal(\"1000000.00\")),\n            (\"1.000,00\", Decimal(\"1000.00\")),\n            (\"100,50\", Decimal(\"100.50\")),\n            (\"1.234,567\", Decimal(\"1234.567\")),\n            (\"0,50\", Decimal(\"0.50\")),\n            (\"1.234.567\", Decimal(\"1234567\")),\n            (\"500.000,00\", Decimal(\"500000.00\")),\n        ]\n    \n        for text, expected in test_cases:\n>           result = parse_amount(text)\n\ntest_fa_check_1.py:25: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntext = '1.234.567,50'\n\n    def parse_amount(text: str) -> Decimal:\n        \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n    \n        '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n        Chuỗi không hợp lệ -> ValueError.\n        \"\"\"\n        s = \"\".join(str(text).split())\n        s = _SUFFIX.sub(\"\", s)\n        if not _VN_NUMBER.fullmatch(s):\n            raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n>       return Decimal(s.replace(\".\", \"\"))\nE       decimal.InvalidOperation: [<class 'decimal.ConversionSyntax'>]\n\nmini_claim/money.py:21: InvalidOperation\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_decimal_separator - decimal.Invali...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

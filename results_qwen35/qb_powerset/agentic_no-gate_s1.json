@@ -1,0 +1,124 @@
+{
+  "bug_id": "qb_powerset",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_powerset",
+    "diff": "diff --git a/qbugs/powerset.py b/qbugs/powerset.py\nindex b287c51..c45b5e0 100644\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return [[first] + subset for subset in rest_subsets] + [[]]\n     else:\n         return [[]]\n \n",
+    "test_code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_has_empty_set():\n    \"\"\"Repro: The bug is that empty set is missing from powerset output.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, f\"Empty set should be in powerset, got {result}\"\n    assert len(result) == 4, f\"Expected 4 subsets (2^2), got {len(result)}\"\n\ndef test_powerset_has_full_set():\n    \"\"\"Repro: The full set should also be present.\"\"\"\n    result = powerset(['a', 'b'])\n    assert ['a', 'b'] in result, f\"Full set should be in powerset, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return [[first] + subset for subset in rest_subsets] + [[]]\n     else:\n         return [[]]\n \n@@ -22,4 +22,4 @@ Output:\n \n Example:\n     >>> powerset(['a', 'b', 'c'])\n-    [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n+    [[], ['c'], ['b'], ['b', 'c'], ['a'], ['a', 'c'], ['a', 'b'], ['a', 'b', 'c']]\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 162757,
+    "tool_calls": 33
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 109.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_has_empty_set():\n    \"\"\"Repro: The bug is that empty set is missing from powerset output.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, f\"Empty set should be in powerset, got {result}\"\n    assert len(result) == 4, f\"Expected 4 subsets (2^2), got {len(result)}\"\n\ndef test_powerset_has_full_set():\n    \"\"\"Repro: The full set should also be present.\"\"\"\n    result = powerset(['a', 'b'])\n    assert ['a', 'b'] in result, f\"Full set should be in powerset, got {result}\"",
+      "rationale": "The bug description states that the empty set should always be a subset of arr. The original code returns [[first] + subset for subset in rest_subsets] which only includes subsets containing the first element, missing the empty set. The patch adds [[]] to include the empty set.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_powerset_has_empty_set __________________________\n\n    def test_powerset_has_empty_set():\n        \"\"\"Repro: The bug is that empty set is missing from powerset output.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, f\"Empty set should be in powerset, got {result}\"\nE       AssertionError: Empty set should be in powerset, got [['a', 'b']]\nE       assert [] in [['a', 'b']]\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_powerset_has_empty_set - AssertionError: Empt...\n1 failed, 1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_size_and_empty_set_property():\n    \"\"\"Generalize: For any input array, powerset should have exactly 2^n subsets and include empty set.\"\"\"\n    test_cases = [\n        [],\n        ['a'],\n        ['a', 'b'],\n        ['a', 'b', 'c'],\n        ['x', 'y', 'z', 'w'],\n        ['1', '2', '3'],\n    ]\n    \n    for arr in test_cases:\n        result = powerset(arr)\n        n = len(arr)\n        expected_size = 2 ** n\n        assert [] in result, f\"Empty set missing for input {arr}, got {result}\"\n        assert len(result) == expected_size, f\"Expected {expected_size} subsets for input of length {n}, got {len(result)}\"\n        assert arr in result, f\"Full set {arr} missing for input {arr}, got {result}\"\n\ndef test_powerset_all_subsets_present():\n    \"\"\"Generalize: All possible subsets should be present.\"\"\"\n    test_cases = [\n        ['a', 'b'],\n        ['x', 'y', 'z'],\n    ]\n    \n    for arr in test_cases:\n        result = powerset(arr)\n        n = len(arr)\n        # Generate all possible subsets and check they're all present\n        for i in range(2 ** n):\n            subset = []\n            for j in range(n):\n                if i & (1 << j):\n                    subset.append(arr[j])\n            assert subset in result, f\"Subset {subset} missing from powerset({arr}), got {result}\"",
+      "rationale": "The bug is that the empty set is missing from the powerset output. This check verifies the core invariant: for any input array of length n, the powerset must have exactly 2^n subsets, must include the empty set, and must include the full set. This property-based check ensures any correct fix (not just the specific patch) will pass.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "es:\n            result = powerset(arr)\n            n = len(arr)\n            expected_size = 2 ** n\n>           assert [] in result, f\"Empty set missing for input {arr}, got {result}\"\nE           AssertionError: Empty set missing for input ['a'], got [['a']]\nE           assert [] in [['a']]\n\ntest_fa_check_1.py:20: AssertionError\n______________________ test_powerset_all_subsets_present _______________________\n\n    def test_powerset_all_subsets_present():\n        \"\"\"Generalize: All possible subsets should be present.\"\"\"\n        test_cases = [\n            ['a', 'b'],\n            ['x', 'y', 'z'],\n        ]\n    \n        for arr in test_cases:\n            result = powerset(arr)\n            n = len(arr)\n            # Generate all possible subsets and check they're all present\n            for i in range(2 ** n):\n                subset = []\n                for j in range(n):\n                    if i & (1 << j):\n                        subset.append(arr[j])\n>               assert subset in result, f\"Subset {subset} missing from powerset({arr}), got {result}\"\nE               AssertionError: Subset [] missing from powerset(['a', 'b']), got [['a', 'b']]\nE               assert [] in [['a', 'b']]\n\ntest_fa_check_1.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_empty_set_property - Assert...\nFAILED test_fa_check_1.py::test_powerset_all_subsets_present - AssertionError...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_returns_list_of_lists():\n    \"\"\"Preserve: The function should return a list of lists (structure check).\"\"\"\n    result = powerset(['a', 'b', 'c'])\n    assert isinstance(result, list), \"Result should be a list\"\n    assert all(isinstance(subset, list) for subset in result), \"All elements should be lists\"",
+      "rationale": "The fix should preserve the structure of the output: a list of lists. This is a basic structural invariant that should not change with the fix.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_empty_input():\n    \"\"\"Edge case: Empty input should return [[]].\"\"\"\n    result = powerset([])\n    assert result == [[]], f\"Expected [[]] for empty input, got {result}\"",
+      "rationale": "The fix should preserve the behavior for empty input, which returns [[]]. This is an edge case that should work correctly.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, 'qbugs')\nfrom powerset import powerset\n\ndef test_powerset_has_empty_set():\n    \"\"\"Repro: The bug is that empty set is missing from powerset output.\"\"\"\n    result = powerset(['a', 'b'])\n    assert [] in result, f\"Empty set should be in powerset, got {result}\"\n    assert len(result) == 4, f\"Expected 4 subsets (2^2), got {len(result)}\"\n\ndef test_powerset_has_full_set():\n    \"\"\"Repro: The full set should also be present.\"\"\"\n    result = powerset(['a', 'b'])\n    assert ['a', 'b'] in result, f\"Full set should be in powerset, got {result}\"",
+      "rationale": "The bug description states that the empty set should always be a subset of arr. The original code returns [[first] + subset for subset in rest_subsets] which only includes subsets containing the first element, missing the empty set. The patch adds [[]] to include the empty set.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.62,
+          "log_tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n_________________________ test_powerset_has_empty_set __________________________\n\n    def test_powerset_has_empty_set():\n        \"\"\"Repro: The bug is that empty set is missing from powerset output.\"\"\"\n        result = powerset(['a', 'b'])\n>       assert [] in result, f\"Empty set should be in powerset, got {result}\"\nE       AssertionError: Empty set should be in powerset, got [['a', 'b']]\nE       assert [] in [['a', 'b']]\n\ntest_fa_check_4.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_powerset_has_empty_set - AssertionError: Empt...\n1 failed, 1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

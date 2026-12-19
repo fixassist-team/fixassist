@@ -1,0 +1,118 @@
+{
+  "bug_id": "mc_003",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_003",
+    "diff": "",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro_bug():\n    \"\"\"Test the exact bug cases from the bug description.\n    Bug: 123.456 đồng becomes '.123.456 đ' instead of '123.456 đ'\n    Bug: 500 đồng becomes '.500 đ' instead of '500 đ'\n    \"\"\"\n    # 123.456 đồng -> should be \"123.456 đ\"\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\", f\"Expected '123.456 đ', got '{format_vnd(Decimal('123456'))}'\"\n    \n    # 500 đồng -> should be \"500 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\", f\"Expected '500 đ', got '{format_vnd(Decimal('500'))}'\"",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -34,7 +34,7 @@ def format_vnd(amount: Decimal) -> str:\n     \"\"\"Định dạng tiền: 1234567 -> '1.234.567 đ', 500 -> '500 đ', 123456 -> '123.456 đ'. Làm tròn đến đồng trước.\"\"\"\n     n = int(round_vnd(amount))\n     digits = str(abs(n))\n-    groups = []\n+    groups = []\n     for i in range(len(digits), -1, -3):\n         groups.append(digits[max(i - 3, 0):i])\n     return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n```",
+    "attempt": 1,
+    "tokens": 162609,
+    "tool_calls": 29
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 346.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro_bug():\n    \"\"\"Test the exact bug cases from the bug description.\n    Bug: 123.456 đồng becomes '.123.456 đ' instead of '123.456 đ'\n    Bug: 500 đồng becomes '.500 đ' instead of '500 đ'\n    \"\"\"\n    # 123.456 đồng -> should be \"123.456 đ\"\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\", f\"Expected '123.456 đ', got '{format_vnd(Decimal('123456'))}'\"\n    \n    # 500 đồng -> should be \"500 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\", f\"Expected '500 đ', got '{format_vnd(Decimal('500'))}'\"",
+      "rationale": "Reproduces the exact bug described: format_vnd adds a leading dot to numbers like 123456 and 500, producing '.123.456 đ' and '.500 đ' instead of '123.456 đ' and '500 đ'.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Test the exact bug cases from the bug description.\n        Bug: 123.456 đồng becomes '.123.456 đ' instead of '123.456 đ'\n        Bug: 500 đồng becomes '.500 đ' instead of '500 đ'\n        \"\"\"\n        # 123.456 đồng -> should be \"123.456 đ\"\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\", f\"Expected '123.456 đ', got '{format_vnd(Decimal('123456'))}'\"\nE       AssertionError: Expected '123.456 đ', got '.123.456 đ'\nE       assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected '123.456...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_generalize_format_vnd():\n    \"\"\"Generalize check: format_vnd should correctly format numbers without leading dots.\n    \n    Uses a differential oracle: a reference function that correctly formats numbers.\n    Tests many inputs including edge cases.\n    \"\"\"\n    # Reference function that correctly formats numbers\n    def reference_format_vnd(amount: Decimal) -> str:\n        n = int(amount)\n        if n == 0:\n            return \"0 đ\"\n        digits = str(abs(n))\n        groups = []\n        for i in range(len(digits), -1, -3):\n            groups.append(digits[max(i - 3, 0):i])\n        return (\"-\" if n < 0 else \"\") + \".\".join(reversed(groups)) + \" đ\"\n    \n    # Test various inputs\n    test_cases = [\n        # (amount, expected)\n        (Decimal(\"0\"), \"0 đ\"),\n        (Decimal(\"1\"), \"1 đ\"),\n        (Decimal(\"10\"), \"10 đ\"),\n        (Decimal(\"100\"), \"100 đ\"),\n        (Decimal(\"123\"), \"123 đ\"),\n        (Decimal(\"1234\"), \"1.234 đ\"),\n        (Decimal(\"12345\"), \"12.345 đ\"),\n        (Decimal(\"123456\"), \"123.456 đ\"),\n        (Decimal(\"1234567\"), \"1.234.567 đ\"),\n        (Decimal(\"12345678\"), \"12.345.678 đ\"),\n        (Decimal(\"123456789\"), \"123.456.789 đ\"),\n        (Decimal(\"1234567890\"), \"1.234.567.890 đ\"),\n        (Decimal(\"500\"), \"500 đ\"),\n        (Decimal(\"1\"), \"1 đ\"),\n        (Decimal(\"1000000\"), \"1.000.000 đ\"),\n        (Decimal(\"999\"), \"999 đ\"),\n        (Decimal(\"1000\"), \"1.000 đ\"),\n        (Decimal(\"10000\"), \"10.000 đ\"),\n        (Decimal(\"100000\"), \"100.000 đ\"),\n        (Decimal(\"1000000\"), \"1.000.000 đ\"),\n        (Decimal(\"-123456\"), \"-123.456 đ\"),\n        (Decimal(\"-500\"), \"-500 đ\"),\n    ]\n    \n    for amount, expected in test_cases:\n        result = format_vnd(amount)\n        ref_result = reference_format_vnd(amount)\n        assert result == expected, f\"format_vnd({amount}) = {result!r}, expected {expected!r}\"\n        assert result == ref_result, f\"format_vnd({amount}) = {result!r}, reference = {ref_result!r}\"",
+      "rationale": "Generalize check: Verifies format_vnd correctly formats numbers for many inputs without leading dots. Uses differential oracle to compare against a reference implementation. Tests edge cases: zero, single digit, small numbers, numbers with thousands separators, negative numbers. This ensures the fix is general and not just a special case for the buggy examples.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "(Decimal(\"100\"), \"100 đ\"),\n            (Decimal(\"123\"), \"123 đ\"),\n            (Decimal(\"1234\"), \"1.234 đ\"),\n            (Decimal(\"12345\"), \"12.345 đ\"),\n            (Decimal(\"123456\"), \"123.456 đ\"),\n            (Decimal(\"1234567\"), \"1.234.567 đ\"),\n            (Decimal(\"12345678\"), \"12.345.678 đ\"),\n            (Decimal(\"123456789\"), \"123.456.789 đ\"),\n            (Decimal(\"1234567890\"), \"1.234.567.890 đ\"),\n            (Decimal(\"500\"), \"500 đ\"),\n            (Decimal(\"1\"), \"1 đ\"),\n            (Decimal(\"1000000\"), \"1.000.000 đ\"),\n            (Decimal(\"999\"), \"999 đ\"),\n            (Decimal(\"1000\"), \"1.000 đ\"),\n            (Decimal(\"10000\"), \"10.000 đ\"),\n            (Decimal(\"100000\"), \"100.000 đ\"),\n            (Decimal(\"1000000\"), \"1.000.000 đ\"),\n            (Decimal(\"-123456\"), \"-123.456 đ\"),\n            (Decimal(\"-500\"), \"-500 đ\"),\n        ]\n    \n        for amount, expected in test_cases:\n            result = format_vnd(amount)\n            ref_result = reference_format_vnd(amount)\n>           assert result == expected, f\"format_vnd({amount}) = {result!r}, expected {expected!r}\"\nE           AssertionError: format_vnd(100) = '.100 đ', expected '100 đ'\nE           assert '.100 đ' == '100 đ'\nE             \nE             - 100 đ\nE             + .100 đ\nE             ? +\n\ntest_fa_check_1.py:52: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_format_vnd - AssertionError: forma...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_preserve_existing_behavior():\n    \"\"\"Preserve check: Ensure existing correct behavior is maintained.\n    \n    Tests cases that were passing before the bug was introduced.\n    These should still pass after the fix.\n    \"\"\"\n    # Existing test cases from test_money.py\n    assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n    assert format_vnd(Decimal(\"50\")) == \"50 đ\"\n    assert format_vnd(Decimal(\"12345678\")) == \"12.345.678 đ\"\n    \n    # Additional edge cases that should work correctly\n    assert format_vnd(Decimal(\"1\")) == \"1 đ\"\n    assert format_vnd(Decimal(\"10\")) == \"10 đ\"\n    assert format_vnd(Decimal(\"100\")) == \"100 đ\"\n    assert format_vnd(Decimal(\"1000\")) == \"1.000 đ\"\n    assert format_vnd(Decimal(\"10000\")) == \"10.000 đ\"\n    assert format_vnd(Decimal(\"100000\")) == \"100.000 đ\"\n    assert format_vnd(Decimal(\"1000000\")) == \"1.000.000 đ\"\n    assert format_vnd(Decimal(\"10000000\")) == \"10.000.000 đ\"\n    assert format_vnd(Decimal(\"100000000\")) == \"100.000.000 đ\"\n    assert format_vnd(Decimal(\"1000000000\")) == \"1.000.000.000 đ\"\n    \n    # Negative numbers\n    assert format_vnd(Decimal(\"-1234567\")) == \"-1.234.567 đ\"\n    assert format_vnd(Decimal(\"-50\")) == \"-50 đ\"\n    assert format_vnd(Decimal(\"-12345678\")) == \"-12.345.678 đ\"",
+      "rationale": "Preserve check: Verifies that format_vnd correctly formats various numbers without leading dots. Tests existing test cases and additional edge cases including single digits, numbers with thousands separators, and negative numbers. Ensures the fix doesn't break existing correct behavior.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_preserve_existing_behavior ________________________\n\n    def test_preserve_existing_behavior():\n        \"\"\"Preserve check: Ensure existing correct behavior is maintained.\n    \n        Tests cases that were passing before the bug was introduced.\n        These should still pass after the fix.\n        \"\"\"\n        # Existing test cases from test_money.py\n        assert format_vnd(Decimal(\"1234567\")) == \"1.234.567 đ\"\n        assert format_vnd(Decimal(\"50\")) == \"50 đ\"\n        assert format_vnd(Decimal(\"12345678\")) == \"12.345.678 đ\"\n    \n        # Additional edge cases that should work correctly\n        assert format_vnd(Decimal(\"1\")) == \"1 đ\"\n        assert format_vnd(Decimal(\"10\")) == \"10 đ\"\n>       assert format_vnd(Decimal(\"100\")) == \"100 đ\"\nE       AssertionError: assert '.100 đ' == '100 đ'\nE         \nE         - 100 đ\nE         + .100 đ\nE         ? +\n\ntest_fa_check_2.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_existing_behavior - AssertionError: ...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n.100 đ' == '100 đ'\nE         \nE         - 100 đ\nE         + .100 đ\nE         ? +\n\ntest_fa_check_2.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_existing_behavior - AssertionError: ...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_caller_report_usage():\n    \"\"\"Caller check: Verify that format_vnd works correctly in report usage.\n    \n    Tests the usage pattern from mini_claim/report.py where format_vnd\n    is used to format total_cost and compute_payout values.\n    \"\"\"\n    # Test cases simulating report usage\n    # These are typical values that might appear in a report\n    \n    # Small amounts\n    assert format_vnd(Decimal(\"1000\")) == \"1.000 đ\"\n    assert format_vnd(Decimal(\"5000\")) == \"5.000 đ\"\n    assert format_vnd(Decimal(\"10000\")) == \"10.000 đ\"\n    \n    # Medium amounts\n    assert format_vnd(Decimal(\"100000\")) == \"100.000 đ\"\n    assert format_vnd(Decimal(\"500000\")) == \"500.000 đ\"\n    assert format_vnd(Decimal(\"1000000\")) == \"1.000.000 đ\"\n    \n    # Large amounts\n    assert format_vnd(Decimal(\"10000000\")) == \"10.000.000 đ\"\n    assert format_vnd(Decimal(\"50000000\")) == \"50.000.000 đ\"\n    assert format_vnd(Decimal(\"100000000\")) == \"100.000.000 đ\"\n    assert format_vnd(Decimal(\"1000000000\")) == \"1.000.000.000 đ\"\n    \n    # Edge cases\n    assert format_vnd(Decimal(\"0\")) == \"0 đ\"\n    assert format_vnd(Decimal(\"1\")) == \"1 đ\"\n    assert format_vnd(Decimal(\"999\")) == \"999 đ\"\n    assert format_vnd(Decimal(\"1000\")) == \"1.000 đ\"\n    \n    # Negative amounts (if applicable)\n    assert format_vnd(Decimal(\"-1000\")) == \"-1.000 đ\"\n    assert format_vnd(Decimal(\"-500000\")) == \"-500.000 đ\"",
+      "rationale": "Caller check: Verifies that format_vnd works correctly in the report usage pattern. Tests typical values that might appear in a report (total_cost and compute_payout). Ensures the fix doesn't break existing callers of format_vnd.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_caller_report_usage ___________________________\n\n    def test_caller_report_usage():\n        \"\"\"Caller check: Verify that format_vnd works correctly in report usage.\n    \n        Tests the usage pattern from mini_claim/report.py where format_vnd\n        is used to format total_cost and compute_payout values.\n        \"\"\"\n        # Test cases simulating report usage\n        # These are typical values that might appear in a report\n    \n        # Small amounts\n        assert format_vnd(Decimal(\"1000\")) == \"1.000 đ\"\n        assert format_vnd(Decimal(\"5000\")) == \"5.000 đ\"\n        assert format_vnd(Decimal(\"10000\")) == \"10.000 đ\"\n    \n        # Medium amounts\n>       assert format_vnd(Decimal(\"100000\")) == \"100.000 đ\"\nE       AssertionError: assert '.100.000 đ' == '100.000 đ'\nE         \nE         - 100.000 đ\nE         + .100.000 đ\nE         ? +\n\ntest_fa_check_3.py:20: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_report_usage - AssertionError: assert ...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n100.000 đ'\nE         \nE         - 100.000 đ\nE         + .100.000 đ\nE         ? +\n\ntest_fa_check_3.py:20: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_report_usage - AssertionError: assert ...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import format_vnd\n\ndef test_repro_bug():\n    \"\"\"Test the exact bug cases from the bug description.\n    Bug: 123.456 đồng becomes '.123.456 đ' instead of '123.456 đ'\n    Bug: 500 đồng becomes '.500 đ' instead of '500 đ'\n    \"\"\"\n    # 123.456 đồng -> should be \"123.456 đ\"\n    assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\", f\"Expected '123.456 đ', got '{format_vnd(Decimal('123456'))}'\"\n    \n    # 500 đồng -> should be \"500 đ\"\n    assert format_vnd(Decimal(\"500\")) == \"500 đ\", f\"Expected '500 đ', got '{format_vnd(Decimal('500'))}'\"",
+      "rationale": "Reproduces the exact bug described: format_vnd adds a leading dot to numbers like 123456 and 500, producing '.123.456 đ' and '.500 đ' instead of '123.456 đ' and '500 đ'.",
+      "target": "format_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Test the exact bug cases from the bug description.\n        Bug: 123.456 đồng becomes '.123.456 đ' instead of '123.456 đ'\n        Bug: 500 đồng becomes '.500 đ' instead of '500 đ'\n        \"\"\"\n        # 123.456 đồng -> should be \"123.456 đ\"\n>       assert format_vnd(Decimal(\"123456\")) == \"123.456 đ\", f\"Expected '123.456 đ', got '{format_vnd(Decimal('123456'))}'\"\nE       AssertionError: Expected '123.456 đ', got '.123.456 đ'\nE       assert '.123.456 đ' == '123.456 đ'\nE         \nE         - 123.456 đ\nE         + .123.456 đ\nE         ? +\n\ntest_fa_check_4.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_repro_bug - AssertionError: Expected '123.456...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

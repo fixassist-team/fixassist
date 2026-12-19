@@ -1,0 +1,102 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "diff --git a/qbugs/shunting_yard.py b/qbugs/shunting_yard.py\nindex 174ac91..31eaa6e 100644\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,7 +13,7 @@ def shunting_yard(tokens):\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n-            while opstack and precedence[token] <= precedence[opstack[-1]]:\n+            while opstack and precedence[token] < precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n \n     while opstack:\n",
+    "test_code": "import pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n    # When we have consecutive operators with equal precedence, the original code\n    # with <= will pop the first operator, but the patched code with < won't.\n    # This causes operators to be missing from the output.\n    result = shunting_yard([1, '+', 2, '+', 3])\n    # Expected: [1, 2, '+', '+', 3]\n    # Bug: operators are missing from output\n    assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -1,23 +1,23 @@\n \n def shunting_yard(tokens):\n     precedence = {\n         '+': 1,\n         '-': 1,\n         '*': 2,\n         '/': 2\n     }\n \n     rpntokens = []\n     opstack = []\n     for token in tokens:\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n-            while opstack and precedence[token] <= precedence[opstack[-1]]:\n+            while opstack and precedence[token] < precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n \n     return rpntokens\n \n \n \"\"\"\n Infix to RPN Conversion\n shunting-yard\n \n \n Uses Dijkstra's shunting-yard algorithm to transform infix notation into equivalent Reverse Polish Notation.\n \n Input:\n     tokens: A list of tokens in infix notation\n \n Precondition:\n     all(isinstance(token, int) or token in '+-*/' for token in tokens)\n \n Output:\n     The input tokens reordered into Reverse Polish Notation\n \n Examples:\n     >>> shunting_yard([10, '-', 5, '-', 2])\n     [10, 5, '-', 2, '-']\n     >>> shunting_yard([34, '-', 12, '/', 5])\n     [34, 12, 5, '/' ,'-']\n     >>> shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n     [4, 9, 9, '*', '+', 10, '-', 13, '+']\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 165756,
+    "tool_calls": 29
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n        # When we have consecutive operators with equal precedence, the original code\n        # with <= will pop the first operator, but the patched code with < won't.\n        # This causes operators to be missing from the output.\n        result = shunting_yard([1, '+', 2, '+', 3])\n        # Expected: [1, 2, '+', '+', 3]\n        # Bug: operators are missing from output\n>       assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\nE       AssertionError: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE       assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE         \nE         At index 2 diff: 3 != '+'\nE         Right contains 2 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Expected [1, 2, ...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n        # When we have consecutive operators with equal precedence, the original code\n        # with <= will pop the first operator, but the patched code with < won't.\n        # This causes operators to be missing from the output.\n        result = shunting_yard([1, '+', 2, '+', 3])\n        # Expected: [1, 2, '+', '+', 3]\n        # Bug: operators are missing from output\n>       assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\nE       AssertionError: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE       assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE         \nE         At index 2 diff: 3 != '+'\nE         Right contains 2 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Expected [1, 2, ...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n    # When we have consecutive operators with equal precedence, the original code\n    # with <= will pop the first operator, but the patched code with < won't.\n    # This causes operators to be missing from the output.\n    result = shunting_yard([1, '+', 2, '+', 3])\n    # Expected: [1, 2, '+', '+', 3]\n    # Bug: operators are missing from output\n    assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n        # When we have consecutive operators with equal precedence, the original code\n        # with <= will pop the first operator, but the patched code with < won't.\n        # This causes operators to be missing from the output.\n        result = shunting_yard([1, '+', 2, '+', 3])\n        # Expected: [1, 2, '+', '+', 3]\n        # Bug: operators are missing from output\n>       assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\nE       AssertionError: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE       assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE         \nE         At index 2 diff: 3 != '+'\nE         Right contains 2 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Expected [1, 2, ...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 449.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro():\n    \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n    # When we have consecutive operators with equal precedence, the original code\n    # with <= will pop the first operator, but the patched code with < won't.\n    # This causes operators to be missing from the output.\n    result = shunting_yard([1, '+', 2, '+', 3])\n    # Expected: [1, 2, '+', '+', 3]\n    # Bug: operators are missing from output\n    assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"",
+      "rationale": "The bug is that shunting_yard returns wrong results on some inputs. The test case [1, '+', 2, '+', 3] should produce [1, 2, '+', '+', 3] but the original code fails to include operators in the output.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n        # When we have consecutive operators with equal precedence, the original code\n        # with <= will pop the first operator, but the patched code with < won't.\n        # This causes operators to be missing from the output.\n        result = shunting_yard([1, '+', 2, '+', 3])\n        # Expected: [1, 2, '+', '+', 3]\n        # Bug: operators are missing from output\n>       assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\nE       AssertionError: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE       assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE         \nE         At index 2 diff: 3 != '+'\nE         Right contains 2 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Expected [1, 2, '+', ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test case that exposes the bug: consecutive operators with equal precedence.\"\"\"\n        # When we have consecutive operators with equal precedence, the original code\n        # with <= will pop the first operator, but the patched code with < won't.\n        # This causes operators to be missing from the output.\n        result = shunting_yard([1, '+', 2, '+', 3])\n        # Expected: [1, 2, '+', '+', 3]\n        # Bug: operators are missing from output\n>       assert result == [1, 2, '+', '+', 3], f\"Expected [1, 2, '+', '+', 3], got {result}\"\nE       AssertionError: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE       assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE         \nE         At index 2 diff: 3 != '+'\nE         Right contains 2 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Expected [1, 2, '+', ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_generalize():\n    \"\"\"Test that shunting_yard handles equal precedence operators correctly across many inputs.\"\"\"\n    # Test various inputs with equal precedence operators\n    test_cases = [\n        ([1, '+', 2, '+', 3], [1, 2, '+', '+', 3]),\n        ([1, '*', 2, '*', 3], [1, 2, '*', '*', 3]),\n        ([1, '+', 2, '-', 3], [1, 2, '+', '-', 3]),\n        ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n        ([1, '*', 2, '/', 3], [1, 2, 3, '*', '/']),\n        ([1, '+', 2, '*', 3], [1, 2, 3, '+', '*']),\n        ([1, '*', 2, '+', 3], [1, 2, 3, '*', '+']),\n        ([1, '+', 2, '+', 3], [1, 2, 3, '+', '+']),\n        ([1, '+', 2, '+', 3, '+'], [1, 2, 3, '+', '+', '+']),\n        ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n    ]\n    \n    for tokens, expected in test_cases:\n        result = shunting_yard(tokens)\n        assert result == expected, f\"For {tokens}: Expected {expected}, got {result}\"",
+      "rationale": "The bug is that shunting_yard returns wrong results on some inputs, specifically when operators have equal precedence. This test covers many such cases to ensure the fix works generally, not just for the specific example.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "\"\"\"Test that shunting_yard handles equal precedence operators correctly across many inputs.\"\"\"\n        # Test various inputs with equal precedence operators\n        test_cases = [\n            ([1, '+', 2, '+', 3], [1, 2, '+', '+', 3]),\n            ([1, '*', 2, '*', 3], [1, 2, '*', '*', 3]),\n            ([1, '+', 2, '-', 3], [1, 2, '+', '-', 3]),\n            ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n            ([1, '*', 2, '/', 3], [1, 2, 3, '*', '/']),\n            ([1, '+', 2, '*', 3], [1, 2, 3, '+', '*']),\n            ([1, '*', 2, '+', 3], [1, 2, 3, '*', '+']),\n            ([1, '+', 2, '+', 3], [1, 2, 3, '+', '+']),\n            ([1, '+', 2, '+', 3, '+'], [1, 2, 3, '+', '+', '+']),\n            ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = shunting_yard(tokens)\n>           assert result == expected, f\"For {tokens}: Expected {expected}, got {result}\"\nE           AssertionError: For [1, '+', 2, '+', 3]: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE           assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE             \nE             At index 2 diff: 3 != '+'\nE             Right contains 2 more items, first extra item: '+'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: For [1, '+', 2, ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "\"\"\"Test that shunting_yard handles equal precedence operators correctly across many inputs.\"\"\"\n        # Test various inputs with equal precedence operators\n        test_cases = [\n            ([1, '+', 2, '+', 3], [1, 2, '+', '+', 3]),\n            ([1, '*', 2, '*', 3], [1, 2, '*', '*', 3]),\n            ([1, '+', 2, '-', 3], [1, 2, '+', '-', 3]),\n            ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n            ([1, '*', 2, '/', 3], [1, 2, 3, '*', '/']),\n            ([1, '+', 2, '*', 3], [1, 2, 3, '+', '*']),\n            ([1, '*', 2, '+', 3], [1, 2, 3, '*', '+']),\n            ([1, '+', 2, '+', 3], [1, 2, 3, '+', '+']),\n            ([1, '+', 2, '+', 3, '+'], [1, 2, 3, '+', '+', '+']),\n            ([1, '+', 2, '+', 3, '+', 4], [1, 2, 3, 4, '+', '+', '+']),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = shunting_yard(tokens)\n>           assert result == expected, f\"For {tokens}: Expected {expected}, got {result}\"\nE           AssertionError: For [1, '+', 2, '+', 3]: Expected [1, 2, '+', '+', 3], got [1, 2, 3]\nE           assert [1, 2, 3] == [1, 2, '+', '+', 3]\nE             \nE             At index 2 diff: 3 != '+'\nE             Right contains 2 more items, first extra item: '+'\nE             Use -v to get more diff\n\ntest_fa_check_1.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: For [1, '+', 2, ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

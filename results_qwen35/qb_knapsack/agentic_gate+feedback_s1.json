@@ -1,0 +1,152 @@
+{
+  "bug_id": "qb_knapsack",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_knapsack",
+    "diff": "diff --git a/qbugs/knapsack.py b/qbugs/knapsack.py\nindex 493c2d3..bbd03fa 100644\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -3,19 +3,19 @@ def knapsack(capacity, items):\n     from collections import defaultdict\n     memo = defaultdict(int)\n \n-    for i in range(1, len(items) + 1):\n-        weight, value = items[i - 1]\n+    for i in range(len(items)):\n+        weight, value = items[i]\n \n-        for j in range(1, capacity + 1):\n-            memo[i, j] = memo[i - 1, j]\n+        for j in range(capacity + 1):\n+            memo[i + 1, j] = memo[i, j]\n \n             if weight < j:\n-                memo[i, j] = max(\n-                    memo[i, j],\n-                    value + memo[i - 1, j - weight]\n+                memo[i + 1, j] = max(\n+                    memo[i + 1, j],\n+                    value + memo[i, j - weight]\n                 )\n \n-    return memo[len(items), capacity]\n+    return memo[len(items) + 1, capacity]\n \n \"\"\"\n Knapsack\n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/qbugs/knapsack.py\n+++ b/qbugs/knapsack.py\n@@ -1,19 +1,19 @@\n \n def knapsack(capacity, items):\n     from collections import defaultdict\n     memo = defaultdict(int)\n \n-    for i in range(1, len(items) + 1):\n-        weight, value = items[i - 1]\n+    for i in range(len(items)):\n+        weight, value = items[i]\n \n-        for j in range(1, capacity + 1):\n-            memo[i, j] = memo[i - 1, j]\n+        for j in range(capacity + 1):\n+            memo[i + 1, j] = memo[i, j]\n \n-            if weight < j:\n-                memo[i, j] = max(\n-                    memo[i, j],\n-                    value + memo[i - 1, j - weight]\n-                )\n+            if weight < j:\n+                memo[i + 1, j] = max(\n+                    memo[i + 1, j],\n+                    value + memo[i, j - weight]\n+                )\n \n-    return memo[len(items), capacity]\n+    return memo[len(items) + 1, capacity]\n \n \"\"\"\n Knapsack\n knapsack\n```",
+    "attempt": 2,
+    "tokens": 501707,
+    "tool_calls": 57
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 644.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_repro():\n    # Brute-force reference implementation\n    def brute_force(capacity, items):\n        n = len(items)\n        # dp[i][j] = max value considering first i items with capacity j\n        dp = [[0] * (capacity + 1) for _ in range(n + 1)]\n        \n        for i in range(1, n + 1):\n            weight, value = items[i - 1]\n            for j in range(capacity + 1):\n                dp[i][j] = dp[i - 1][j]\n                if weight < j:\n                    dp[i][j] = max(dp[i][j], value + dp[i - 1][j - weight])\n        \n        return dp[n][capacity]\n    \n    # Test cases that should expose the bug\n    test_cases = [\n        (10, [(5, 10), (3, 5)]),\n        (10, [(4, 5), (3, 4), (2, 3)]),\n        (10, [(6, 10), (5, 8), (20, 4)]),\n        (10, [(0, 10), (5, 5)]),\n        (0, [(5, 10), (3, 5)]),\n        (10, []),\n        (10, [(100, 100)]),\n        (5, [(3, 5), (2, 3)]),\n        (10, [(2, 1), (3, 1), (4, 1), (5, 1)]),\n    ]\n    \n    for capacity, items in test_cases:\n        expected = brute_force(capacity, items)\n        result = knapsack(capacity, items)\n        assert result == expected, f\"capacity={capacity}, items={items}: expected={expected}, got={result}\"",
+      "rationale": "This check uses a brute-force reference implementation to verify the knapsack function returns the correct maximum value for various inputs. It should FAIL on the original code if there's a bug, and PASS if the patch fixes the bug.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_generalize_property():\n    \"\"\"\n    Property: For any set of items, the knapsack value should be non-negative\n    and should not exceed the sum of all item values.\n    \"\"\"\n    random.seed(0)\n    \n    for _ in range(100):\n        capacity = random.randint(0, 100)\n        n = random.randint(0, 10)\n        items = []\n        for _ in range(n):\n            weight = random.randint(0, 100)\n            value = random.randint(0, 100)\n            items.append((weight, value))\n        \n        result = knapsack(capacity, items)\n        \n        # Property 1: result should be non-negative\n        assert result >= 0, f\"Result should be non-negative, got {result}\"\n        \n        # Property 2: result should not exceed sum of all item values\n        total_value = sum(v for _, v in items)\n        assert result <= total_value, f\"Result {result} exceeds total value {total_value}\"\n        \n        # Property 3: if capacity is 0, result should be 0\n        if capacity == 0:\n            assert result == 0, f\"Result should be 0 for capacity=0, got {result}\"\n        \n        # Property 4: if items is empty, result should be 0\n        if n == 0:\n            assert result == 0, f\"Result should be 0 for empty items, got {result}\"",
+      "rationale": "This check verifies that the knapsack function returns non-negative values that don't exceed the sum of all item values. It also checks edge cases like capacity=0 and empty items. This property should hold for any correct implementation.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_generalize_property ___________________________\n\n    def test_generalize_property():\n        \"\"\"\n        Property: For any set of items, the knapsack value should be non-negative\n        and should not exceed the sum of all item values.\n        \"\"\"\n>       random.seed(0)\nE       NameError: name 'random' is not defined\n\ntest_fa_check_1.py:9: NameError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - NameError: name 'random...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_generalize_property ___________________________\n\n    def test_generalize_property():\n        \"\"\"\n        Property: For any set of items, the knapsack value should be non-negative\n        and should not exceed the sum of all item values.\n        \"\"\"\n>       random.seed(0)\nE       NameError: name 'random' is not defined\n\ntest_fa_check_0.py:9: NameError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_generalize_property - NameError: name 'random...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_preserve_normal_inputs():\n    \"\"\"\n    Preserve: The function should return correct results for normal inputs.\n    \"\"\"\n    # Test case from the docstring\n    result = knapsack(100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)])\n    assert result == 19, f\"Expected 19, got {result}\"\n    \n    # Additional test cases\n    assert knapsack(10, [(5, 10), (3, 5)]) == 15\n    assert knapsack(10, [(4, 5), (3, 4), (2, 3)]) == 12\n    assert knapsack(10, [(6, 10), (5, 8), (20, 4)]) == 10\n    assert knapsack(0, [(5, 10), (3, 5)]) == 0\n    assert knapsack(10, []) == 0\n    assert knapsack(10, [(100, 100)]) == 0",
+      "rationale": "This check verifies that the function returns correct results for normal inputs, including the example from the docstring.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_preserve_normal_inputs __________________________\n\n    def test_preserve_normal_inputs():\n        \"\"\"\n        Preserve: The function should return correct results for normal inputs.\n        \"\"\"\n        # Test case from the docstring\n        result = knapsack(100, [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)])\n>       assert result == 19, f\"Expected 19, got {result}\"\nE       AssertionError: Expected 19, got 0\nE       assert 0 == 19\n\ntest_fa_check_1.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_preserve_normal_inputs - AssertionError: Expe...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_caller_usage():\n    \"\"\"\n    Caller: The function should work correctly when called with typical usage patterns.\n    \"\"\"\n    # Simulate typical usage patterns\n    capacity = 100\n    items = [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)]\n    result = knapsack(capacity, items)\n    assert result == 19, f\"Expected 19, got {result}\"",
+      "rationale": "This check verifies that the function works correctly when called with typical usage patterns.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_caller_usage _______________________________\n\n    def test_caller_usage():\n        \"\"\"\n        Caller: The function should work correctly when called with typical usage patterns.\n        \"\"\"\n        # Simulate typical usage patterns\n        capacity = 100\n        items = [(60, 10), (50, 8), (20, 4), (20, 4), (8, 3), (3, 2)]\n        result = knapsack(capacity, items)\n>       assert result == 19, f\"Expected 19, got {result}\"\nE       AssertionError: Expected 19, got 0\nE       assert 0 == 19\n\ntest_fa_check_2.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_caller_usage - AssertionError: Expected 19, g...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.knapsack import knapsack\n\ndef test_generalize_differential():\n    \"\"\"\n    Differential: Compare knapsack result with a simple upper bound.\n    The result should never exceed the sum of all item values (since we can't take more value than available).\n    \"\"\"\n    random.seed(0)\n    \n    for _ in range(100):\n        capacity = random.randint(0, 100)\n        n = random.randint(0, 10)\n        items = []\n        for _ in range(n):\n            weight = random.randint(0, 100)\n            value = random.randint(0, 100)\n            items.append((weight, value))\n        \n        result = knapsack(capacity, items)\n        \n        # The result should never exceed the sum of all item values\n        total_value = sum(v for _, v in items)\n        assert result <= total_value, f\"Result {result} exceeds total value {total_value}\"\n        \n        # The result should never exceed capacity * max_value_per_unit (upper bound)\n        if items:\n            max_value_per_unit = max(v / w for w, v in items if w > 0)\n            upper_bound = capacity * max_value_per_unit\n            assert result <= upper_bound, f\"Result {result} exceeds upper bound {upper_bound}\"",
+      "rationale": "This check uses a differential oracle approach to verify that the knapsack result never exceeds reasonable upper bounds. This should catch any implementation errors.",
+      "target": "knapsack",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        \"\"\"\n        Differential: Compare knapsack result with a simple upper bound.\n        The result should never exceed the sum of all item values (since we can't take more value than available).\n        \"\"\"\n>       random.seed(0)\nE       NameError: name 'random' is not defined\n\ntest_fa_check_4.py:9: NameError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_generalize_differential - NameError: name 'ra...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        \"\"\"\n        Differential: Compare knapsack result with a simple upper bound.\n        The result should never exceed the sum of all item values (since we can't take more value than available).\n        \"\"\"\n>       random.seed(0)\nE       NameError: name 'random' is not defined\n\ntest_fa_check_3.py:9: NameError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_generalize_differential - NameError: name 'ra...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

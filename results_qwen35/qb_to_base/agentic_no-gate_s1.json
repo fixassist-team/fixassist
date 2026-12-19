@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_to_base",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_to_base",
+    "diff": "diff --git a/qbugs/to_base.py b/qbugs/to_base.py\nindex 2abfa6a..6b9a351 100644\n--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -7,7 +7,7 @@ def to_base(num, b):\n         i = num % b\n         num = num // b\n         result = result + alphabet[i]\n-    return result\n+    return result[::-1]\n \n \n \n",
+    "test_code": "import pytest\nimport sys\nsys.path.insert(0, '.')\nfrom qbugs.to_base import to_base\n\n# Test case: 31 in base 16 should be '1F'\n# Bug: without the fix, it returns 'F1' (reversed)\ndef test_to_base_repro():\n    result = to_base(31, 16)\n    assert result == '1F', f\"Expected '1F' but got '{result}'\"",
+    "rationale": "Now I understand the file structure. The bug is on line 10 - it should return `result[::-1]` instead of `result` to reverse the string since digits are extracted from least significant to most significant.\n\nLet me create the proper diff:\n\n```diff\n--- a/qbugs/to_base.py\n+++ b/qbugs/to_base.py\n@@ -1,11 +1,11 @@\n \n import string\n def to_base(num, b):\n     result = ''\n     alphabet = string.digits + string.ascii_uppercase\n     while num > 0:\n         i = num % b\n         num = num // b\n         result = result + alphabet[i]\n-    return result\n+    return result[::-1]\n \n \n \n \"\"\"\n Integer Base Conversion\n@@ -14,19 +14,19 @@ Integer Base Conversion\n base-conversion\n \n \n Input:\n     num: A base-10 integer to convert.\n     b: The target base to convert it to.\n \n Precondition:\n     num > 0, 2 <= b <= 36.\n \n Output:\n     A string representing the value of num in base b.\n \n Example:\n     >>> to_base(31, 16)\n     '1F'\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 91957,
+    "tool_calls": 19
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 74.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nimport sys\nsys.path.insert(0, '.')\nfrom qbugs.to_base import to_base\n\n# Test case: 31 in base 16 should be '1F'\n# Bug: without the fix, it returns 'F1' (reversed)\ndef test_to_base_repro():\n    result = to_base(31, 16)\n    assert result == '1F', f\"Expected '1F' but got '{result}'\"",
+      "rationale": "Reproduces the bug where to_base returns reversed result string. The function computes digits from least significant to most significant and appends them to result, but doesn't reverse at the end. For 31 in base 16, correct output is '1F' but buggy output is 'F1'.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_to_base_repro ______________________________\n\n    def test_to_base_repro():\n        result = to_base(31, 16)\n>       assert result == '1F', f\"Expected '1F' but got '{result}'\"\nE       AssertionError: Expected '1F' but got 'F1'\nE       assert 'F1' == '1F'\nE         \nE         - 1F\nE         + F1\n\ntest_fa_check_0.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_to_base_repro - AssertionError: Expected '1F'...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport sys\nsys.path.insert(0, '.')\nfrom qbugs.to_base import to_base\n\ndef to_base10(s, b):\n    \"\"\"Convert a base-b string back to base-10 integer.\"\"\"\n    alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'\n    result = 0\n    for char in s:\n        result = result * b + alphabet.index(char)\n    return result\n\ndef test_to_base_generalize_property():\n    \"\"\"Verify that to_base output can be converted back to original number.\"\"\"\n    # Test various inputs: boundary, small, large, different bases\n    test_cases = [\n        (1, 2),   # minimum num, minimum base\n        (2, 2),   # minimum num, base 2\n        (3, 2),   # 3 in binary is '11'\n        (10, 2),  # 10 in binary is '1010'\n        (15, 2),  # 15 in binary is '1111'\n        (31, 2),  # 31 in binary is '11111'\n        (31, 16), # 31 in hex is '1F'\n        (255, 16),# 255 in hex is 'FF'\n        (1000, 10),# 1000 in decimal is '1000'\n        (1000, 8), # 1000 in octal\n        (1000, 2), # 1000 in binary\n        (36, 36), # 36 in base 36 is '10'\n        (37, 36), # 37 in base 36 is '11'\n    ]\n    \n    for num, b in test_cases:\n        result = to_base(num, b)\n        # Verify: convert back to base-10 and check it equals original\n        back_to_10 = to_base10(result, b)\n        assert back_to_10 == num, f\"to_base({num}, {b}) = '{result}', but converting back gives {back_to_10}\"",
+      "rationale": "Generalize check using a metamorphic property: any correct base conversion must be reversible. The output string converted back to base-10 must equal the original input. This property holds for ANY correct implementation and will fail on the buggy code where the result is reversed.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "se_generalize_property _______________________\n\n    def test_to_base_generalize_property():\n        \"\"\"Verify that to_base output can be converted back to original number.\"\"\"\n        # Test various inputs: boundary, small, large, different bases\n        test_cases = [\n            (1, 2),   # minimum num, minimum base\n            (2, 2),   # minimum num, base 2\n            (3, 2),   # 3 in binary is '11'\n            (10, 2),  # 10 in binary is '1010'\n            (15, 2),  # 15 in binary is '1111'\n            (31, 2),  # 31 in binary is '11111'\n            (31, 16), # 31 in hex is '1F'\n            (255, 16),# 255 in hex is 'FF'\n            (1000, 10),# 1000 in decimal is '1000'\n            (1000, 8), # 1000 in octal\n            (1000, 2), # 1000 in binary\n            (36, 36), # 36 in base 36 is '10'\n            (37, 36), # 37 in base 36 is '11'\n        ]\n    \n        for num, b in test_cases:\n            result = to_base(num, b)\n            # Verify: convert back to base-10 and check it equals original\n            back_to_10 = to_base10(result, b)\n>           assert back_to_10 == num, f\"to_base({num}, {b}) = '{result}', but converting back gives {back_to_10}\"\nE           AssertionError: to_base(2, 2) = '01', but converting back gives 1\nE           assert 1 == 2\n\ntest_fa_check_1.py:37: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_to_base_generalize_property - AssertionError:...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nimport sys\nsys.path.insert(0, '.')\nfrom qbugs.to_base import to_base\n\ndef test_to_base_preserve_single_digit():\n    \"\"\"For num < b, the output is a single character, so reversing doesn't change it.\n    This behavior should be preserved by the fix.\"\"\"\n    # Single digit cases where num < b\n    assert to_base(1, 16) == '1'\n    assert to_base(15, 16) == 'F'\n    assert to_base(9, 16) == '9'\n    assert to_base(35, 36) == 'Z'\n    assert to_base(1, 36) == '1'\n    assert to_base(35, 36) == 'Z'",
+      "rationale": "Preserve check for single-digit outputs where num < b. In these cases, the output is a single character, so reversing doesn't change it. The fix should not affect this behavior.",
+      "target": "to_base",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

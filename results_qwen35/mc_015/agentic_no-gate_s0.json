@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_015",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see that in the tests, `LineItem` is created without specifying `quantity`, so it defaults to `1` (an `int`).\n\nLet me think about this more carefully. The error message says \"can't multiply sequence by non-int of type 'decimal.Decimal'\". This is a Python error that occurs when you try to multiply a string (sequence) by a non-integer.\n\nSo the issue is:\n- `item.amount` is a string (sequence)\n- `item.quantity` is a `Decimal`\n\nBut wait, looking at the code in `line_total`:\n```python\nreturn round_vnd(item.amount * item.quantity)\n```\n\nIf `item.amount` is a string and `item.quantity` is a `Decimal`, then `item.amount * item.quantity` would fail with the error \"can't multiply sequence by non-int of type 'decimal.Decimal'\".\n\nSo the issue is that `item.amount` is not being parsed as a `Decimal`. Let me check if there's a case where `amount` is not being passed through `parse_amount`.\n\nActually, I think I need to look at the `_load_item` function more carefully:\n\n```python\ndef _load_item(d: dict) -> LineItem:\n    return LineItem(\n        code=d[\"code\"],\n        description=d.get(\"description\", \"\"),\n        amount=parse_amount(d[\"amount\"]),\n        service_date=date.fromisoformat(d[\"service_date\"]),\n        quantity=int(d.get(\"quantity\", 1)),\n    )\n```\n\nThis looks correct. `amount` is parsed using `parse_amount`, and `quantity` is converted to `int`.\n\nWait, maybe the issue is that `quantity` is being set to a `Decimal` in some other place. Let me check if there's a case where `quantity` is not being converted to `int`.\n\nActually, I think I need to look at this from a different angle. Let me check if there's a case where `quantity` is being set to a `Decimal` in the `dedupe_items` function or somewhere else.\n\nHmm, let me re-read the error message again: \"can't multiply sequence by non-int of type 'decimal.Decimal'\".\n\nThis error occurs when you try to multiply a string (sequence) by a non-integer. So:\n- `item.amount` is a string (sequence)\n- `item.quantity` is a `Decimal` (non-",
+    "attempt": 1,
+    "tokens": 78771,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 580.0,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

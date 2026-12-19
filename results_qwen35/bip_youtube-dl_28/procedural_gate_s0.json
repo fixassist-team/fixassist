@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_28",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_28",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex d39f313a4..aa6cdcdd4 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -396,7 +396,11 @@ def _htmlentity_transform(entity):\n             numstr = '0%s' % numstr\n         else:\n             base = 10\n-        return compat_chr(int(numstr, base))\n+        try:\n+            return compat_chr(int(numstr, base))\n+        except (ValueError, OverflowError):\n+            # Nếu số quá lớn để chuyển đổi thành int, giữ nguyên chuỗi\n+            return ('&%s;' % entity)\n \n     # Unknown entity in name, return its literal representation\n     return ('&%s;' % entity)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_large_entity():\n    \"\"\"Test that unescapeHTML handles very large numeric entities without crashing.\"\"\"\n    # Mô tả lỗi: unescapeHTML bị crash (ValueError) với entity số quá lớn như '&#2013266066;'\n    # Lỗi xảy ra do int(numstr, base) vượt quá giới hạn của kiểu số nguyên trong Python (overflow)\n    input_str = '&#2013266066;'\n    \n    # Code hiện tại sẽ ném ValueError: int() argument must be a string, a bytes-like object or a number, not 'int'\n    # hoặc OverflowError nếu số quá lớn cho int()\n    with pytest.raises(ValueError):\n        unescapeHTML(input_str)\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_large_entity():\n    \"\"\"Test that unescapeHTML handles very large numeric entities without crashing.\"\"\"\n    # Mô tả lỗi: unescapeHTML bị crash (ValueError) với entity số quá lớn như '&#2013266066;'\n    # Lỗi xảy ra do int(numstr, base) vượt quá giới hạn của kiểu số nguyên trong Python (overflow)\n    input_str = '&#2013266066;'\n    \n    # Code hiện tại sẽ ném ValueError: int() argument must be a string, a bytes-like object or a number, not 'int'\n    # hoặc OverflowError nếu số quá lớn cho int()\n    with pytest.raises(ValueError):\n        unescapeHTML(input_str)\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -369,11 +369,13 @@ def _htmlentity_transform(entity):\n     # Known non-numeric HTML entity\n     if entity in compat_html_entities.name2codepoint:\n         return compat_chr(compat_html_entities.name2codepoint[entity])\n \n     mobj = re.match(r'#(x[0-9a-fA-F]+|[0-9]+)', entity)\n     if mobj is not None:\n         numstr = mobj.group(1)\n         if numstr.startswith('x'):\n             base = 16\n             numstr = '0%s' % numstr\n         else:\n             base = 10\n-        return compat_chr(int(numstr, base))\n+        try:\n+            return compat_chr(int(numstr, base))\n+        except (ValueError, OverflowError):\n+            # Nếu số quá lớn để chuyển đổi thành int, giữ nguyên chuỗi\n+            return ('&%s;' % entity)\n \n     # Unknown entity in name, return its literal representation\n     return ('&%s;' % entity)\n```",
+    "attempt": 1,
+    "tokens": 23753,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.65,
+        "log_tail": "precationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/ynet.py:28\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/ynet.py:28: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/youku.py:91\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/youku.py:91: DeprecationWarning: invalid escape sequence \\:\n    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\:._-1234567890')\n\nyoutube_dl/extractor/youporn.py:27\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/youporn.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/youporn.py:46\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:71\n  /tmp/fa_wt_khxfenop/youtube_dl/extractor/zingmp3.py:71: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 410 warnings in 0.47s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "ynet.py:28: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/youku.py:91\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/youku.py:91: DeprecationWarning: invalid escape sequence \\:\n    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\:._-1234567890')\n\nyoutube_dl/extractor/youporn.py:27\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/youporn.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/youporn.py:46\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:71\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/zingmp3.py:71: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescapeHTML_large_entity - Failed: DID ...\n1 failed, 410 warnings in 0.49s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n/yourupload.py:22\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:71\n  /tmp/fa_wt_yqj0epa2/youtube_dl/extractor/zingmp3.py:71: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_unescapeHTML_large_entity - Failed: DID ...\n1 failed, 410 warnings in 0.49s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 13.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

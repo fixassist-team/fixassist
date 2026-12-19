@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_gcd",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_gcd",
+    "diff": "diff --git a/qbugs/gcd.py b/qbugs/gcd.py\nindex d0a6618..c1cebd7 100644\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -2,7 +2,7 @@ def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_repro():\n    # Test case that fails with buggy code\n    # gcd(21, 35) should return 7\n    result = gcd(21, 35)\n    assert result == 7, f\"Expected 7, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/gcd.py\n+++ b/qbugs/gcd.py\n@@ -1,6 +1,6 @@\n def gcd(a, b):\n     if b == 0:\n         return a\n     else:\n-        return gcd(a % b, b)\n+        return gcd(b, a % b)\n \n \n\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 120018,
+    "tool_calls": 29
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_gcd_repro ________________________________\n\n    def test_gcd_repro():\n        # Test case that fails with buggy code\n        # gcd(21, 35) should return 7\n>       result = gcd(21, 35)\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_gcd_repro - RecursionError: maximum recu...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 253.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_repro():\n    # Test case that fails with buggy code\n    # gcd(21, 35) should return 7\n    result = gcd(21, 35)\n    assert result == 7, f\"Expected 7, got {result}\"",
+      "rationale": "The bug causes infinite recursion when computing gcd(21, 35) because the algorithm calls gcd(a % b, b) instead of gcd(b, a % b). With a=21, b=35, we get gcd(21 % 35, 35) = gcd(21, 35) which loops infinitely. The correct result is 7.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_gcd_repro ________________________________\n\n    def test_gcd_repro():\n        # Test case that fails with buggy code\n        # gcd(21, 35) should return 7\n>       result = gcd(21, 35)\n\ntest_fa_check_0.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_gcd_repro - RecursionError: maximum recursion...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef correct_gcd(a, b):\n    \"\"\"Brute-force reference implementation of GCD\"\"\"\n    if a < 0:\n        a = -a\n    if b < 0:\n        b = -b\n    for i in range(min(a, b), 0, -1):\n        if a % i == 0 and b % i == 0:\n            return i\n    return 1\n\ndef test_gcd_generalize():\n    \"\"\"Verify GCD is correct over many inputs using differential oracle\"\"\"\n    test_cases = [\n        (21, 35),\n        (35, 21),\n        (100, 50),\n        (50, 100),\n        (17, 19),\n        (19, 17),\n        (0, 5),\n        (5, 0),\n        (0, 0),\n        (10, 10),\n        (7, 14),\n        (14, 7),\n        (1000, 500),\n        (500, 1000),\n        (1, 100),\n        (100, 1),\n    ]\n    \n    for a, b in test_cases:\n        result = gcd(a, b)\n        expected = correct_gcd(a, b)\n        assert result == expected, f\"gcd({a}, {b}) = {result}, expected {expected}\"",
+      "rationale": "Verify GCD correctness over many inputs using a brute-force differential oracle. This check will fail on the original buggy code (which causes RecursionError) and pass only when the fix is applied. It tests various edge cases including zeros, commutativity, and large numbers.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_gcd_generalize ______________________________\n\n    def test_gcd_generalize():\n        \"\"\"Verify GCD is correct over many inputs using differential oracle\"\"\"\n        test_cases = [\n            (21, 35),\n            (35, 21),\n            (100, 50),\n            (50, 100),\n            (17, 19),\n            (19, 17),\n            (0, 5),\n            (5, 0),\n            (0, 0),\n            (10, 10),\n            (7, 14),\n            (14, 7),\n            (1000, 500),\n            (500, 1000),\n            (1, 100),\n            (100, 1),\n        ]\n    \n        for a, b in test_cases:\n>           result = gcd(a, b)\n\ntest_fa_check_1.py:37: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nqbugs/gcd.py:5: in gcd\n    return gcd(a % b, b)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_gcd_generalize - RecursionError: maximum recu...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_gcd_generalize ______________________________\n\n    def test_gcd_generalize():\n        \"\"\"Verify GCD is correct over many inputs using differential oracle\"\"\"\n        test_cases = [\n            (21, 35),\n            (35, 21),\n            (100, 50),\n            (50, 100),\n            (17, 19),\n            (19, 17),\n            (0, 5),\n            (5, 0),\n            (0, 0),\n            (10, 10),\n            (7, 14),\n            (14, 7),\n            (1000, 500),\n            (500, 1000),\n            (1, 100),\n            (100, 1),\n        ]\n    \n        for a, b in test_cases:\n            result = gcd(a, b)\n            expected = correct_gcd(a, b)\n>           assert result == expected, f\"gcd({a}, {b}) = {result}, expected {expected}\"\nE           AssertionError: gcd(0, 5) = 5, expected 1\nE           assert 5 == 1\n\ntest_fa_check_1.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_gcd_generalize - AssertionError: gcd(0, 5) = ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_preserve():\n    \"\"\"Test inputs that work with buggy code (b=0 case)\"\"\"\n    assert gcd(5, 0) == 5\n    assert gcd(0, 0) == 0",
+      "rationale": "Verify that the base case (b=0) still works correctly after the patch. This is existing correct behavior that must be preserved.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.gcd import gcd\n\ndef test_gcd_preserve():\n    \"\"\"Test inputs that work with buggy code (b=0 case)\"\"\"\n    assert gcd(5, 0) == 5\n    assert gcd(0, 0) == 0",
+      "rationale": "Verify that the base case (b=0) still works correctly after the patch. This is existing correct behavior that must be preserved.",
+      "target": "gcd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..4fc1d5b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,8 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        normalized_code = _norm_code(code)\n+        return normalized_code in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.policy import Policy, load_policy\n\n\ndef test_xn01_exclusion_case_insensitive():\n    \"\"\"\n    Tái hiện lỗi: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi nằm ở hàm is_service_excluded không xử lý trường hợp không phân biệt hoa/thường.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ là 'XN01' (thường hoa)\n    policy_data = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_data)\n\n    # Kiểm tra ngày nằm trong thời hạn hợp đồng\n    service_date = date(2023, 6, 15)\n    assert policy.covers(service_date) is True\n\n    # Test case 1: Mã dịch vụ nhập vào là 'xn01' (thấp hơn)\n    # Hiện tại hàm trả về False (không loại trừ) -> Sai, mong đợi True (loại trừ)\n    result = policy.is_service_excluded(\"xn01\")\n    assert result is True, f\"Dịch vụ 'xn01' nên bị loại trừ khi danh sách chứa 'XN01', nhưng kết quả là {result}\"\n\n    # Test case 2: Đảm bảo tính nhất quán với đầu vào thường hoa\n    result2 = policy.is_service_excluded(\"XN01\")\n    assert result2 is True, f\"Dịch vụ 'XN01' nên bị loại trừ, nhưng kết quả là {result2}\"\n\n    # Test case 3: Đảm bảo không ảnh hưởng đến các mã khác\n    assert policy.is_service_excluded(\"XN02\") is False\n    assert policy.is_service_excluded(\"xn02\") is False\n",
+    "rationale": "### Phân tích lỗi\nDịch vụ 'xn01' bị loại trừ nhưng vẫn được chi trả vì hàm `is_service_excluded` sử dụng toán tử `in` để kiểm tra danh sách. Trong Python, `code in list` thực hiện so sánh bằng giá trị (`==`), do đó 'xn01' (thấp hơn) sẽ không khớp với 'XN01' (thường hoa) trong danh sách. Cần thêm logic chuyển đổi mã dịch vụ sang chữ thường trước khi kiểm tra.\n\n```python\nimport pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.policy import Policy, load_policy\n\n\ndef test_xn01_exclusion_case_insensitive():\n    \"\"\"\n    Tái hiện lỗi: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Lỗi nằm ở hàm is_service_excluded không xử lý trường hợp không phân biệt hoa/thường.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ là 'XN01' (thường hoa)\n    policy_data = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_data)\n\n    # Kiểm tra ngày nằm trong thời hạn hợp đồng\n    service_date = date(2023, 6, 15)\n    assert policy.covers(service_date) is True\n\n    # Test case 1: Mã dịch vụ nhập vào là 'xn01' (thấp hơn)\n    # Hiện tại hàm trả về False (không loại trừ) -> Sai, mong đợi True (loại trừ)\n    result = policy.is_service_excluded(\"xn01\")\n    assert result is True, f\"Dịch vụ 'xn01' nên bị loại trừ khi danh sách chứa 'XN01', nhưng kết quả là {result}\"\n\n    # Test case 2: Đảm bảo tính nhất quán với đầu vào thường hoa\n    result2 = policy.is_service_excluded(\"XN01\")\n    assert result2 is True, f\"Dịch vụ 'XN01' nên bị loại trừ, nhưng kết quả là {result2}\"\n\n    # Test case 3: Đảm bảo không ảnh hưởng đến các mã khác\n    assert policy.is_service_excluded(\"XN02\") is False\n    assert policy.is_service_excluded(\"xn02\") is False\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -48,7 +48,8 @@ class Policy:\n     def is_serv",
+    "attempt": 1,
+    "tokens": 2075,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "e _____________________\n\n    def test_xn01_exclusion_case_insensitive():\n        \"\"\"\n        Tái hiện lỗi: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n        Lỗi nằm ở hàm is_service_excluded không xử lý trường hợp không phân biệt hoa/thường.\n        \"\"\"\n        # Tạo policy với dịch vụ loại trừ là 'XN01' (thường hoa)\n        policy_data = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"1000000\",\n            \"copay_percent\": \"10\",\n            \"excluded_services\": [\"XN01\"]\n        }\n        policy = load_policy(policy_data)\n    \n        # Kiểm tra ngày nằm trong thời hạn hợp đồng\n        service_date = date(2023, 6, 15)\n        assert policy.covers(service_date) is True\n    \n        # Test case 1: Mã dịch vụ nhập vào là 'xn01' (thấp hơn)\n        # Hiện tại hàm trả về False (không loại trừ) -> Sai, mong đợi True (loại trừ)\n        result = policy.is_service_excluded(\"xn01\")\n>       assert result is True, f\"Dịch vụ 'xn01' nên bị loại trừ khi danh sách chứa 'XN01', nhưng kết quả là {result}\"\nE       AssertionError: Dịch vụ 'xn01' nên bị loại trừ khi danh sách chứa 'XN01', nhưng kết quả là False\nE       assert False is True\n\ntest_fixassist_agent.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_xn01_exclusion_case_insensitive - Assert...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 17.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}
