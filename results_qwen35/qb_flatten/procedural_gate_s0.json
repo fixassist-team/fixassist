@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_flatten",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_flatten",
+    "diff": "diff --git a/qbugs/flatten.py b/qbugs/flatten.py\nindex e3e7933..e09d8bb 100644\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -4,7 +4,7 @@ def flatten(arr):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "test_code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_nested_list_with_empty_sublist():\n    \"\"\"\n    Test case based on the description: flatten should return a generator for non-list objects.\n    Input: [[1, [], [2, 3]], [[4]], 5]\n    Expected: [1, 2, 3, 4, 5]\n    \n    The bug is in the else branch: yield flatten(x) when x is not a list.\n    If x is an integer (e.g., 5), flatten(5) is called.\n    In the buggy code, flatten(5) iterates over '5'. In Python 3, iterating over an int yields nothing (empty iterator).\n    So 5 is never yielded.\n    \"\"\"\n    result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n\ndef test_flatten_mixed_types():\n    \"\"\"\n    Another case to ensure non-list scalars are yielded correctly.\n    Input: [1, [2, 3], 4]\n    Expected: [1, 2, 3, 4]\n    \"\"\"\n    result = list(flatten([1, [2, 3], 4]))\n    assert result == [1, 2, 3, 4], f\"Expected [1, 2, 3, 4], got {result}\"\n\ndef test_flatten_deeply_nested():\n    \"\"\"\n    Test deeply nested structure.\n    Input: [[1, [2]], [3, [4, [5]]]]\n    Expected: [1, 2, 3, 4, 5]\n    \"\"\"\n    result = list(flatten([[1, [2]], [3, [4, [5]]]]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.flatten import flatten\n\ndef test_flatten_nested_list_with_empty_sublist():\n    \"\"\"\n    Test case based on the description: flatten should return a generator for non-list objects.\n    Input: [[1, [], [2, 3]], [[4]], 5]\n    Expected: [1, 2, 3, 4, 5]\n    \n    The bug is in the else branch: yield flatten(x) when x is not a list.\n    If x is an integer (e.g., 5), flatten(5) is called.\n    In the buggy code, flatten(5) iterates over '5'. In Python 3, iterating over an int yields nothing (empty iterator).\n    So 5 is never yielded.\n    \"\"\"\n    result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n\ndef test_flatten_mixed_types():\n    \"\"\"\n    Another case to ensure non-list scalars are yielded correctly.\n    Input: [1, [2, 3], 4]\n    Expected: [1, 2, 3, 4]\n    \"\"\"\n    result = list(flatten([1, [2, 3], 4]))\n    assert result == [1, 2, 3, 4], f\"Expected [1, 2, 3, 4], got {result}\"\n\ndef test_flatten_deeply_nested():\n    \"\"\"\n    Test deeply nested structure.\n    Input: [[1, [2]], [3, [4, [5]]]]\n    Expected: [1, 2, 3, 4, 5]\n    \"\"\"\n    result = list(flatten([[1, [2]], [3, [4, [5]]]]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n```\n\n```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,10 +1,10 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n```",
+    "attempt": 1,
+    "tokens": 1659,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "at 0x7f368968ae30>]\nE       assert [<generator o...7f368968ae30>] == [1, 2, 3, 4]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f368968ace0> != 1\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:25: AssertionError\n__________________________ test_flatten_deeply_nested __________________________\n\n    def test_flatten_deeply_nested():\n        \"\"\"\n        Test deeply nested structure.\n        Input: [[1, [2]], [3, [4, [5]]]]\n        Expected: [1, 2, 3, 4, 5]\n        \"\"\"\n        result = list(flatten([[1, [2]], [3, [4, [5]]]]))\n>       assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, 5], got [<generator object flatten at 0x7f368968b680>, <generator object flatten at 0x7f368968b760>, <generator object flatten at 0x7f368968b6f0>, <generator object flatten at 0x7f368968b840>, <generator object flatten at 0x7f368968b920>]\nE       assert [<generator o...7f368968b920>] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f368968b680> != 1\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_flatten_nested_list_with_empty_sublist\nFAILED test_fixassist_agent.py::test_flatten_mixed_types - AssertionError: Ex...\nFAILED test_fixassist_agent.py::test_flatten_deeply_nested - AssertionError: ...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 12.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

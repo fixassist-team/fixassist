@@ -1,0 +1,173 @@
+{
+  "bug_id": "qb_powerset",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_powerset",
+    "diff": "diff --git a/qbugs/powerset.py b/qbugs/powerset.py\nindex b287c51..09188e2 100644\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -3,7 +3,7 @@ def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n \n",
+    "test_code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_includes_empty_set():\n    \"\"\"The empty set should always be in the powerset result.\"\"\"\n    result = powerset(['a', 'b', 'c'])\n    assert [] in result, \"Empty set [] should be in the powerset\"\n    assert len(result) == 8, f\"Expected 8 subsets for 3 elements, got {len(result)}\"",
+    "rationale": "```diff\n--- a/qbugs/powerset.py\n+++ b/qbugs/powerset.py\n@@ -1,9 +1,9 @@\n \n def powerset(arr):\n     if arr:\n         first, *rest = arr #python3 just like car and cdr (in this case anyway..)\n         rest_subsets = powerset(rest)\n-        return [[first] + subset for subset in rest_subsets]\n+        return rest_subsets + [[first] + subset for subset in rest_subsets]\n     else:\n         return [[]]\n```",
+    "attempt": 1,
+    "tokens": 109604,
+    "tool_calls": 28
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_includes_empty_set _______________________\n\n    def test_powerset_includes_empty_set():\n        \"\"\"The empty set should always be in the powerset result.\"\"\"\n        result = powerset(['a', 'b', 'c'])\n>       assert [] in result, \"Empty set [] should be in the powerset\"\nE       AssertionError: Empty set [] should be in the powerset\nE       assert [] in [['a', 'b', 'c']]\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_powerset_includes_empty_set - AssertionE...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.59,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 76.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_includes_empty_set():\n    \"\"\"The empty set should always be in the powerset result.\"\"\"\n    result = powerset(['a', 'b', 'c'])\n    assert [] in result, \"Empty set [] should be in the powerset\"\n    assert len(result) == 8, f\"Expected 8 subsets for 3 elements, got {len(result)}\"",
+      "rationale": "The bug is that the original powerset function doesn't include the empty set in its result. The patch fixes this by prepending rest_subsets (which contains [[]] from the base case) to the result. This test verifies that the empty set is always present in the powerset output.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_powerset_includes_empty_set _______________________\n\n    def test_powerset_includes_empty_set():\n        \"\"\"The empty set should always be in the powerset result.\"\"\"\n        result = powerset(['a', 'b', 'c'])\n>       assert [] in result, \"Empty set [] should be in the powerset\"\nE       AssertionError: Empty set [] should be in the powerset\nE       assert [] in [['a', 'b', 'c']]\n\ntest_fa_check_0.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_powerset_includes_empty_set - AssertionError:...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_size_and_empty_set_property():\n    \"\"\"Verify that powerset always returns 2^n subsets including the empty set.\"\"\"\n    test_cases = [\n        [],\n        ['a'],\n        ['a', 'b'],\n        ['a', 'b', 'c'],\n        ['x', 'y', 'z', 'w'],\n        ['1', '2', '3'],\n    ]\n    \n    for arr in test_cases:\n        n = len(arr)\n        result = powerset(arr)\n        \n        # The empty set must always be present\n        assert [] in result, f\"Empty set missing for input {arr}\"\n        \n        # The size must be exactly 2^n\n        expected_size = 2 ** n\n        assert len(result) == expected_size, f\"Expected {expected_size} subsets for {n} elements, got {len(result)}\"\n        \n        # All subsets should be unique (no duplicates)\n        subset_ids = [id(sub) for sub in result]\n        assert len(subset_ids) == len(set(subset_ids)), f\"Duplicate subsets found for input {arr}\"",
+      "rationale": "This property-based check verifies the core invariant: for any input array with n elements, the powerset must return exactly 2^n subsets, always including the empty set, with no duplicate subsets. This cannot be fooled by an overfit patch that only fixes specific cases.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_powerset_size_and_empty_set_property ___________________\n\n    def test_powerset_size_and_empty_set_property():\n        \"\"\"Verify that powerset always returns 2^n subsets including the empty set.\"\"\"\n        test_cases = [\n            [],\n            ['a'],\n            ['a', 'b'],\n            ['a', 'b', 'c'],\n            ['x', 'y', 'z', 'w'],\n            ['1', '2', '3'],\n        ]\n    \n        for arr in test_cases:\n            n = len(arr)\n            result = powerset(arr)\n    \n            # The empty set must always be present\n>           assert [] in result, f\"Empty set missing for input {arr}\"\nE           AssertionError: Empty set missing for input ['a']\nE           assert [] in [['a']]\n\ntest_fa_check_1.py:20: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_powerset_size_and_empty_set_property - Assert...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_structure_preserved():\n    \"\"\"Verify that powerset returns a list of lists with correct structure.\"\"\"\n    result = powerset(['a', 'b', 'c'])\n    \n    # Result should be a list of lists\n    assert isinstance(result, list), \"Result should be a list\"\n    for subset in result:\n        assert isinstance(subset, list), \"Each element should be a list\"\n    \n    # All elements should be unique subsets of the input\n    input_set = set(['a', 'b', 'c'])\n    for subset in result:\n        assert set(subset).issubset(input_set), f\"Subset {subset} is not a subset of input\"\n    \n    # The input itself should be in the result\n    assert ['a', 'b', 'c'] in result, \"The input array should be in the powerset\"",
+      "rationale": "This check verifies that the powerset function maintains its correct structure: returns a list of lists, all elements are subsets of the input, and the input itself is included. This behavior should be preserved by the fix.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_recursive_structure():\n    \"\"\"Verify that powerset works correctly for nested recursive calls.\"\"\"\n    # Test with a single element - should return [[], ['a']]\n    result = powerset(['a'])\n    assert len(result) == 2, f\"Expected 2 subsets for 1 element, got {len(result)}\"\n    assert [] in result\n    assert ['a'] in result\n    \n    # Test with two elements - should return 4 subsets\n    result = powerset(['a', 'b'])\n    assert len(result) == 4, f\"Expected 4 subsets for 2 elements, got {len(result)}\"\n    assert [] in result\n    assert ['a'] in result\n    assert ['b'] in result\n    assert ['a', 'b'] in result",
+      "rationale": "This check verifies that the recursive structure of powerset works correctly for various input sizes. It tests the internal recursive calls and ensures the function produces correct results for edge cases like single-element arrays.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.62,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________ test_powerset_recursive_structure _______________________\n\n    def test_powerset_recursive_structure():\n        \"\"\"Verify that powerset works correctly for nested recursive calls.\"\"\"\n        # Test with a single element - should return [[], ['a']]\n        result = powerset(['a'])\n>       assert len(result) == 2, f\"Expected 2 subsets for 1 element, got {len(result)}\"\nE       AssertionError: Expected 2 subsets for 1 element, got 1\nE       assert 1 == 2\nE        +  where 1 = len([['a']])\n\ntest_fa_check_3.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_powerset_recursive_structure - AssertionError...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nets for 1 element, got 1\nE       assert 1 == 2\nE        +  where 1 = len([['a']])\n\ntest_fa_check_3.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_powerset_recursive_structure - AssertionError...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.powerset import powerset\n\ndef test_powerset_empty_array():\n    \"\"\"Verify that powerset handles empty array correctly.\"\"\"\n    result = powerset([])\n    assert result == [[]], f\"Expected [[]] for empty input, got {result}\"\n    assert len(result) == 1\n    assert result[0] == []",
+      "rationale": "This check verifies that the powerset function correctly handles the edge case of an empty array, returning a list containing only the empty set. This behavior should be preserved by the fix.",
+      "target": "powerset",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.69,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

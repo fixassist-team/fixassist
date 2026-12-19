@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_subsequences",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_subsequences",
+    "diff": "diff --git a/qbugs/subsequences.py b/qbugs/subsequences.py\nindex 53b119f..66f8899 100644\n--- a/qbugs/subsequences.py\n+++ b/qbugs/subsequences.py\n@@ -3,7 +3,7 @@ def subsequences(a, b, k):\n         return []\n \n     ret = []\n-    for i in range(a, b + 1 - k):\n+    for i in range(a, b - k + 2):\n         ret.extend(\n             [i] + rest for rest in subsequences(i + 1, b, k - 1)\n         )\n",
+    "test_code": "import pytest\nfrom qbugs.subsequences import subsequences\n\ndef test_subsequences_bug():\n    # Test case từ mô tả lỗi: a=1, b=5, k=3\n    # Kết quả mong đợi: [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4]]\n    # Code hiện tại sẽ bỏ sót các dãy bắt đầu từ 3 (ví dụ [3, 4, 5]) do vòng lặp range dừng sớm.\n    result = subsequences(a=1, b=5, k=3)\n    expected = [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4]]\n    \n    # Kiểm tra độ dài danh sách\n    assert len(result) == len(expected), f\"Độ dài không khớp: {len(result)} vs {len(expected)}\"\n    \n    # Kiểm tra nội dung danh sách (sắp xếp để so sánh dễ dàng)\n    result_sorted = sorted(result)\n    expected_sorted = sorted(expected)\n    assert result_sorted == expected_sorted, f\"Nội dung không khớp. Got: {result}, Expected: {expected}\"\n\ndef test_subsequences_edge_case():\n    # Trường hợp biên: a=3, b=5, k=3\n    # Chỉ có 1 dãy: [3, 4, 5]\n    result = subsequences(a=3, b=5, k=3)\n    expected = [[3, 4, 5]]\n    assert result == expected, f\"Trường hợp biên sai: {result} vs {expected}\"\n",
+    "rationale": "### Phân tích ngắn\nHàm `subsequences` bị lỗi do vòng lặp `range(a, b + 1 - k)` dừng sớm hơn cần thiết. Để tạo dãy độ dài `k` bắt đầu từ `i`, giá trị lớn nhất cho `i` phải đảm bảo `i + (k-1) <= b`, tức là `i <= b - k + 1`. Tuy nhiên, `range(a, b + 1 - k)` bao gồm cả `b - k + 1`, nhưng do cách tính toán lại, vòng lặp thực tế chỉ chạy đến `b - k` (nếu `b+1-k` là giới hạn trên, thì `range` lấy `b-k`). Cụ thể, với `a=1, b=5, k=3`, giới hạn là `5+1-3=3`, vòng lặp chạy `i=1, 2`. Khi `i=2`, cần thêm 2 số tiếp theo (3, 4) để đạt độ dài 3, nhưng `subsequences(3, 5, 2)` sẽ chỉ trả về `[3, 4]`, tạo thành `[2, 3, 4]`. Tuy nhiên, logic sai thực sự nằm ở việc `range` không bao gồm đủ các giá trị cần thiết để tạo ra tất cả các tổ hợp. Ví dụ: `a=1, b=5, k=3`. Cần `[1,2,3], [1,2,4], [1,2,5], [1,3,4], [1,3,5], [1,4,5], [2,3,4], [2,3,5], [2,4,5], [3,4,5]`. Code hiện tại với `range(1, 3)` chỉ chạy `i=1, 2`. Khi `i=2`, gọi `subsequences(3, 5, 2)`. `range(3, 5+1-2=4)` chạy `j=3`. `subsequences(3, 5, 1)` trả về `[3, 4, 5]`. Kết quả từ `i=2` là `[2, 3, 4, 5]` độ dài 4? Không, `subsequences(3, 5, 2)` với `range(3, 4)` chạy `j=3`. `subsequences(3, 5, 1)` trả về `[3, 4, 5]`. Vậy kết quả là `[2] + [3, 4, 5]` = `[2, 3, 4, 5]` độ dài 4. Rõ ràng logic `range` sai. Giới hạn trên của `range` phải là `b - k + 1 + 1`? Không. Số lượng phần tử còn lại cần lấy là `k-1`. Giá trị lớn nhất cho phần tử đầu tiên là `b - (k-1)`. Vậy `range` phải chạy đến `b - k + 1 + 1`? Đúng là `b - k + 2`. Ví dụ `b=5, k=3` -> `5-3+2 = 4`. `range(1, 4)` chạy `1, 2, 3`. Khi `i=3`, cần 2 số tiếp theo từ `4, 5`. `subsequences(4, 5, 2)` -> `range(4, 5+1-2=4)` -> rỗng? Sai. `range(4, 4)` rỗng. Vậy `subsequences(4, 5, 2)` trả về `[]`. Điều này có nghĩa là `i` không được phép lớn hơn `b - k + 1`. Vậy giới hạn `b + 1 - k` là đúng? `5+1-3 = 3`. `range(1, 3)` chạy `1, 2`. Thiếu `3`. Tại sao thiếu `3`? Vì khi `i=3`, cần 2 số từ `4, 5`. `subsequences(4, 5, 2)` cần `range(4, 5+1-2=4)` -> rỗng. Vậy công thức `b + 1 - k` là sai. Công thức đ",
+    "attempt": 1,
+    "tokens": 2932,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 39.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

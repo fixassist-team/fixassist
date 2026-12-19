@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Let me think about this differently. Maybe the issue is with the condition. In some implementations, when operators have equal precedence, we should pop the stack operator first (for left-associative operators). The current code does this with `<=`.\n\nBut wait, let me check if there's a subtle bug. What if the issue is that the condition should be `<` instead of `<=`?\n\nLet me trace through `[1, '+', 2, '+', 3]` again with `<`:\n- token=1: [1]\n- token='+': push '+' → opstack=['+']\n- token=2: [1, 2]\n- token='+': precedence['+'] (1) < precedence['+'] (1) → False, don't pop, push '+' → opstack=['+', '+']\n- token=3: [1, 2, 3]\n- End: pop '+' then '+' → [1, 2, 3, '+', '+']\n\nThat's also correct!\n\nHmm, both `<` and `<=` seem to work for left-associative operators. Let me think about this more carefully.\n\nActually, I think I might have been overcomplicating this. Let me re-read the standard algorithm one more time.\n\nThe standard shunting-yard algorithm for left-associative operators:\n> When an operator is encountered, pop all operators from the stack that have greater or equal precedence.\n\nSo the condition is: pop while `precedence[opstack[-1]] >= precedence[token]`.\n\nThis is equivalent to: pop while `precedence[token] <= precedence[opstack[-1]]`.\n\nThe current code has `precedence[token] <= precedence[opstack[-1]]`, which is correct!\n\nWait, maybe the bug is that the condition should be `>` instead of `<=`? Let me check.\n\nIf we use `>`:\n- pop while `precedence[token] > precedence[opstack[-1]]`\n- This means we only pop when the current token has higher precedence than the stack top.\n\nLet me trace through `[1, '*', 2, '+', 3]` with `>`:\n- token=1: [1]\n- token='*': push '*' → opstack=['*']\n- token=2: [1, 2]\n- token='+': precedence['+'] (1) > precedence['*'] (2) → False, don't pop, push '+' → opstack=['*', '+']\n- token=3: [1, 2, 3]\n- End: pop '+' then '*' → [1, 2, 3, '+', '*']\n\nThat's correct!\n\nHmm, both `>` and `<=` seem to work. Let me think about this differently.\n\nActually, I th",
+    "attempt": 1,
+    "tokens": 55113,
+    "tool_calls": 5
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 135.3,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

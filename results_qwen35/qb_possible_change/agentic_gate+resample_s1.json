@@ -1,0 +1,102 @@
+{
+  "bug_id": "qb_possible_change",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_possible_change",
+    "diff": "diff --git a/qbugs/possible_change.py b/qbugs/possible_change.py\nindex d99752a..956a201 100644\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -4,6 +4,8 @@ def possible_change(coins, total):\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n",
+    "test_code": "import pytest\nfrom qbugs.possible_change import possible_change\n\ndef test_empty_coins():\n    \"\"\"Test that empty coins list returns 0, not crashes.\"\"\"\n    # This should return 0, but original code will crash with ValueError\n    result = possible_change([], 5)\n    assert result == 0",
+    "rationale": "```diff\n--- a/qbugs/possible_change.py\n+++ b/qbugs/possible_change.py\n@@ -1,10 +1,12 @@\n # Python 3\n def possible_change(coins, total):\n     if total == 0:\n         return 1\n     if total < 0:\n         return 0\n+    if not coins:\n+        return 0\n \n     first, *rest = coins\n     return possible_change(coins, total - first) + possible_change(rest, total)\n```",
+    "attempt": 1,
+    "tokens": 204083,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_empty_coins _______________________________\n\n    def test_empty_coins():\n        \"\"\"Test that empty coins list returns 0, not crashes.\"\"\"\n        # This should return 0, but original code will crash with ValueError\n>       result = possible_change([], 5)\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_empty_coins - ValueError: not enough val...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 175.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.possible_change import possible_change\n\ndef test_empty_coins():\n    \"\"\"Test that empty coins list returns 0, not crashes.\"\"\"\n    # This should return 0, but original code will crash with ValueError\n    result = possible_change([], 5)\n    assert result == 0",
+      "rationale": "The bug description states that possible_change returns wrong results on some inputs. The patch adds a check for empty coins list. The original code crashes with ValueError when coins is empty, which is incorrect behavior. This test verifies that empty coins list should return 0.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_empty_coins _______________________________\n\n    def test_empty_coins():\n        \"\"\"Test that empty coins list returns 0, not crashes.\"\"\"\n        # This should return 0, but original code will crash with ValueError\n>       result = possible_change([], 5)\n\ntest_fa_check_0.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 5\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_empty_coins - ValueError: not enough values t...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.possible_change import possible_change\n\ndef reference_count_ways(coins, total):\n    \"\"\"Reference implementation: count ways to make change using dynamic programming.\"\"\"\n    if total < 0:\n        return 0\n    if total == 0:\n        return 1\n    \n    # DP approach: dp[i] = number of ways to make change for amount i\n    dp = [0] * (total + 1)\n    dp[0] = 1\n    \n    for coin in coins:\n        for i in range(coin, total + 1):\n            dp[i] += dp[i - coin]\n    \n    return dp[total]\n\ndef test_generalize_empty_coins():\n    \"\"\"Generalize: empty coins should always return 0 for any total.\"\"\"\n    for total in [0, 1, 5, 10, 100, -1, 1000]:\n        result = possible_change([], total)\n        assert result == 0, f\"Empty coins should return 0 for total={total}\"\n\ndef test_generalize_single_coin():\n    \"\"\"Generalize: single coin should return 1 if total is divisible, 0 otherwise.\"\"\"\n    for coin in [1, 2, 5, 10, 25, 100]:\n        for total in [0, 1, coin, coin*2, coin*3, coin+1, coin-1, 0, -1]:\n            result = possible_change([coin], total)\n            expected = reference_count_ways([coin], total)\n            assert result == expected, f\"Single coin {coin}, total {total}: got {result}, expected {expected}\"\n\ndef test_generalize_multiple_coins():\n    \"\"\"Generalize: multiple coins should match reference implementation.\"\"\"\n    test_cases = [\n        ([1], 5),\n        ([1, 2], 5),\n        ([1, 5, 10, 25], 11),  # From docstring: should be 4\n        ([1, 2, 5], 10),\n        ([2, 5], 10),\n        ([1, 3], 6),\n    ]\n    for coins, total in test_cases:\n        result = possible_change(coins, total)\n        expected = reference_count_ways(coins, total)\n        assert result == expected, f\"coins={coins}, total={total}: got {result}, expected {expected}\"",
+      "rationale": "Generalize check using differential oracle: verifies that possible_change matches a correct reference implementation (dynamic programming) on many inputs including edge cases (empty coins, single coin, multiple coins). This prevents overfit patches that only handle specific examples.",
+      "target": "possible_change",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "lt = possible_change(coins, total)\n\ntest_fa_check_1.py:46: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/possible_change.py:9: in possible_change\n    return possible_change(coins, total - first) + possible_change(rest, total)\nqbugs/possible_change.py:9: in possible_change\n    return possible_change(coins, total - first) + possible_change(rest, total)\nqbugs/possible_change.py:9: in possible_change\n    return possible_change(coins, total - first) + possible_change(rest, total)\nqbugs/possible_change.py:9: in possible_change\n    return possible_change(coins, total - first) + possible_change(rest, total)\nqbugs/possible_change.py:9: in possible_change\n    return possible_change(coins, total - first) + possible_change(rest, total)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncoins = [], total = 1\n\n    def possible_change(coins, total):\n        if total == 0:\n            return 1\n        if total < 0:\n            return 0\n    \n>       first, *rest = coins\nE       ValueError: not enough values to unpack (expected at least 1, got 0)\n\nqbugs/possible_change.py:8: ValueError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_empty_coins - AssertionError: Empt...\nFAILED test_fa_check_1.py::test_generalize_single_coin - ValueError: not enou...\nFAILED test_fa_check_1.py::test_generalize_multiple_coins - ValueError: not e...\n3 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "F..                                                                      [100%]\n=================================== FAILURES ===================================\n_________________________ test_generalize_empty_coins __________________________\n\n    def test_generalize_empty_coins():\n        \"\"\"Generalize: empty coins should always return 0 for any total.\"\"\"\n        for total in [0, 1, 5, 10, 100, -1, 1000]:\n            result = possible_change([], total)\n>           assert result == 0, f\"Empty coins should return 0 for total={total}\"\nE           AssertionError: Empty coins should return 0 for total=0\nE           assert 1 == 0\n\ntest_fa_check_1.py:25: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_empty_coins - AssertionError: Empt...\n1 failed, 2 passed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

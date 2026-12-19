@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_001",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_001",
+    "diff": "--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -19,7 +19,7 @@ def parse_amount(text: str) -> Decimal:\n     \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n \n     '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n-    Chuỗi không hợp lệ -> ValueError.\n+    Chuỗi không hợp lệ -> ValueError.\n     \"\"\"\n     s = \"\".join(str(text).split())\n     s = _SUFFIX.sub(\"\", s)\n@@ -28,7 +28,7 @@ def parse_amount(text: str) -> Decimal:\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n     # Sửa lỗi: Bỏ dấu chấm (phân cách nghìn) trước khi loại bỏ dấu phẩy (phân cách thập phân)\n     # Nếu bỏ dấu phẩy trước, '1.234.567,50' sẽ thành '123456750' -> 123456750.0\n     return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\n\n# Import theo cấu trúc package mini_claim\nfrom mini_claim.money import parse_amount\n\ndef test_parse_amount_vnd_comma_decimal():\n    \"\"\"Tái hiện lỗi: '1.234.567,50' bị đọc thành 123456750 thay vì 1234567.50\"\"\"\n    # Trường hợp lỗi từ mô tả: dấu chấm phân cách nghìn, dấu phẩy phân cách thập phân\n    result = parse_amount(\"1.234.567,50\")\n    expected = Decimal(\"1234567.50\")\n    assert result == expected, f\"Giá trị '1.234.567,50' được đọc là {result}, mong đợi {expected}\"\n    \n    # Kiểm tra thêm trường hợp không có phần thập phân để đảm bảo logic phân cách nghìn vẫn đúng\n    result2 = parse_amount(\"1.234.567\")\n    expected2 = Decimal(\"1234567\")\n    assert result2 == expected2, f\"Giá trị '1.234.567' được đọc là {result2}, mong đợi {expected2}\"\n    \n    # Kiểm tra trường hợp có phần thập phân nhưng không có dấu chấm phân cách nghìn\n    result3 = parse_amount(\"1234567,50\")\n    expected3 = Decimal(\"1234567.50\")\n    assert result3 == expected3, f\"Giá trị '1234567,50' được đọc là {result3}, mong đợi {expected3}\"\n",
+    "rationale": "### Phân tích lỗi\nInput `'1.234.567,50'` có dấu chấm làm phân cách nghìn và dấu phẩy làm phân cách thập phân. Hàm `parse_amount` loại bỏ dấu chấm và dấu phẩy rồi gộp thành chuỗi `'123456750'`, khiến giá trị tăng gấp 100 lần so với ý định (thiếu 2 chữ số thập phân). Cần giữ dấu phẩy làm phân cách thập phân và bỏ dấu chấm làm phân cách nghìn trước khi loại bỏ.\n\n```python\nimport pytest\nfrom decimal import Decimal\n\n# Import theo cấu trúc package mini_claim\nfrom mini_claim.money import parse_amount\n\ndef test_parse_amount_vnd_comma_decimal():\n    \"\"\"Tái hiện lỗi: '1.234.567,50' bị đọc thành 123456750 thay vì 1234567.50\"\"\"\n    # Trường hợp lỗi từ mô tả: dấu chấm phân cách nghìn, dấu phẩy phân cách thập phân\n    result = parse_amount(\"1.234.567,50\")\n    expected = Decimal(\"1234567.50\")\n    assert result == expected, f\"Giá trị '1.234.567,50' được đọc là {result}, mong đợi {expected}\"\n    \n    # Kiểm tra thêm trường hợp không có phần thập phân để đảm bảo logic phân cách nghìn vẫn đúng\n    result2 = parse_amount(\"1.234.567\")\n    expected2 = Decimal(\"1234567\")\n    assert result2 == expected2, f\"Giá trị '1.234.567' được đọc là {result2}, mong đợi {expected2}\"\n    \n    # Kiểm tra trường hợp có phần thập phân nhưng không có dấu chấm phân cách nghìn\n    result3 = parse_amount(\"1234567,50\")\n    expected3 = Decimal(\"1234567.50\")\n    assert result3 == expected3, f\"Giá trị '1234567,50' được đọc là {result3}, mong đợi {expected3}\"\n```\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -19,7 +19,7 @@ def parse_amount(text: str) -> Decimal:\n     \"\"\"Đọc số tiền kiểu VN: '.' phân cách nghìn, ',' phân cách thập phân; bỏ khoảng trắng và hậu tố 'đ'/'VND'.\n \n     '1.234.567' -> 1234567, '1.234.567,50' -> 1234567.50, '500.000 đ' -> 500000.\n-    Chuỗi không hợp lệ -> ValueError.\n+    Chuỗi không hợp lệ -> ValueError.\n     \"\"\"\n     s = \"\".join(str(text).split())\n     s = _SUFFIX.sub(\"\", s)\n@@ -28,7 +28,7 @@ def parse_amount(text: str) -> Decimal:\n         raise ValueError(f\"số tiền kh",
+    "attempt": 1,
+    "tokens": 2366,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_parse_amount_vnd_comma_decimal ______________________\n\n    def test_parse_amount_vnd_comma_decimal():\n        \"\"\"Tái hiện lỗi: '1.234.567,50' bị đọc thành 123456750 thay vì 1234567.50\"\"\"\n        # Trường hợp lỗi từ mô tả: dấu chấm phân cách nghìn, dấu phẩy phân cách thập phân\n        result = parse_amount(\"1.234.567,50\")\n        expected = Decimal(\"1234567.50\")\n>       assert result == expected, f\"Giá trị '1.234.567,50' được đọc là {result}, mong đợi {expected}\"\nE       AssertionError: Giá trị '1.234.567,50' được đọc là 123456750, mong đợi 1234567.50\nE       assert Decimal('123456750') == Decimal('1234567.50')\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_parse_amount_vnd_comma_decimal - Asserti...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 18.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

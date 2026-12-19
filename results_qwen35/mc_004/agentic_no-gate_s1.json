@@ -1,0 +1,124 @@
+{
+  "bug_id": "mc_004",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "import pytest\nfrom datetime import date\nfrom mini_claim.policy import is_within_coverage\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: service date equal to end date should be within coverage.\"\"\"\n    start = date(2026, 1, 1)\n    end = date(2026, 12, 31)\n    service_date = date(2026, 12, 31)\n    \n    # This should be True but fails on original code due to < instead of <=\n    assert is_within_coverage(start, end, service_date) is True, \\\n        f\"Service date {service_date} should be within coverage [ {start}, {end} ]\"",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -15,7 +15,7 @@ def _norm_code(code: str) -> str:\n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n```",
+    "attempt": 1,
+    "tokens": 221986,
+    "tool_calls": 34
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 246.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom mini_claim.policy import is_within_coverage\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: service date equal to end date should be within coverage.\"\"\"\n    start = date(2026, 1, 1)\n    end = date(2026, 12, 31)\n    service_date = date(2026, 12, 31)\n    \n    # This should be True but fails on original code due to < instead of <=\n    assert is_within_coverage(start, end, service_date) is True, \\\n        f\"Service date {service_date} should be within coverage [ {start}, {end} ]\"",
+      "rationale": "Reproduces the exact bug described: service date on the last day of coverage (31/12/2026) is incorrectly rejected when the contract is valid until that date.",
+      "target": "is_within_coverage",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: service date equal to end date should be within coverage.\"\"\"\n        start = date(2026, 1, 1)\n        end = date(2026, 12, 31)\n        service_date = date(2026, 12, 31)\n    \n        # This should be True but fails on original code due to < instead of <=\n>       assert is_within_coverage(start, end, service_date) is True, \\\n            f\"Service date {service_date} should be within coverage [ {start}, {end} ]\"\nE       AssertionError: Service date 2026-12-31 should be within coverage [ 2026-01-01, 2026-12-31 ]\nE       assert False is True\nE        +  where False = is_within_coverage(datetime.date(2026, 1, 1), datetime.date(2026, 12, 31), datetime.date(2026, 12, 31))\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Service date 2026...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom datetime import date, timedelta\nfrom mini_claim.policy import is_within_coverage\n\ndef test_generalize_boundary_coverage():\n    \"\"\"Property: is_within_coverage must correctly handle all boundary cases.\n    \n    For any valid date range [start, end], the function must return True for:\n    - start date (first day of coverage)\n    - end date (last day of coverage)\n    - any date between start and end (inclusive)\n    \n    And return False for:\n    - any date before start\n    - any date after end\n    \"\"\"\n    # Test with various date ranges\n    test_cases = [\n        # Boundary cases\n        (date(2026, 1, 1), date(2026, 12, 31), date(2026, 1, 1), True),   # start date\n        (date(2026, 1, 1), date(2026, 12, 31), date(2026, 12, 31), True), # end date - THE BUG\n        # Single day coverage\n        (date(2026, 1, 1), date(2026, 1, 1), date(2026, 1, 1), True),     # same start and end\n        # Edge cases with year boundaries\n        (date(2025, 12, 31), date(2026, 1, 1), date(2025, 12, 31), True), # end of prev year\n        (date(2025, 12, 31), date(2026, 1, 1), date(2026, 1, 1), True), # start of next year\n        # Various middle dates\n        (date(2026, 1, 1), date(2026, 12, 31), date(2026, 6, 15), True),  # middle\n        (date(2026, 1, 1), date(2026, 12, 31), date(2026, 3, 1), True),   # early\n        (date(2026, 1, 1), date(2026, 12, 31), date(2026, 11, 30), True), # late\n        # Outside coverage\n        (date(2026, 1, 1), date(2026, 12, 31), date(2025, 12, 31), False), # before start\n        (date(2026, 1, 1), date(2026, 12, 31), date(2027, 1, 1), False),   # after end\n        # Short coverage\n        (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 1), True),     # start of short range\n        (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 5), True),     # end of short range\n        (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 3), True),     # middle of short range\n        (date(2026, 6, 1), date(2026, 6, 5), date(2026, 5, 31), False),   # before short range\n        (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 6), False),    # after short range\n    ]\n    \n    for start, end, service_date, expected in test_cases:\n        result = is_within_coverage(start, end, service_date)\n        assert result == expected, \\\n            f\"Failed for [{start}, {end}] with service_date {service_date}: expected {expected}, got {result}\"",
+      "rationale": "Property-based check that verifies is_within_coverage correctly handles all boundary cases (start, end, and dates in between). This prevents overfit patches that only fix the specific 31/12/2026 case but leave other boundary conditions broken.",
+      "target": "is_within_coverage",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "\n            (date(2026, 1, 1), date(2026, 12, 31), date(2026, 11, 30), True), # late\n            # Outside coverage\n            (date(2026, 1, 1), date(2026, 12, 31), date(2025, 12, 31), False), # before start\n            (date(2026, 1, 1), date(2026, 12, 31), date(2027, 1, 1), False),   # after end\n            # Short coverage\n            (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 1), True),     # start of short range\n            (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 5), True),     # end of short range\n            (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 3), True),     # middle of short range\n            (date(2026, 6, 1), date(2026, 6, 5), date(2026, 5, 31), False),   # before short range\n            (date(2026, 6, 1), date(2026, 6, 5), date(2026, 6, 6), False),    # after short range\n        ]\n    \n        for start, end, service_date, expected in test_cases:\n            result = is_within_coverage(start, end, service_date)\n>           assert result == expected, \\\n                f\"Failed for [{start}, {end}] with service_date {service_date}: expected {expected}, got {result}\"\nE           AssertionError: Failed for [2026-01-01, 2026-12-31] with service_date 2026-12-31: expected True, got False\nE           assert False == True\n\ntest_fa_check_1.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_boundary_coverage - AssertionError...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom datetime import date\nfrom mini_claim.policy import is_within_coverage\n\ndef test_preserve_outside_coverage():\n    \"\"\"Preserve: dates outside the coverage range should still be rejected.\n    \n    This verifies the fix doesn't break the existing correct behavior for:\n    - dates before the start date\n    - dates after the end date\n    \"\"\"\n    start = date(2026, 1, 1)\n    end = date(2026, 12, 31)\n    \n    # Dates before start should be False\n    assert is_within_coverage(start, end, date(2025, 12, 31)) is False\n    assert is_within_coverage(start, end, date(2025, 12, 30)) is False\n    \n    # Dates after end should be False\n    assert is_within_coverage(start, end, date(2027, 1, 1)) is False\n    assert is_within_coverage(start, end, date(2027, 12, 31)) is False\n    \n    # Dates in the middle should be True\n    assert is_within_coverage(start, end, date(2026, 6, 15)) is True\n    assert is_within_coverage(start, end, date(2026, 3, 1)) is True\n    assert is_within_coverage(start, end, date(2026, 11, 30)) is True",
+      "rationale": "Preserves existing correct behavior: dates before start and after end should be rejected, and dates in the middle should be accepted.",
+      "target": "is_within_coverage",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_caller_policy_covers():\n    \"\"\"Caller: Policy.covers() method should work correctly with the fix.\n    \n    This verifies that the Policy.covers() method, which calls is_within_coverage,\n    correctly handles boundary dates including the end date.\n    \"\"\"\n    # Test with load_policy\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"Nguyễn Văn A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\"\n    })\n    \n    # Test boundary cases\n    assert p.covers(date(2026, 1, 1)) is True, \"Should cover start date\"\n    assert p.covers(date(2026, 12, 31)) is True, \"Should cover end date (THE BUG)\"\n    assert p.covers(date(2026, 6, 15)) is True, \"Should cover middle date\"\n    \n    # Test outside coverage\n    assert p.covers(date(2025, 12, 31)) is False, \"Should not cover before start\"\n    assert p.covers(date(2027, 1, 1)) is False, \"Should not cover after end\"\n    \n    # Test single day policy\n    p_single = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"B\",\n        \"start\": \"2026-06-01\",\n        \"end\": \"2026-06-01\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\"\n    })\n    assert p_single.covers(date(2026, 6, 1)) is True, \"Single day policy should cover its only day\"",
+      "rationale": "Caller check for Policy.covers() method which calls is_within_coverage. Verifies the fix works correctly through the caller interface.",
+      "target": "Policy.covers",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "_____________ test_caller_policy_covers ___________________________\n\n    def test_caller_policy_covers():\n        \"\"\"Caller: Policy.covers() method should work correctly with the fix.\n    \n        This verifies that the Policy.covers() method, which calls is_within_coverage,\n        correctly handles boundary dates including the end date.\n        \"\"\"\n        # Test with load_policy\n        p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"Nguyễn Văn A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\"\n        })\n    \n        # Test boundary cases\n        assert p.covers(date(2026, 1, 1)) is True, \"Should cover start date\"\n>       assert p.covers(date(2026, 12, 31)) is True, \"Should cover end date (THE BUG)\"\nE       AssertionError: Should cover end date (THE BUG)\nE       assert False is True\nE        +  where False = covers(datetime.date(2026, 12, 31))\nE        +    where covers = Policy(policy_id='P1', holder='Nguyễn Văn A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[]).covers\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fa_check_3.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_policy_covers - AssertionError: Should...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n=[]).covers\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fa_check_3.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_policy_covers - AssertionError: Should...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, load_policy\n\ndef test_caller_policy_covers_end_date():\n    \"\"\"Caller: Policy.covers() method should correctly handle end date.\n    \n    This verifies that the Policy.covers() method, which calls is_within_coverage,\n    correctly includes the end date in the coverage period.\n    \"\"\"\n    # Test with load_policy\n    p = load_policy({\n        \"policy_id\": \"P1\",\n        \"holder\": \"Nguyễn Văn A\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\"\n    })\n    \n    # Test boundary cases\n    assert p.covers(date(2026, 1, 1)) is True, \"Should cover start date\"\n    assert p.covers(date(2026, 12, 31)) is True, \"Should cover end date (THE BUG)\"\n    assert p.covers(date(2026, 6, 15)) is True, \"Should cover middle date\"\n    \n    # Test outside coverage\n    assert p.covers(date(2025, 12, 31)) is False, \"Should not cover before start\"\n    assert p.covers(date(2027, 1, 1)) is False, \"Should not cover after end\"\n    \n    # Test single day policy\n    p_single = load_policy({\n        \"policy_id\": \"P2\",\n        \"holder\": \"B\",\n        \"start\": \"2026-06-01\",\n        \"end\": \"2026-06-01\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"20\"\n    })\n    assert p_single.covers(date(2026, 6, 1)) is True, \"Single day policy should cover its only day\"",
+      "rationale": "Caller check for Policy.covers() method which calls is_within_coverage. Verifies the fix works correctly through the caller interface.",
+      "target": "Policy.covers",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "___ test_caller_policy_covers_end_date ______________________\n\n    def test_caller_policy_covers_end_date():\n        \"\"\"Caller: Policy.covers() method should correctly handle end date.\n    \n        This verifies that the Policy.covers() method, which calls is_within_coverage,\n        correctly includes the end date in the coverage period.\n        \"\"\"\n        # Test with load_policy\n        p = load_policy({\n            \"policy_id\": \"P1\",\n            \"holder\": \"Nguyễn Văn A\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"20\"\n        })\n    \n        # Test boundary cases\n        assert p.covers(date(2026, 1, 1)) is True, \"Should cover start date\"\n>       assert p.covers(date(2026, 12, 31)) is True, \"Should cover end date (THE BUG)\"\nE       AssertionError: Should cover end date (THE BUG)\nE       assert False is True\nE        +  where False = covers(datetime.date(2026, 12, 31))\nE        +    where covers = Policy(policy_id='P1', holder='Nguyễn Văn A', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[]).covers\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fa_check_4.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_caller_policy_covers_end_date - AssertionErro...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n=[]).covers\nE        +    and   datetime.date(2026, 12, 31) = date(2026, 12, 31)\n\ntest_fa_check_4.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_caller_policy_covers_end_date - AssertionErro...\n1 failed in 0.04s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,43 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích ngắn\nHàm `sqrt` sử dụng phương pháp Newton-Raphson nhưng khởi tạo `approx = x / 2` thay vì `x / 2` (đúng) hay `1.0`? Không, `x/2` là khởi tạo hợp lý cho x>=1. Tuy nhiên, vòng lặp `while abs(x - approx) > epsilon` kiểm tra sai số giữa `x` (giá trị ban đầu) và `approx` (ước lượng hiện tại). Điều này là sai vì `x` không đổi trong vòng lặp, trong khi `approx` hội tụ về `sqrt(x)`. Điều kiện dừng nên là `abs(approx - sqrt(x)) < epsilon` hoặc `abs(approx - prev_approx) < epsilon`. Do đó, với `x=2`, `approx` sẽ chạy cho đến khi `abs(2 - approx) < epsilon`. Vì `approx` tiến về `1.414`, chênh lệch `2 - 1.414 = 0.586` luôn lớn hơn `epsilon=0.01`, nên vòng lặp vô hạn hoặc chạy rất lâu (tùy float precision) và trả về giá trị sai lệch so với yêu cầu `[sqrt(x)-eps, sqrt(x)+eps]`. Thực tế, do `x` không đổi, điều kiện `abs(x - approx) > epsilon` sẽ không bao giờ thỏa mãn khi `approx` gần `sqrt(x)` vì `x - sqrt(x)` > `epsilon` (với x=2, diff ~0.586 > 0.01). Kết quả là hàm trả về giá trị ban đầu `x/2` hoặc một giá trị không chính xác nếu có giới hạn nào đó (nhưng code hiện tại không có giới hạn vòng lặp). Wait, nếu không có giới hạn vòng lặp, nó sẽ chạy vô hạn. Nhưng đề bài nói \"trả về kết quả sai\", có thể code gốc có giới hạn ẩn hoặc logic sai khiến nó dừng sai. Re-reading code: `while abs(x - approx) > epsilon`. Với x=2, approx bắt đầu 1.0. Iter 1: approx = 1.5. abs(2-1.5)=0.5 > 0.01. Iter 2: approx = 1.25. abs(2-1.25)=0.75 > 0.01. ... approx tiến về 1.414. Khi approx = 1.414, abs(2 - 1.414) = 0.586 > 0.01. Vòng lặp KHÔNG bao giờ dừng. Vậy lỗi là vòng lặp vô hạn. Tuy nhiên, trong môi trường thực tế có giới hạn số vòng lặp của Python, nó sẽ crash hoặc trả về giá trị cuối cùng. Nhưng yêu cầu là \"trả về kết quả sai\". Có lẽ người dùng muốn test trường hợp nó trả về sai số. Nếu vòng lặp vô hạn, test sẽ timeout. Để test được \"FAIL\" nhanh, ta cần đảm bảo test chạy xong. Có thể code gốc có giới hạn vòng lặp mà tôi bỏ sót? Không, code chỉ có `while`. Vậy lỗi là vòng lặp vô hạn.",
+    "attempt": 1,
+    "tokens": 9311,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.68,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 181.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,125 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..d02c426 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -2,18 +2,18 @@ def find_first_in_sorted(arr, x):\n     lo = 0\n     hi = len(arr)\n \n-    while lo <= hi:\n+    while lo < hi:\n         mid = (lo + hi) // 2\n \n-        if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n-            return mid\n-\n-        elif x <= arr[mid]:\n+        if x == arr[mid]:\n             hi = mid\n-\n+        elif x < arr[mid]:\n+            hi = mid - 1\n         else:\n             lo = mid + 1\n \n+    if lo < len(arr) and arr[lo] == x:\n+        return lo\n     return -1\n \n \n",
+    "test_code": "",
+    "rationale": "Looking at the code, I can see the bug. The condition on line 8 checks if `x == arr[mid]` AND `x != arr[mid - 1]`, which is meant to ensure we're at the first occurrence. However, the issue is that when we find `x == arr[mid]` but `x == arr[mid - 1]`, we fall through to the `elif x <= arr[mid]` branch, which sets `hi = mid`. This is correct for finding the first occurrence.\n\nBut the real bug is that the condition on line 8 is checking `x != arr[mid - 1]`, which doesn't guarantee we're at the first occurrence. The correct approach is to always search left when we find a match, and only return when we know we've found the first occurrence.\n\nThe standard approach for finding the first occurrence is to use `lo < hi` as the loop condition, and then check if `arr[lo] == x` after the loop. Let me create the fix:\n\n```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -1,18 +1,19 @@\n def find_first_in_sorted(arr, x):\n     lo = 0\n     hi = len(arr)\n \n-    while lo <= hi:\n+    while lo < hi:\n         mid = (lo + hi) // 2\n \n-        if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\n-            return mid\n-\n-        elif x <= arr[mid]:\n-            hi = mid\n-\n-        else:\n-            lo = mid + 1\n-\n-    return -1\n+        if x == arr[mid]:\n+            hi = mid\n+        elif x < arr[mid]:\n+            hi = mid - 1\n+        else:\n+            lo = mid + 1\n+\n+    if lo < len(arr) and arr[lo] == x:\n+        return lo\n+    return -1\n```",
+    "attempt": 3,
+    "tokens": 886764,
+    "tool_calls": 71
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 1523.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_repro():\n    \"\"\"Test case from docstring that fails on original code.\"\"\"\n    arr = [3, 4, 5, 5, 5, 5, 6]\n    x = 5\n    result = find_first_in_sorted(arr, x)\n    # Expected: 2 (first occurrence of 5)\n    assert result == 2, f\"Expected 2, got {result}\"",
+      "rationale": "Reproduces the bug described in the docstring example where the function returns wrong index for finding first occurrence of duplicate values.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.00s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_generalize_property():\n    \"\"\"Property: find_first_in_sorted returns the lowest index of x in sorted arr.\"\"\"\n    # Test various cases to ensure the function always returns the first occurrence\n    test_cases = [\n        # (arr, x, expected)\n        ([3, 4, 5, 5, 5, 5, 6], 5, 2),\n        ([1, 2, 2, 3], 2, 1),\n        ([2, 2, 2, 3], 2, 0),\n        ([1, 2, 2, 2, 3], 2, 1),\n        ([5, 5, 5], 5, 0),\n        ([1, 1, 1, 1], 1, 0),\n        ([1], 1, 0),\n        ([1], 2, -1),\n        ([], 1, -1),\n        ([-1, 0, 1], 0, 1),\n        ([-1, -1, -1], -1, 0),\n        ([1, 2, 3, 4, 5], 3, 2),\n        ([1, 2, 3, 4, 5], 1, 0),\n        ([1, 2, 3, 4, 5], 5, 4),\n        ([1, 2, 3, 4, 5], 6, -1),\n        ([1, 2, 3, 4, 5], 0, -1),\n    ]\n    \n    for arr, x, expected in test_cases:\n        result = find_first_in_sorted(arr, x)\n        assert result == expected, f\"For {arr} with x={x}, expected {expected}, got {result}\"",
+      "rationale": "Property check: the function must return the lowest index of x in a sorted array, or -1 if not found. Tests many inputs including duplicates, edge cases, and non-existent values.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "erty():\n        \"\"\"Property: find_first_in_sorted returns the lowest index of x in sorted arr.\"\"\"\n        # Test various cases to ensure the function always returns the first occurrence\n        test_cases = [\n            # (arr, x, expected)\n            ([3, 4, 5, 5, 5, 5, 6], 5, 2),\n            ([1, 2, 2, 3], 2, 1),\n            ([2, 2, 2, 3], 2, 0),\n            ([1, 2, 2, 2, 3], 2, 1),\n            ([5, 5, 5], 5, 0),\n            ([1, 1, 1, 1], 1, 0),\n            ([1], 1, 0),\n            ([1], 2, -1),\n            ([], 1, -1),\n            ([-1, 0, 1], 0, 1),\n            ([-1, -1, -1], -1, 0),\n            ([1, 2, 3, 4, 5], 3, 2),\n            ([1, 2, 3, 4, 5], 1, 0),\n            ([1, 2, 3, 4, 5], 5, 4),\n            ([1, 2, 3, 4, 5], 6, -1),\n            ([1, 2, 3, 4, 5], 0, -1),\n        ]\n    \n        for arr, x, expected in test_cases:\n>           result = find_first_in_sorted(arr, x)\n\ntest_fa_check_1.py:28: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1], x = 2\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - IndexError: list index ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_preserve_normal_cases():\n    \"\"\"Preserve: function should work correctly for normal inputs without duplicates.\"\"\"\n    # These cases should work correctly in both original and patched code\n    test_cases = [\n        ([1, 2, 3, 4, 5], 3, 2),\n        ([1, 2, 3, 4, 5], 1, 0),\n        ([1, 2, 3, 4, 5], 5, 4),\n        ([1, 2, 3, 4, 5], 6, -1),\n        ([1, 2, 3, 4, 5], 0, -1),\n        ([-1, 0, 1], 0, 1),\n        ([-1, 0, 1], -1, 0),\n        ([-1, 0, 1], 2, -1),\n        ([10, 20, 30], 20, 1),\n        ([10, 20, 30], 10, 0),\n        ([10, 20, 30], 30, 2),\n    ]\n    \n    for arr, x, expected in test_cases:\n        result = find_first_in_sorted(arr, x)\n        assert result == expected, f\"For {arr} with x={x}, expected {expected}, got {result}\"",
+      "rationale": "Preserve: ensure the function works correctly for normal inputs without duplicates, which should not be affected by the fix.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "======================= FAILURES ===================================\n__________________________ test_preserve_normal_cases __________________________\n\n    def test_preserve_normal_cases():\n        \"\"\"Preserve: function should work correctly for normal inputs without duplicates.\"\"\"\n        # These cases should work correctly in both original and patched code\n        test_cases = [\n            ([1, 2, 3, 4, 5], 3, 2),\n            ([1, 2, 3, 4, 5], 1, 0),\n            ([1, 2, 3, 4, 5], 5, 4),\n            ([1, 2, 3, 4, 5], 6, -1),\n            ([1, 2, 3, 4, 5], 0, -1),\n            ([-1, 0, 1], 0, 1),\n            ([-1, 0, 1], -1, 0),\n            ([-1, 0, 1], 2, -1),\n            ([10, 20, 30], 20, 1),\n            ([10, 20, 30], 10, 0),\n            ([10, 20, 30], 30, 2),\n        ]\n    \n        for arr, x, expected in test_cases:\n>           result = find_first_in_sorted(arr, x)\n\ntest_fa_check_2.py:22: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3, 4, 5], x = 6\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_normal_cases - IndexError: list inde...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n= 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_normal_cases - IndexError: list inde...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_generalize_differential():\n    \"\"\"Differential oracle: compare against a reference implementation.\"\"\"\n    def reference_find_first(arr, x):\n        \"\"\"Reference implementation: find first occurrence of x in sorted arr.\"\"\"\n        for i, val in enumerate(arr):\n            if val == x:\n                return i\n        return -1\n    \n    # Test many inputs\n    test_cases = [\n        ([3, 4, 5, 5, 5, 5, 6], 5),\n        ([1, 2, 2, 3], 2),\n        ([2, 2, 2, 3], 2),\n        ([1, 2, 2, 2, 3], 2),\n        ([5, 5, 5], 5),\n        ([1, 1, 1, 1], 1),\n        ([1], 1),\n        ([1], 2),\n        ([], 1),\n        ([-1, 0, 1], 0),\n        ([-1, -1, -1], -1),\n        ([1, 2, 3, 4, 5], 3),\n        ([1, 2, 3, 4, 5], 1),\n        ([1, 2, 3, 4, 5], 5),\n        ([1, 2, 3, 4, 5], 6),\n        ([1, 2, 3, 4, 5], 0),\n        ([10, 20, 30], 20),\n        ([10, 20, 30], 10),\n        ([10, 20, 30], 30),\n        ([10, 20, 30], 15),\n    ]\n    \n    for arr, x in test_cases:\n        result = find_first_in_sorted(arr, x)\n        expected = reference_find_first(arr, x)\n        assert result == expected, f\"For {arr} with x={x}, reference returned {expected}, got {result}\"",
+      "rationale": "Differential oracle: compare find_first_in_sorted against a simple reference implementation that iterates through the array. This ensures the function returns the correct first occurrence index.",
+      "target": "find_first_in_sorted",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "           for i, val in enumerate(arr):\n                if val == x:\n                    return i\n            return -1\n    \n        # Test many inputs\n        test_cases = [\n            ([3, 4, 5, 5, 5, 5, 6], 5),\n            ([1, 2, 2, 3], 2),\n            ([2, 2, 2, 3], 2),\n            ([1, 2, 2, 2, 3], 2),\n            ([5, 5, 5], 5),\n            ([1, 1, 1, 1], 1),\n            ([1], 1),\n            ([1], 2),\n            ([], 1),\n            ([-1, 0, 1], 0),\n            ([-1, -1, -1], -1),\n            ([1, 2, 3, 4, 5], 3),\n            ([1, 2, 3, 4, 5], 1),\n            ([1, 2, 3, 4, 5], 5),\n            ([1, 2, 3, 4, 5], 6),\n            ([1, 2, 3, 4, 5], 0),\n            ([10, 20, 30], 20),\n            ([10, 20, 30], 10),\n            ([10, 20, 30], 30),\n            ([10, 20, 30], 15),\n        ]\n    \n        for arr, x in test_cases:\n>           result = find_first_in_sorted(arr, x)\n\ntest_fa_check_3.py:38: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1], x = 2\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_generalize_differential - IndexError: list in...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

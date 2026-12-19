@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích lỗi\nLỗi `TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'` xảy ra ở hàm `line_total` trong `claims.py`. Hàm này thực hiện phép nhân `item.amount * item.quantity`. Theo định nghĩa dữ liệu, `item.amount` là `Decimal` và `item.quantity` là `int`. Tuy nhiên, lỗi báo ra cho thấy `item.quantity` đang nhận giá trị là `Decimal` (hoặc một đối tượng chuỗi được parse thành Decimal), dẫn đến Python không thể nhân một chuỗi (hoặc đối tượng không hỗ trợ phép nhân với Decimal) với một `Decimal`. Nguyên nhân có thể do dữ liệu đầu vào JSON chứa `quantity` dưới dạng chuỗi số (ví dụ: `\"2\"`) và hàm `_load_item` đang gọi `int(d.get(\"quantity\", 1))` nhưng nếu `d.get(\"quantity\", 1)` trả về một chuỗi số thì `int()` sẽ thành công, nhưng nếu logic khác hoặc dữ liệu đầu vào đặc biệt khiến `quantity` bị chuyển đổi thành `Decimal` trước khi vào `LineItem` thì sẽ gây lỗi. Tuy nhiên, nhìn kỹ vào `_load_item`, nó dùng `int()`. Lỗi xảy ra khi `item.quantity` là `Decimal`. Điều này chỉ xảy ra nếu `d.get(\"quantity\", 1)` trả về một giá trị mà `int()` không xử lý được hoặc nếu `LineItem` được khởi tạo sai. Nhưng dựa vào mô tả lỗi \"can't multiply sequence\", có khả năng cao `item.quantity` thực tế là một `Decimal` (do dữ liệu đầu vào là chuỗi số và có thể bị parse thành Decimal ở đâu đó, hoặc code `_load_item` bị lỗi trong môi trường thực tế không hiển thị đầy đủ). Để tái hiện chính xác lỗi \"can't multiply sequence\", ta cần đảm bảo `item.quantity` là một `Decimal` (hoặc chuỗi được hiểu là sequence). Giả sử dữ liệu đầu vào có `quantity` là chuỗi số, và do một lý do nào đó (ví dụ: `parse_amount` bị lạm dụng hoặc dữ liệu đầu vào đặc biệt) khiến `quantity` trở thành `Decimal`. Cách an toàn nhất để tái hiện lỗi này là tạo một `LineItem` trực tiếp với `quantity` là `Decimal` (mặc dù `_load_item` dùng `int`), hoặc giả sử dữ liệu đầu vào có `quantity` là chuỗi và hàm `_load_item` bị lỗi. Tuy nhiên, để đơn giản và đúng với mô tả \"can't multiply sequence\", ta sẽ tạo test với `L",
+    "attempt": 1,
+    "tokens": 16952,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.62,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 212.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

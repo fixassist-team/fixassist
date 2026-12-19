@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..ad0ced2 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,7 +3,7 @@ def longest_common_subsequence(a, b):\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n",
+    "test_code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_duplicate_first_char():\n    \"\"\"\n    Repro check: When first characters match and appear multiple times,\n    we should only count each occurrence once.\n    \n    The bug: when a[0] == b[0], the original code does:\n        return a[0] + longest_common_subsequence(a[1:], b)\n    \n    This doesn't advance b, so if b has multiple occurrences of the same character,\n    we might match them all incorrectly.\n    \n    Example: a=\"aa\", b=\"ab\"\n    Correct: \"a\" (only one 'a' can be matched)\n    Buggy: 'a' + LCS(\"a\", \"ab\") = 'a' + 'a' = 'aa' (wrong!)\n    \"\"\"\n    result = longest_common_subsequence(\"aa\", \"ab\")\n    assert result == \"a\", f\"Expected 'a' but got '{result}'\"",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -1,15 +1,15 @@\n def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+    elif a[0] == b[0]:\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n```",
+    "attempt": 3,
+    "tokens": 637290,
+    "tool_calls": 65
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_repro_duplicate_first_char ________________________\n\n    def test_repro_duplicate_first_char():\n        \"\"\"\n        Repro check: When first characters match and appear multiple times,\n        we should only count each occurrence once.\n    \n        The bug: when a[0] == b[0], the original code does:\n            return a[0] + longest_common_subsequence(a[1:], b)\n    \n        This doesn't advance b, so if b has multiple occurrences of the same character,\n        we might match them all incorrectly.\n    \n        Example: a=\"aa\", b=\"ab\"\n        Correct: \"a\" (only one 'a' can be matched)\n        Buggy: 'a' + LCS(\"a\", \"ab\") = 'a' + 'a' = 'aa' (wrong!)\n        \"\"\"\n        result = longest_common_subsequence(\"aa\", \"ab\")\n>       assert result == \"a\", f\"Expected 'a' but got '{result}'\"\nE       AssertionError: Expected 'a' but got 'aa'\nE       assert 'aa' == 'a'\nE         \nE         - a\nE         + aa\n\ntest_fixassist_agent.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_duplicate_first_char - AssertionEr...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.67,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 325.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_duplicate_first_char():\n    \"\"\"\n    Repro check: When first characters match and appear multiple times,\n    we should only count each occurrence once.\n    \n    The bug: when a[0] == b[0], the original code does:\n        return a[0] + longest_common_subsequence(a[1:], b)\n    \n    This doesn't advance b, so if b has multiple occurrences of the same character,\n    we might match them all incorrectly.\n    \n    Example: a=\"aa\", b=\"ab\"\n    Correct: \"a\" (only one 'a' can be matched)\n    Buggy: 'a' + LCS(\"a\", \"ab\") = 'a' + 'a' = 'aa' (wrong!)\n    \"\"\"\n    result = longest_common_subsequence(\"aa\", \"ab\")\n    assert result == \"a\", f\"Expected 'a' but got '{result}'\"",
+      "rationale": "Reproduces the bug where when first characters match, the function doesn't advance the second string, causing incorrect matching of duplicate characters.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_repro_duplicate_first_char ________________________\n\n    def test_repro_duplicate_first_char():\n        \"\"\"\n        Repro check: When first characters match and appear multiple times,\n        we should only count each occurrence once.\n    \n        The bug: when a[0] == b[0], the original code does:\n            return a[0] + longest_common_subsequence(a[1:], b)\n    \n        This doesn't advance b, so if b has multiple occurrences of the same character,\n        we might match them all incorrectly.\n    \n        Example: a=\"aa\", b=\"ab\"\n        Correct: \"a\" (only one 'a' can be matched)\n        Buggy: 'a' + LCS(\"a\", \"ab\") = 'a' + 'a' = 'aa' (wrong!)\n        \"\"\"\n        result = longest_common_subsequence(\"aa\", \"ab\")\n>       assert result == \"a\", f\"Expected 'a' but got '{result}'\"\nE       AssertionError: Expected 'a' but got 'aa'\nE       assert 'aa' == 'a'\nE         \nE         - a\nE         + aa\n\ntest_fa_check_0.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_duplicate_first_char - AssertionError: ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef is_subsequence(s1, s2):\n    \"\"\"Check if s1 is a subsequence of s2\"\"\"\n    it = iter(s2)\n    return all(c in it for c in s1)\n\ndef brute_force_lcs(a, b):\n    \"\"\"\n    Brute-force reference implementation:\n    Try all subsequences of the shorter string and find the longest\n    that is also a subsequence of the longer string.\n    \"\"\"\n    if len(a) < len(b):\n        shorter, longer = a, b\n    else:\n        shorter, longer = b, a\n    \n    max_len = 0\n    best = \"\"\n    \n    # Generate all subsequences of the shorter string\n    n = len(shorter)\n    for i in range(1 << n):\n        subseq = \"\"\n        for j in range(n):\n            if i & (1 << j):\n                subseq += shorter[j]\n        \n        if len(subseq) > max_len and is_subsequence(subseq, longer):\n            max_len = len(subseq)\n            best = subseq\n    \n    return best\n\ndef test_generalize_differential():\n    \"\"\"\n    Generalize check: Verify that the result is the true LCS using a brute-force reference.\n    \n    This check will FAIL on the original code (which has the bug) and PASS on any correct fix.\n    \"\"\"\n    import random\n    random.seed(0)\n    \n    test_cases = [\n        (\"aa\", \"ab\"),\n        (\"abc\", \"abc\"),\n        (\"hello\", \"world\"),\n        (\"\", \"test\"),\n        (\"test\", \"\"),\n        (\"aaa\", \"aab\"),\n        (\"aab\", \"aaa\"),\n        (\"abcde\", \"ace\"),\n        (\"ace\", \"abcde\"),\n        (\"abacaba\", \"ababa\"),\n        (\"\", \"\"),\n        (\"a\", \"a\"),\n        (\"ab\", \"ac\"),\n        (\"abc\", \"abd\"),\n        (\"abc\", \"def\"),\n        (\"def\", \"abc\"),\n        (\"aaaaa\", \"aaaa\"),\n        (\"aaaa\", \"aaaaa\"),\n        (\"abcabc\", \"abc\"),\n        (\"abc\", \"abcabc\"),\n    ]\n    \n    for a, b in test_cases:\n        result = longest_common_subsequence(a, b)\n        expected = brute_force_lcs(a, b)\n        assert result == expected, f\"For a={repr(a)}, b={repr(b)}: expected {repr(expected)} but got {repr(result)}\"",
+      "rationale": "Uses a brute-force differential oracle to verify the LCS result is correct for many inputs. This will fail on the buggy code and pass on any correct fix.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "\"\"\"\n        Generalize check: Verify that the result is the true LCS using a brute-force reference.\n    \n        This check will FAIL on the original code (which has the bug) and PASS on any correct fix.\n        \"\"\"\n        import random\n        random.seed(0)\n    \n        test_cases = [\n            (\"aa\", \"ab\"),\n            (\"abc\", \"abc\"),\n            (\"hello\", \"world\"),\n            (\"\", \"test\"),\n            (\"test\", \"\"),\n            (\"aaa\", \"aab\"),\n            (\"aab\", \"aaa\"),\n            (\"abcde\", \"ace\"),\n            (\"ace\", \"abcde\"),\n            (\"abacaba\", \"ababa\"),\n            (\"\", \"\"),\n            (\"a\", \"a\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"abd\"),\n            (\"abc\", \"def\"),\n            (\"def\", \"abc\"),\n            (\"aaaaa\", \"aaaa\"),\n            (\"aaaa\", \"aaaaa\"),\n            (\"abcabc\", \"abc\"),\n            (\"abc\", \"abcabc\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            expected = brute_force_lcs(a, b)\n>           assert result == expected, f\"For a={repr(a)}, b={repr(b)}: expected {repr(expected)} but got {repr(result)}\"\nE           AssertionError: For a='aa', b='ab': expected 'a' but got 'aa'\nE           assert 'aa' == 'a'\nE             \nE             - a\nE             + aa\n\ntest_fa_check_1.py:73: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: For...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "\n        Generalize check: Verify that the result is the true LCS using a brute-force reference.\n    \n        This check will FAIL on the original code (which has the bug) and PASS on any correct fix.\n        \"\"\"\n        import random\n        random.seed(0)\n    \n        test_cases = [\n            (\"aa\", \"ab\"),\n            (\"abc\", \"abc\"),\n            (\"hello\", \"world\"),\n            (\"\", \"test\"),\n            (\"test\", \"\"),\n            (\"aaa\", \"aab\"),\n            (\"aab\", \"aaa\"),\n            (\"abcde\", \"ace\"),\n            (\"ace\", \"abcde\"),\n            (\"abacaba\", \"ababa\"),\n            (\"\", \"\"),\n            (\"a\", \"a\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"abd\"),\n            (\"abc\", \"def\"),\n            (\"def\", \"abc\"),\n            (\"aaaaa\", \"aaaa\"),\n            (\"aaaa\", \"aaaaa\"),\n            (\"abcabc\", \"abc\"),\n            (\"abc\", \"abcabc\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            expected = brute_force_lcs(a, b)\n>           assert result == expected, f\"For a={repr(a)}, b={repr(b)}: expected {repr(expected)} but got {repr(result)}\"\nE           AssertionError: For a='hello', b='world': expected 'o' but got 'l'\nE           assert 'l' == 'o'\nE             \nE             - o\nE             + l\n\ntest_fa_check_1.py:73: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: For...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_docstring_example():\n    \"\"\"\n    Preserve check: The example from the docstring should still work.\n    \n    >>> longest_common_subsequence('headache', 'pentadactyl')\n    'eadac'\n    \"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac', f\"Expected 'eadac' but got '{result}'\"\n\ndef test_preserve_no_duplicate_in_second():\n    \"\"\"\n    Preserve check: Cases where the second string doesn't have duplicate characters\n    that could cause the bug.\n    \"\"\"\n    # When b has no duplicate characters, the bug shouldn't manifest\n    assert longest_common_subsequence(\"abc\", \"xyz\") == \"\"\n    assert longest_common_subsequence(\"xyz\", \"abc\") == \"\"\n    assert longest_common_subsequence(\"abc\", \"abd\") == \"ab\"\n    assert longest_common_subsequence(\"abd\", \"abc\") == \"ab\"\n    \n    # When a has no duplicate characters\n    assert longest_common_subsequence(\"abc\", \"abc\") == \"abc\"\n    assert longest_common_subsequence(\"abc\", \"def\") == \"\"",
+      "rationale": "Preserves existing correct behavior for cases where the bug doesn't manifest (no duplicate characters in either string).",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.02s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_docstring_example():\n    \"\"\"\n    Preserve check: The example from the docstring should still work.\n    \n    >>> longest_common_subsequence('headache', 'pentadactyl')\n    'eadac'\n    \"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac', f\"Expected 'eadac' but got '{result}'\"\n\ndef test_preserve_same_count():\n    \"\"\"\n    Preserve check: Cases where a and b have the same count of each character.\n    \"\"\"\n    # Same characters, same count\n    assert longest_common_subsequence(\"aa\", \"aa\") == \"aa\"\n    assert longest_common_subsequence(\"aaa\", \"aaa\") == \"aaa\"\n    assert longest_common_subsequence(\"abc\", \"abc\") == \"abc\"\n    \n    # Different characters, same count\n    assert longest_common_subsequence(\"ab\", \"cd\") == \"\"\n    assert longest_common_subsequence(\"abc\", \"def\") == \"\"",
+      "rationale": "Preserves existing correct behavior for cases where a and b have the same count of each character.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.02s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

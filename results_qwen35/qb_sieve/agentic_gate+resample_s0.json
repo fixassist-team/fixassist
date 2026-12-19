@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_sieve",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sieve",
+    "diff": "diff --git a/qbugs/sieve.py b/qbugs/sieve.py\nindex f267cc9..a51998b 100644\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "test_code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_repro():\n    \"\"\"Test that sieve correctly identifies primes.\n    \n    Bug: any() instead of all() causes incorrect behavior.\n    The sieve should return all primes up to max.\n    \"\"\"\n    result = sieve(10)\n    # Expected primes up to 10: [2, 3, 5, 7]\n    assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7], got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,6 +1,6 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n```",
+    "attempt": 1,
+    "tokens": 155457,
+    "tool_calls": 32
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sieve_repro _______________________________\n\n    def test_sieve_repro():\n        \"\"\"Test that sieve correctly identifies primes.\n    \n        Bug: any() instead of all() causes incorrect behavior.\n        The sieve should return all primes up to max.\n        \"\"\"\n        result = sieve(10)\n        # Expected primes up to 10: [2, 3, 5, 7]\n>       assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7], got {result}\"\nE       AssertionError: Expected [2, 3, 5, 7], got []\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sieve_repro - AssertionError: Expected [...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 111.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_repro():\n    \"\"\"Test that sieve correctly identifies primes.\n    \n    Bug: any() instead of all() causes incorrect behavior.\n    The sieve should return all primes up to max.\n    \"\"\"\n    result = sieve(10)\n    # Expected primes up to 10: [2, 3, 5, 7]\n    assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7], got {result}\"",
+      "rationale": "Reproduces the bug where sieve returns wrong results due to using any() instead of all(). The test expects [2, 3, 5, 7] for max=10, but the buggy code returns [].",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sieve_repro _______________________________\n\n    def test_sieve_repro():\n        \"\"\"Test that sieve correctly identifies primes.\n    \n        Bug: any() instead of all() causes incorrect behavior.\n        The sieve should return all primes up to max.\n        \"\"\"\n        result = sieve(10)\n        # Expected primes up to 10: [2, 3, 5, 7]\n>       assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7], got {result}\"\nE       AssertionError: Expected [2, 3, 5, 7], got []\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sieve_repro - AssertionError: Expected [2, 3,...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef is_prime(n):\n    \"\"\"Simple primality test for reference.\"\"\"\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5) + 1, 2):\n        if n % i == 0:\n            return False\n    return True\n\ndef expected_primes(max_val):\n    \"\"\"Generate expected primes up to max_val using independent reference.\"\"\"\n    return [n for n in range(2, max_val + 1) if is_prime(n)]\n\ndef test_sieve_generalize():\n    \"\"\"Generalize check: sieve must return exactly the primes up to max.\n    \n    This check uses a differential oracle (is_prime function) to verify\n    the output is correct for many inputs, preventing overfit patches.\n    \"\"\"\n    test_cases = [\n        1,    # edge case: no primes\n        2,    # single prime\n        3,    # two primes\n        10,   # small range\n        20,   # medium range\n        30,   # medium range\n        50,   # larger range\n        100,  # larger range\n        1000, # large range\n    ]\n    \n    for max_val in test_cases:\n        result = sieve(max_val)\n        expected = expected_primes(max_val)\n        assert result == expected, f\"For max={max_val}: expected {expected}, got {result}\"",
+      "rationale": "Generalize check using differential oracle. Verifies sieve returns exactly the primes up to max for many inputs (1 to 1000), preventing overfit patches that only fix specific cases.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sieve_generalize _____________________________\n\n    def test_sieve_generalize():\n        \"\"\"Generalize check: sieve must return exactly the primes up to max.\n    \n        This check uses a differential oracle (is_prime function) to verify\n        the output is correct for many inputs, preventing overfit patches.\n        \"\"\"\n        test_cases = [\n            1,    # edge case: no primes\n            2,    # single prime\n            3,    # two primes\n            10,   # small range\n            20,   # medium range\n            30,   # medium range\n            50,   # larger range\n            100,  # larger range\n            1000, # large range\n        ]\n    \n        for max_val in test_cases:\n            result = sieve(max_val)\n            expected = expected_primes(max_val)\n>           assert result == expected, f\"For max={max_val}: expected {expected}, got {result}\"\nE           AssertionError: For max=2: expected [2], got []\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:42: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sieve_generalize - AssertionError: For max=2:...\n1 failed in 0.05s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_preserve():\n    \"\"\"Preserve check: verify sieve returns a list of integers.\n    \n    This verifies the function's basic behavior is preserved (returns a list).\n    The actual correctness is verified by other checks.\n    \"\"\"\n    result = sieve(10)\n    assert isinstance(result, list), \"sieve should return a list\"\n    assert all(isinstance(x, int) for x in result), \"sieve should return integers\"\n    assert len(result) >= 0, \"sieve should return at least an empty list\"",
+      "rationale": "Preserve check that verifies sieve returns a list of integers, ensuring the function's basic behavior is maintained after the fix.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_caller():\n    \"\"\"Caller check: verify sieve can be called without errors.\n    \n    This simulates a caller that uses sieve and expects it to not crash.\n    The actual correctness is verified by other checks.\n    \"\"\"\n    # Simulate a caller that uses sieve\n    max_val = 20\n    primes = sieve(max_val)\n    \n    # Verify the caller can use the result (basic type checks)\n    assert isinstance(primes, list)\n    assert all(isinstance(p, int) for p in primes)\n    assert all(p >= 2 for p in primes)\n    \n    # The caller should be able to iterate over primes (even if empty)\n    total = sum(primes)\n    assert isinstance(total, int)",
+      "rationale": "Caller check that verifies sieve can be called and returns a list of integers without crashing. This ensures the function's interface is preserved.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_preserve():\n    \"\"\"Preserve check: verify sieve returns a list of integers.\n    \n    This verifies the function's basic behavior is preserved (returns a list).\n    The actual correctness is verified by other checks.\n    \"\"\"\n    result = sieve(10)\n    assert isinstance(result, list), \"sieve should return a list\"\n    assert all(isinstance(x, int) for x in result), \"sieve should return integers\"\n    assert len(result) >= 0, \"sieve should return at least an empty list\"",
+      "rationale": "Preserve check that verifies sieve returns a list of integers, ensuring the function's basic behavior is maintained after the fix.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.68,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

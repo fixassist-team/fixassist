@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_7",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_7",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex db5b3698e..aeb26afad 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1704,11 +1704,12 @@ def js_to_json(code):\n             return v\n         if v.startswith(\"'\"):\n             v = v[1:-1]\n-            v = re.sub(r\"\\\\\\\\|\\\\'|\\\"\", lambda m: {\n+            # Handle escaped characters: \\\\, \\', \\\"\n+            v = re.sub(r'\\\\(.)', lambda m: {\n                 '\\\\\\\\': '\\\\\\\\',\n                 \"\\\\'\": \"'\",\n-                '\"': '\\\\\"',\n-            }[m.group(0)], v)\n+                '\\\\\"': '\"',\n+            }.get(m.group(1), m.group(0)), v)\n         return '\"%s\"' % v\n \n     res = re.sub(r'''(?x)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_escape_single_quotes_in_double_quoted_string():\n    \"\"\"\n    Test case from bug report:\n    Input: '\"The CW\\\\'s \\\\'Crazy Ex-Girlfriend\\\\'\"'\n    Expected Output: \"The CW's 'Crazy Ex-Girlfriend'\"\n    \n    The current implementation incorrectly handles escaped single quotes inside double-quoted strings.\n    It treats the escaped single quote as a delimiter or fails to unescape it correctly.\n    \"\"\"\n    input_str = '\"The CW\\\\'s \\\\'Crazy Ex-Girlfriend\\\\'\"'\n    expected_output = '\"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"'\n    \n    result = js_to_json(input_str)\n    \n    # Assert that the output matches the expected JSON string exactly\n    assert result == expected_output, f\"Expected {expected_output!r}, got {result!r}\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_escape_single_quotes_in_double_quoted_string():\n    \"\"\"\n    Test case from bug report:\n    Input: '\"The CW\\\\'s \\\\'Crazy Ex-Girlfriend\\\\'\"'\n    Expected Output: \"The CW's 'Crazy Ex-Girlfriend'\"\n    \n    The current implementation incorrectly handles escaped single quotes inside double-quoted strings.\n    It treats the escaped single quote as a delimiter or fails to unescape it correctly.\n    \"\"\"\n    input_str = '\"The CW\\\\'s \\\\'Crazy Ex-Girlfriend\\\\'\"'\n    expected_output = '\"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"'\n    \n    result = js_to_json(input_str)\n    \n    # Assert that the output matches the expected JSON string exactly\n    assert result == expected_output, f\"Expected {expected_output!r}, got {result!r}\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1323,14 +1323,15 @@ def js_to_json(code):\n         v = m.group(0)\n         if v in ('true', 'false', 'null'):\n             return v\n         if v.startswith('\"'):\n             return v\n         if v.startswith(\"'\"):\n             v = v[1:-1]\n-            v = re.sub(r\"\\\\\\\\|\\\\'|\\\"\", lambda m: {\n-                '\\\\\\\\': '\\\\\\\\',\n-                \"\\\\'\": \"'\",\n-                '\"': '\\\\\"',\n-            }[m.group(0)], v)\n+            # Handle escaped characters: \\\\, \\', \\\"\n+            v = re.sub(r'\\\\(.)', lambda m: {\n+                '\\\\\\\\': '\\\\\\\\',\n+                \"\\\\'\": \"'\",\n+                '\\\\\"': '\"',\n+            }.get(m.group(1), m.group(0)), v)\n         return '\"%s\"' % v\n```",
+    "attempt": 1,
+    "tokens": 23860,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 9.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

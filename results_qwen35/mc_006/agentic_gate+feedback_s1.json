@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..f565a1b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,7 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_repro_bug():\n    \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\"]\n    )\n    # Bug: 'xn01' should be excluded but isn't because code isn't normalized\n    assert p.is_service_excluded(\"xn01\") is True, \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -34,4 +34,5 @@ class Policy:\n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        return _norm_code(code) in self.excluded_services\n```",
+    "attempt": 2,
+    "tokens": 293978,
+    "tool_calls": 52
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n        p = Policy(\n            policy_id=\"P1\",\n            holder=\"A\",\n            start=\"2026-01-01\",\n            end=\"2026-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"20\"),\n            excluded_services=[\"XN01\"]\n        )\n        # Bug: 'xn01' should be excluded but isn't because code isn't normalized\n>       assert p.is_service_excluded(\"xn01\") is True, \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Service 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start='2026-01-01', end='2026-12-31', annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fixassist_agent.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Service 'xn0...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.59,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 237.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_repro_bug():\n    \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\"]\n    )\n    # Bug: 'xn01' should be excluded but isn't because code isn't normalized\n    assert p.is_service_excluded(\"xn01\") is True, \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"",
+      "rationale": "Reproduces the exact bug: service code 'xn01' (lowercase) should be recognized as excluded when 'XN01' is in the excluded_services list, but the original code doesn't normalize the input code before comparison.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\"\"\"\n        p = Policy(\n            policy_id=\"P1\",\n            holder=\"A\",\n            start=\"2026-01-01\",\n            end=\"2026-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"20\"),\n            excluded_services=[\"XN01\"]\n        )\n        # Bug: 'xn01' should be excluded but isn't because code isn't normalized\n>       assert p.is_service_excluded(\"xn01\") is True, \"Service 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Service 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False is True\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start='2026-01-01', end='2026-12-31', annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_0.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Service 'xn01' sh...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_generalize_normalization():\n    \"\"\"Test that is_service_excluded normalizes input code (case-insensitive, ignores spaces).\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\", \"KB01\", \"xn01\", \"  XN01  \"]\n    )\n    \n    # Test various case combinations for XN01\n    assert p.is_service_excluded(\"XN01\") is True\n    assert p.is_service_excluded(\"xn01\") is True\n    assert p.is_service_excluded(\"Xn01\") is True\n    assert p.is_service_excluded(\"XN01\") is True\n    assert p.is_service_excluded(\"xn01\") is True\n    assert p.is_service_excluded(\"  XN01  \") is True\n    assert p.is_service_excluded(\"  xn01  \") is True\n    \n    # Test various case combinations for KB01\n    assert p.is_service_excluded(\"KB01\") is True\n    assert p.is_service_excluded(\"kb01\") is True\n    assert p.is_service_excluded(\"Kb01\") is True\n    assert p.is_service_excluded(\"  KB01  \") is True\n    \n    # Test that non-matching codes are not excluded\n    assert p.is_service_excluded(\"XN02\") is False\n    assert p.is_service_excluded(\"xn02\") is False\n    assert p.is_service_excluded(\"KN01\") is False\n    assert p.is_service_excluded(\"  XN01  \") is True  # This one should be True due to normalization",
+      "rationale": "Property check: is_service_excluded should normalize input code (case-insensitive, ignore spaces) for all inputs. This prevents overfitting patches that only handle the specific 'xn01' case.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_generalize_normalization _________________________\n\n    def test_generalize_normalization():\n        \"\"\"Test that is_service_excluded normalizes input code (case-insensitive, ignores spaces).\"\"\"\n        p = Policy(\n            policy_id=\"P1\",\n            holder=\"A\",\n            start=\"2026-01-01\",\n            end=\"2026-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"20\"),\n            excluded_services=[\"XN01\", \"KB01\", \"xn01\", \"  XN01  \"]\n        )\n    \n        # Test various case combinations for XN01\n        assert p.is_service_excluded(\"XN01\") is True\n        assert p.is_service_excluded(\"xn01\") is True\n>       assert p.is_service_excluded(\"Xn01\") is True\nE       AssertionError: assert False is True\nE        +  where False = is_service_excluded('Xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start='2026-01-01', end='2026-12-31', annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01', 'KB01', 'xn01', '  XN01  ']).is_service_excluded\n\ntest_fa_check_1.py:20: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_normalization - AssertionError: as...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_preserve_exact_match():\n    \"\"\"Ensure exact matches still work correctly after the fix.\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\"]\n    )\n    # Exact match should still work\n    assert p.is_service_excluded(\"XN01\") is True\n    assert p.is_service_excluded(\"KB01\") is False",
+      "rationale": "Preserve existing correct behavior: exact matches should still work after the fix. This ensures the patch doesn't break normal cases.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_caller_context():\n    \"\"\"Test that is_service_excluded works correctly in the caller context (eligibility.py).\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\"]\n    )\n    \n    # Simulate the logic in eligibility.py line 32:\n    # and not policy.is_service_excluded(it.code)\n    # If code is \"xn01\" and excluded_services has \"XN01\", it should be excluded\n    \n    # Test case 1: lowercase code should be excluded\n    assert p.is_service_excluded(\"xn01\"), \"Lowercase 'xn01' should be excluded when 'XN01' is in excluded_services\"\n    \n    # Test case 2: uppercase code should be excluded\n    assert p.is_service_excluded(\"XN01\"), \"Uppercase 'XN01' should be excluded\"\n    \n    # Test case 3: different code should not be excluded\n    assert not p.is_service_excluded(\"KB01\"), \"KB01 should not be excluded\"\n    \n    # Test case 4: code with spaces should be normalized\n    assert p.is_service_excluded(\"  XN01  \"), \"Code with spaces should be normalized\"",
+      "rationale": "Caller check: ensures is_service_excluded works correctly in the context where it's used in eligibility.py (line 32). Tests that the function properly handles case-insensitive comparison.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "===================\n_____________________________ test_caller_context ______________________________\n\n    def test_caller_context():\n        \"\"\"Test that is_service_excluded works correctly in the caller context (eligibility.py).\"\"\"\n        p = Policy(\n            policy_id=\"P1\",\n            holder=\"A\",\n            start=\"2026-01-01\",\n            end=\"2026-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"20\"),\n            excluded_services=[\"XN01\"]\n        )\n    \n        # Simulate the logic in eligibility.py line 32:\n        # and not policy.is_service_excluded(it.code)\n        # If code is \"xn01\" and excluded_services has \"XN01\", it should be excluded\n    \n        # Test case 1: lowercase code should be excluded\n>       assert p.is_service_excluded(\"xn01\"), \"Lowercase 'xn01' should be excluded when 'XN01' is in excluded_services\"\nE       AssertionError: Lowercase 'xn01' should be excluded when 'XN01' is in excluded_services\nE       assert False\nE        +  where False = is_service_excluded('xn01')\nE        +    where is_service_excluded = Policy(policy_id='P1', holder='A', start='2026-01-01', end='2026-12-31', annual_limit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_3.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_context - AssertionError: Lowercase 'x...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n'), copay_percent=Decimal('20'), excluded_services=['XN01']).is_service_excluded\n\ntest_fa_check_3.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_context - AssertionError: Lowercase 'x...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy\n\ndef test_preserve_edge_cases():\n    \"\"\"Ensure edge cases work correctly after the fix.\"\"\"\n    p = Policy(\n        policy_id=\"P1\",\n        holder=\"A\",\n        start=\"2026-01-01\",\n        end=\"2026-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\"),\n        excluded_services=[\"XN01\"]\n    )\n    \n    # Empty string should not be excluded (no match)\n    assert not p.is_service_excluded(\"\"), \"Empty string should not be excluded\"\n    \n    # Non-existent code should not be excluded\n    assert not p.is_service_excluded(\"NONEXISTENT\"), \"Non-existent code should not be excluded\"\n    \n    # Code with only spaces should be normalized to empty string\n    assert not p.is_service_excluded(\"   \"), \"Code with only spaces should not be excluded\"",
+      "rationale": "Preserve existing correct behavior for edge cases: empty strings, non-existent codes, and codes with only spaces should not be excluded.",
+      "target": "Policy.is_service_excluded",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

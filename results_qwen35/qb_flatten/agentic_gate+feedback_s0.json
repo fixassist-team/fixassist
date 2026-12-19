@@ -1,0 +1,147 @@
+{
+  "bug_id": "qb_flatten",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_flatten",
+    "diff": "diff --git a/qbugs/flatten.py b/qbugs/flatten.py\nindex e3e7933..e09d8bb 100644\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -4,7 +4,7 @@ def flatten(arr):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "test_code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_repro_bug():\n    \"\"\"Reproduces the bug: flatten should yield non-list objects directly, not call flatten on them.\"\"\"\n    # For a simple nested list with non-list elements, the output should be those elements\n    # The bug causes the function to yield generator objects instead of the actual values\n    result = list(flatten([[1, 2], 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,8 +1,8 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n```",
+    "attempt": 1,
+    "tokens": 185894,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduces the bug: flatten should yield non-list objects directly, not call flatten on them.\"\"\"\n        # For a simple nested list with non-list elements, the output should be those elements\n        # The bug causes the function to yield generator objects instead of the actual values\n        result = list(flatten([[1, 2], 3]))\n>       assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\nE       AssertionError: Expected [1, 2, 3], got [<generator object flatten at 0x7f1c9d189e70>, <generator object flatten at 0x7f1c9d189ee0>, <generator object flatten at 0x7f1c9d189d20>]\nE       assert [<generator o...7f1c9d189d20>] == [1, 2, 3]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f1c9d189e70> != 1\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected [1,...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 565.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_repro_bug():\n    \"\"\"Reproduces the bug: flatten should yield non-list objects directly, not call flatten on them.\"\"\"\n    # For a simple nested list with non-list elements, the output should be those elements\n    # The bug causes the function to yield generator objects instead of the actual values\n    result = list(flatten([[1, 2], 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"",
+      "rationale": "The bug is that flatten yields generator objects for non-list elements instead of the elements themselves. This test verifies that flatten correctly extracts and yields non-list objects from nested lists.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduces the bug: flatten should yield non-list objects directly, not call flatten on them.\"\"\"\n        # For a simple nested list with non-list elements, the output should be those elements\n        # The bug causes the function to yield generator objects instead of the actual values\n        result = list(flatten([[1, 2], 3]))\n>       assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\nE       AssertionError: Expected [1, 2, 3], got [<generator object flatten at 0x7f1a831cdee0>, <generator object flatten at 0x7f1a831cdf50>, <generator object flatten at 0x7f1a831cdd90>]\nE       assert [<generator o...7f1a831cdd90>] == [1, 2, 3]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f1a831cdee0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected [1, 2, 3...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_generalize_flatten_property():\n    \"\"\"Property: flatten should yield all non-list elements from the input, no more no less.\"\"\"\n    # Test various inputs to ensure the property holds\n    test_cases = [\n        # Simple cases\n        ([1, 2, 3], [1, 2, 3]),\n        ([1, [2, 3], 4], [1, 2, 3, 4]),\n        ([[1, 2], [3, 4]], [1, 2, 3, 4]),\n        ([1, 2, [3, 4, 5]], [1, 2, 3, 4, 5]),\n        # Empty cases\n        ([], []),\n        ([[]], []),\n        # Nested\n        ([[1, [2, [3]]]], [1, 2, 3]),\n        # With duplicates\n        ([1, [1, 2], 1], [1, 1, 2, 1]),\n        # Mixed types\n        ([1, 'a', [2, 'b'], 3], [1, 'a', 2, 'b', 3]),\n    ]\n    \n    for input_arr, expected in test_cases:\n        result = list(flatten(input_arr))\n        # Property: result should contain exactly the same elements as expected\n        # (order may vary, but we check set equality for simplicity)\n        assert set(result) == set(expected), f\"For input {input_arr}: expected {expected}, got {result}\"",
+      "rationale": "The bug is that flatten yields generator objects for non-list elements instead of the elements themselves. This property-based check verifies that flatten correctly extracts all non-list elements from nested lists across many different input types.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "      ([], []),\n            ([[]], []),\n            # Nested\n            ([[1, [2, [3]]]], [1, 2, 3]),\n            # With duplicates\n            ([1, [1, 2], 1], [1, 1, 2, 1]),\n            # Mixed types\n            ([1, 'a', [2, 'b'], 3], [1, 'a', 2, 'b', 3]),\n        ]\n    \n        for input_arr, expected in test_cases:\n            result = list(flatten(input_arr))\n            # Property: result should contain exactly the same elements as expected\n            # (order may vary, but we check set equality for simplicity)\n>           assert set(result) == set(expected), f\"For input {input_arr}: expected {expected}, got {result}\"\nE           AssertionError: For input [1, 2, 3]: expected [1, 2, 3], got [<generator object flatten at 0x7f53932c9ee0>, <generator object flatten at 0x7f53932ca030>, <generator object flatten at 0x7f53932ca0a0>]\nE           assert {<generator o...7f53932c9ee0>} == {1, 2, 3}\nE             \nE             Extra items in the left set:\nE             <generator object flatten at 0x7f53932ca0a0>\nE             <generator object flatten at 0x7f53932ca030>\nE             <generator object flatten at 0x7f53932c9ee0>\nE             Extra items in the right set:\nE             1...\nE             \nE             ...Full output truncated, use '-vv' to show\n\ntest_fa_check_1.py:28: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_flatten_property - AssertionError:...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_preserve_only_lists():\n    \"\"\"Preserve: When input contains only lists (no non-list elements), flatten should work correctly.\"\"\"\n    # This case should work with both buggy and fixed code since there are no non-list elements\n    result = list(flatten([[1, 2], [3, 4], [5, 6]]))\n    assert result == [1, 2, 3, 4, 5, 6], f\"Expected [1, 2, 3, 4, 5, 6], got {result}\"",
+      "rationale": "Preserve: When the input contains only lists (no non-list elements at any level), the flatten function should correctly flatten the nested lists. This test ensures that the fix doesn't break the existing behavior for this case.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_preserve_only_lists ___________________________\n\n    def test_preserve_only_lists():\n        \"\"\"Preserve: When input contains only lists (no non-list elements), flatten should work correctly.\"\"\"\n        # This case should work with both buggy and fixed code since there are no non-list elements\n        result = list(flatten([[1, 2], [3, 4], [5, 6]]))\n>       assert result == [1, 2, 3, 4, 5, 6], f\"Expected [1, 2, 3, 4, 5, 6], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, 5, 6], got [<generator object flatten at 0x7f245e55dfc0>, <generator object flatten at 0x7f245e55e030>, <generator object flatten at 0x7f245e55e0a0>, <generator object flatten at 0x7f245e55e110>, <generator object flatten at 0x7f245e55e180>, <generator object flatten at 0x7f245e55e1f0>]\nE       assert [<generator o...7f245e55e1f0>] == [1, 2, 3, 4, 5, 6]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f245e55dfc0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_only_lists - AssertionError: Expecte...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nenerator object flatten at 0x7f245e55dfc0> != 1\nE         Use -v to get more diff\n\ntest_fa_check_2.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve_only_lists - AssertionError: Expecte...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.flatten import flatten\n\ndef test_preserve_empty_list():\n    \"\"\"Preserve: Empty list should return empty generator.\"\"\"\n    result = list(flatten([]))\n    assert result == [], f\"Expected [], got {result}\"",
+      "rationale": "Preserve: An empty list should return an empty generator. This test ensures that the fix doesn't break the existing behavior for this edge case.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

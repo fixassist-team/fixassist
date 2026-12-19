@@ -1,0 +1,43 @@
+{
+  "bug_id": "qb_kheapsort",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_kheapsort",
+    "diff": "",
+    "test_code": "import pytest\nfrom qbugs.kheapsort import kheapsort\n\ndef test_kheapsort_displacement_error():\n    \"\"\"\n    Test case based on the description: K-Heapsort fails on certain inputs.\n    The algorithm maintains a heap of size k. When an element x is processed,\n    it is pushed onto the heap. If the heap size exceeds k, the largest element\n    is popped. This logic is flawed for K-Heapsort because it should maintain\n    the k *smallest* elements in the heap to ensure the output is sorted.\n    Pushing an arbitrary element x and popping the largest (heappushpop)\n    keeps the k *largest* elements seen so far, which is incorrect for sorting.\n    \"\"\"\n    # Input: arr: [3, 2, 1, 5, 4], k: 2\n    # Expected: [1, 2, 3, 4, 5]\n    # Current behavior:\n    # 1. heap = [3, 2] -> heapify -> [2, 3]\n    # 2. x=1: heappushpop([2,3], 1) -> pushes 1, pops 3 -> heap=[1, 2], yield 3. (Wrong, 3 should be later)\n    # 3. x=5: heappushpop([1,2], 5) -> pushes 5, pops 2 -> heap=[1, 5], yield 2.\n    # 4. x=4: heappushpop([1,5], 4) -> pushes 4, pops 5 -> heap=[1, 4], yield 5.\n    # 5. x=4 (wait, arr is [3,2,1,5,4], loop finishes after 4).\n    # 6. Remaining heap [1, 4] -> pop 1, pop 4.\n    # Result: [3, 2, 5, 1, 4] -> Sorted: [1, 2, 3, 4, 5].\n    # The generator yields: 3, 2, 5, 1, 4.\n    # This is not sorted.\n    \n    result = list(kheapsort([3, 2, 1, 5, 4], 2))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n\n    # Another case from description\n    result2 = list(kheapsort([5, 4, 3, 2, 1], 4))\n    assert result2 == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result2}\"\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.kheapsort import kheapsort\n\ndef test_kheapsort_displacement_error():\n    \"\"\"\n    Test case based on the description: K-Heapsort fails on certain inputs.\n    The algorithm maintains a heap of size k. When an element x is processed,\n    it is pushed onto the heap. If the heap size exceeds k, the largest element\n    is popped. This logic is flawed for K-Heapsort because it should maintain\n    the k *smallest* elements in the heap to ensure the output is sorted.\n    Pushing an arbitrary element x and popping the largest (heappushpop)\n    keeps the k *largest* elements seen so far, which is incorrect for sorting.\n    \"\"\"\n    # Input: arr: [3, 2, 1, 5, 4], k: 2\n    # Expected: [1, 2, 3, 4, 5]\n    # Current behavior:\n    # 1. heap = [3, 2] -> heapify -> [2, 3]\n    # 2. x=1: heappushpop([2,3], 1) -> pushes 1, pops 3 -> heap=[1, 2], yield 3. (Wrong, 3 should be later)\n    # 3. x=5: heappushpop([1,2], 5) -> pushes 5, pops 2 -> heap=[1, 5], yield 2.\n    # 4. x=4: heappushpop([1,5], 4) -> pushes 4, pops 5 -> heap=[1, 4], yield 5.\n    # 5. x=4 (wait, arr is [3,2,1,5,4], loop finishes after 4).\n    # 6. Remaining heap [1, 4] -> pop 1, pop 4.\n    # Result: [3, 2, 5, 1, 4] -> Sorted: [1, 2, 3, 4, 5].\n    # The generator yields: 3, 2, 5, 1, 4.\n    # This is not sorted.\n    \n    result = list(kheapsort([3, 2, 1, 5, 4], 2))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\n\n    # Another case from description\n    result2 = list(kheapsort([5, 4, 3, 2, 1], 4))\n    assert result2 == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result2}\"\n```\n\n```diff\n--- a/qbugs/kheapsort.py\n+++ b/qbugs/kheapsort.py\n@@ -1,10 +1,10 @@\n def kheapsort(arr, k):\n     import heapq\n \n-    heap = arr[:k]\n+    heap = arr[:k]\n     heapq.heapify(heap)\n \n-    for x in arr:\n-        yield heapq.heappushpop(heap, x)\n+    for x in arr:\n+        yield heapq.heappushpop(heap, x)\n \n-    while heap:\n-        yield heapq.heappop(heap)\n+    while heap:\n+   ",
+    "attempt": 1,
+    "tokens": 14114,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": " Pushing an arbitrary element x and popping the largest (heappushpop)\n        keeps the k *largest* elements seen so far, which is incorrect for sorting.\n        \"\"\"\n        # Input: arr: [3, 2, 1, 5, 4], k: 2\n        # Expected: [1, 2, 3, 4, 5]\n        # Current behavior:\n        # 1. heap = [3, 2] -> heapify -> [2, 3]\n        # 2. x=1: heappushpop([2,3], 1) -> pushes 1, pops 3 -> heap=[1, 2], yield 3. (Wrong, 3 should be later)\n        # 3. x=5: heappushpop([1,2], 5) -> pushes 5, pops 2 -> heap=[1, 5], yield 2.\n        # 4. x=4: heappushpop([1,5], 4) -> pushes 4, pops 5 -> heap=[1, 4], yield 5.\n        # 5. x=4 (wait, arr is [3,2,1,5,4], loop finishes after 4).\n        # 6. Remaining heap [1, 4] -> pop 1, pop 4.\n        # Result: [3, 2, 5, 1, 4] -> Sorted: [1, 2, 3, 4, 5].\n        # The generator yields: 3, 2, 5, 1, 4.\n        # This is not sorted.\n    \n        result = list(kheapsort([3, 2, 1, 5, 4], 2))\n>       assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, 5], got [2, 2, 1, 3, 3, 4, 5]\nE       assert [2, 2, 1, 3, 3, 4, ...] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: 2 != 1\nE         Left contains 2 more items, first extra item: 4\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:28: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_kheapsort_displacement_error - Assertion...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 185.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_subtraction_bug():\n    \"\"\"Test that subtraction works correctly: [3.0, 5.0, '-'] should give -2.0 (5-3), not 2.0 (3-5)\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_division_bug():\n    \"\"\"Test that division works correctly: [4.0, 2.0, '/'] should give 2.0 (4/2), not 0.5 (2/4)\"\"\"\n    result = rpn_eval([4.0, 2.0, '/'])\n    assert result == 2.0, f\"Expected 2.0, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -16,7 +16,7 @@ def rpn_eval(tokens):\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n```",
+    "attempt": 1,
+    "tokens": 194833,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_____________________________ test_subtraction_bug _____________________________\n\n    def test_subtraction_bug():\n        \"\"\"Test that subtraction works correctly: [3.0, 5.0, '-'] should give -2.0 (5-3), not 2.0 (3-5)\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fixassist_agent.py:7: AssertionError\n______________________________ test_division_bug _______________________________\n\n    def test_division_bug():\n        \"\"\"Test that division works correctly: [4.0, 2.0, '/'] should give 2.0 (4/2), not 0.5 (2/4)\"\"\"\n        result = rpn_eval([4.0, 2.0, '/'])\n>       assert result == 2.0, f\"Expected 2.0, got {result}\"\nE       AssertionError: Expected 2.0, got 0.5\nE       assert 0.5 == 2.0\n\ntest_fixassist_agent.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_subtraction_bug - AssertionError: Expect...\nFAILED test_fixassist_agent.py::test_division_bug - AssertionError: Expected ...\n2 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.59,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 114.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_subtraction_bug():\n    \"\"\"Test that subtraction works correctly: [3.0, 5.0, '-'] should give -2.0 (5-3), not 2.0 (3-5)\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_division_bug():\n    \"\"\"Test that division works correctly: [4.0, 2.0, '/'] should give 2.0 (4/2), not 0.5 (2/4)\"\"\"\n    result = rpn_eval([4.0, 2.0, '/'])\n    assert result == 2.0, f\"Expected 2.0, got {result}\"",
+      "rationale": "Reproduces the bug where subtraction and division operations are computed with operands in wrong order. In RPN, when evaluating 'a b -', the result should be b - a (second value minus first value), but the buggy code computes a - b.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.62,
+          "log_tail": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_____________________________ test_subtraction_bug _____________________________\n\n    def test_subtraction_bug():\n        \"\"\"Test that subtraction works correctly: [3.0, 5.0, '-'] should give -2.0 (5-3), not 2.0 (3-5)\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fa_check_0.py:7: AssertionError\n______________________________ test_division_bug _______________________________\n\n    def test_division_bug():\n        \"\"\"Test that division works correctly: [4.0, 2.0, '/'] should give 2.0 (4/2), not 0.5 (2/4)\"\"\"\n        result = rpn_eval([4.0, 2.0, '/'])\n>       assert result == 2.0, f\"Expected 2.0, got {result}\"\nE       AssertionError: Expected 2.0, got 0.5\nE       assert 0.5 == 2.0\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_subtraction_bug - AssertionError: Expected -2...\nFAILED test_fa_check_0.py::test_division_bug - AssertionError: Expected 2.0, ...\n2 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.34,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_correctness_property():\n    \"\"\"Property check: RPN evaluation should produce mathematically correct results for various inputs.\n    \n    In RPN, when evaluating 'a b op', the operation should be op(b, a) because:\n    - The second value popped (b) is the first operand\n    - The first value popped (a) is the second operand\n    \n    This is especially important for subtraction and division where order matters.\n    \"\"\"\n    # Test cases covering all operations with correct operand ordering\n    test_cases = [\n        # Basic operations - subtraction and division are most affected by the bug\n        ([3.0, 5.0, '+'], 8.0),\n        ([3.0, 5.0, '-'], -2.0),  # Should be 5-3=-2, bug gives 3-5=2\n        ([5.0, 3.0, '-'], 2.0),   # Should be 3-5=-2, bug gives 5-3=2\n        ([4.0, 2.0, '*'], 8.0),\n        ([2.0, 4.0, '*'], 8.0),\n        ([8.0, 2.0, '/'], 4.0),   # Should be 8/2=4, bug gives 2/8=0.25\n        ([2.0, 8.0, '/'], 0.25),  # Should be 2/8=0.25, bug gives 8/2=4\n        \n        # Multiple operations\n        ([1.0, 2.0, '+', 3.0, '+'], 6.0),\n        ([1.0, 2.0, '+', 3.0, '-'], 2.0),\n        ([2.0, 3.0, '*', 4.0, '/'], 1.5),\n        ([4.0, 2.0, '/', 2.0, '*'], 4.0),\n        \n        # Edge cases\n        ([0.0, 5.0, '+'], 5.0),\n        ([5.0, 0.0, '+'], 5.0),\n        ([0.0, 0.0, '+'], 0.0),\n        ([1.0, 1.0, '*'], 1.0),\n        ([1.0, 1.0, '/'], 1.0),\n        \n        # Larger numbers\n        ([100.0, 50.0, '-'], 50.0),\n        ([50.0, 100.0, '-'], -50.0),\n        ([100.0, 10.0, '/'], 10.0),\n        ([10.0, 100.0, '/'], 0.1),\n    ]\n    \n    for tokens, expected in test_cases:\n        result = rpn_eval(tokens)\n        assert abs(result - expected) < 1e-9, f\"For {tokens}, expected {expected}, got {result}\"",
+      "rationale": "Generalize check that verifies RPN evaluation produces correct results for many inputs. The key invariant is that subtraction and division must compute operands in the correct order (second value minus first value for subtraction, first value divided by second value for division). This check will fail on the buggy code and pass on any correct fix.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 1.57,
+          "log_tail": "es 3-5=2\n            ([5.0, 3.0, '-'], 2.0),   # Should be 3-5=-2, bug gives 5-3=2\n            ([4.0, 2.0, '*'], 8.0),\n            ([2.0, 4.0, '*'], 8.0),\n            ([8.0, 2.0, '/'], 4.0),   # Should be 8/2=4, bug gives 2/8=0.25\n            ([2.0, 8.0, '/'], 0.25),  # Should be 2/8=0.25, bug gives 8/2=4\n    \n            # Multiple operations\n            ([1.0, 2.0, '+', 3.0, '+'], 6.0),\n            ([1.0, 2.0, '+', 3.0, '-'], 2.0),\n            ([2.0, 3.0, '*', 4.0, '/'], 1.5),\n            ([4.0, 2.0, '/', 2.0, '*'], 4.0),\n    \n            # Edge cases\n            ([0.0, 5.0, '+'], 5.0),\n            ([5.0, 0.0, '+'], 5.0),\n            ([0.0, 0.0, '+'], 0.0),\n            ([1.0, 1.0, '*'], 1.0),\n            ([1.0, 1.0, '/'], 1.0),\n    \n            # Larger numbers\n            ([100.0, 50.0, '-'], 50.0),\n            ([50.0, 100.0, '-'], -50.0),\n            ([100.0, 10.0, '/'], 10.0),\n            ([10.0, 100.0, '/'], 0.1),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = rpn_eval(tokens)\n>           assert abs(result - expected) < 1e-9, f\"For {tokens}, expected {expected}, got {result}\"\nE           AssertionError: For [3.0, 5.0, '-'], expected -2.0, got 2.0\nE           assert 4.0 < 1e-09\nE            +  where 4.0 = abs((2.0 - -2.0))\n\ntest_fa_check_1.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_rpn_correctness_property - AssertionError: Fo...\n1 failed in 0.18s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "\n            ([5.0, 3.0, '-'], 2.0),   # Should be 3-5=-2, bug gives 5-3=2\n            ([4.0, 2.0, '*'], 8.0),\n            ([2.0, 4.0, '*'], 8.0),\n            ([8.0, 2.0, '/'], 4.0),   # Should be 8/2=4, bug gives 2/8=0.25\n            ([2.0, 8.0, '/'], 0.25),  # Should be 2/8=0.25, bug gives 8/2=4\n    \n            # Multiple operations\n            ([1.0, 2.0, '+', 3.0, '+'], 6.0),\n            ([1.0, 2.0, '+', 3.0, '-'], 2.0),\n            ([2.0, 3.0, '*', 4.0, '/'], 1.5),\n            ([4.0, 2.0, '/', 2.0, '*'], 4.0),\n    \n            # Edge cases\n            ([0.0, 5.0, '+'], 5.0),\n            ([5.0, 0.0, '+'], 5.0),\n            ([0.0, 0.0, '+'], 0.0),\n            ([1.0, 1.0, '*'], 1.0),\n            ([1.0, 1.0, '/'], 1.0),\n    \n            # Larger numbers\n            ([100.0, 50.0, '-'], 50.0),\n            ([50.0, 100.0, '-'], -50.0),\n            ([100.0, 10.0, '/'], 10.0),\n            ([10.0, 100.0, '/'], 0.1),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = rpn_eval(tokens)\n>           assert abs(result - expected) < 1e-9, f\"For {tokens}, expected {expected}, got {result}\"\nE           AssertionError: For [1.0, 2.0, '+', 3.0, '-'], expected 2.0, got 0.0\nE           assert 2.0 < 1e-09\nE            +  where 2.0 = abs((0.0 - 2.0))\n\ntest_fa_check_1.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_rpn_correctness_property - AssertionError: Fo...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_addition_preserved():\n    \"\"\"Verify that addition still works correctly (order doesn't matter for addition)\"\"\"\n    assert rpn_eval([1.0, 2.0, '+']) == 3.0\n    assert rpn_eval([5.0, 10.0, '+']) == 15.0\n    assert rpn_eval([0.0, 0.0, '+']) == 0.0\n    assert rpn_eval([100.0, 200.0, '+']) == 300.0\n\ndef test_multiplication_preserved():\n    \"\"\"Verify that multiplication still works correctly (order doesn't matter for multiplication)\"\"\"\n    assert rpn_eval([2.0, 3.0, '*']) == 6.0\n    assert rpn_eval([5.0, 4.0, '*']) == 20.0\n    assert rpn_eval([0.0, 10.0, '*']) == 0.0\n    assert rpn_eval([10.0, 1.0, '*']) == 10.0\n\ndef test_addition_only_complex_preserved():\n    \"\"\"Verify complex expressions with only addition work correctly\"\"\"\n    # (1 + 2) + 3 = 6\n    assert rpn_eval([1.0, 2.0, '+', 3.0, '+']) == 6.0",
+      "rationale": "Preserve check that verifies addition and multiplication operations still work correctly. These operations are commutative, so the fix (swapping operands) doesn't change their results. This ensures the fix doesn't break existing correct behavior.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.86,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_basic_call():\n    \"\"\"Verify that rpn_eval can be called and returns a result\"\"\"\n    result = rpn_eval([1.0, 2.0, '+'])\n    assert isinstance(result, float)\n    assert result == 3.0\n\ndef test_rpn_eval_single_operand():\n    \"\"\"Verify that rpn_eval handles single operand correctly\"\"\"\n    result = rpn_eval([1.0])\n    assert result == 1.0\n\ndef test_rpn_eval_three_operand():\n    \"\"\"Verify that rpn_eval handles three operands correctly\"\"\"\n    result = rpn_eval([1.0, 2.0, 3.0, '+', '+'])\n    assert result == 6.0",
+      "rationale": "Caller check that verifies rpn_eval can be called from different contexts and handles various input cases correctly. These tests ensure the function works as expected in normal usage scenarios.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 1.17,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

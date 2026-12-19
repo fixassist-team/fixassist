@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..22ca92a 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -3,9 +3,9 @@ def rpn_eval(tokens):\n     def op(symbol, a, b):\n         return {\n             '+': lambda a, b: a + b,\n-            '-': lambda a, b: a - b,\n+            '-': lambda a, b: b - a,\n             '*': lambda a, b: a * b,\n-            '/': lambda a, b: a / b\n+            '/': lambda a, b: b / a\n         }[symbol](a, b)\n \n     stack = []\n",
+    "test_code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test case from bug description: [3.0, 5.0, '-'] should return 2.0, not -2.0.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == 2.0\n\ndef test_rpn_eval_division_order():\n    \"\"\"Test case for division: [3.0, 5.0, '/'] should return 0.6, not 0.6 (but order matters for non-commutative ops).\"\"\"\n    # 3/5 = 0.6, 5/3 = 1.666...\n    result = rpn_eval([3.0, 5.0, '/'])\n    assert result == 0.6\n\ndef test_rpn_eval_mixed_operations():\n    \"\"\"Test mixed operations where order matters: [2.0, 3.0, '+', 4.0, '/'] -> (2+3)/4 = 1.25.\"\"\"\n    result = rpn_eval([2.0, 3.0, '+', 4.0, '/'])\n    assert result == 1.25\n",
+    "rationale": "### Phân tích ngắn\nHàm `rpn_eval` xử lý biểu thức RPN bằng stack. Lỗi nằm ở việc pop toán hạng: khi pop 2 phần tử, thứ tự `a` và `b` bị đảo ngược so với toán tử trừ (`-`) và chia (`/`). Ví dụ `[3.0, 5.0, '-']` trả về `3-5=-2` thay vì `5-3=2`. Patch cần đổi thứ tự pop cho phép trừ và phép chia.\n\n```python\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test case from bug description: [3.0, 5.0, '-'] should return 2.0, not -2.0.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == 2.0\n\ndef test_rpn_eval_division_order():\n    \"\"\"Test case for division: [3.0, 5.0, '/'] should return 0.6, not 0.6 (but order matters for non-commutative ops).\"\"\"\n    # 3/5 = 0.6, 5/3 = 1.666...\n    result = rpn_eval([3.0, 5.0, '/'])\n    assert result == 0.6\n\ndef test_rpn_eval_mixed_operations():\n    \"\"\"Test mixed operations where order matters: [2.0, 3.0, '+', 4.0, '/'] -> (2+3)/4 = 1.25.\"\"\"\n    result = rpn_eval([2.0, 3.0, '+', 4.0, '/'])\n    assert result == 1.25\n```\n\n```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -1,17 +1,17 @@\n def rpn_eval(tokens):\n     def op(symbol, a, b):\n         return {\n-            '+': lambda a, b: a + b,\n-            '-': lambda a, b: a - b,\n-            '*': lambda a, b: a * b,\n-            '/': lambda a, b: a / b\n+            '+': lambda a, b: a + b,\n+            '-': lambda a, b: b - a,\n+            '*': lambda a, b: a * b,\n+            '/': lambda a, b: b / a\n         }[symbol](a, b)\n \n     stack = []\n \n     for token in tokens:\n         if isinstance(token, float):\n             stack.append(token)\n         else:\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n                 op(token, a, b)\n             )\n \n     return stack.pop()\n```",
+    "attempt": 1,
+    "tokens": 13096,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": ".FF                                                                      [100%]\n=================================== FAILURES ===================================\n_________________________ test_rpn_eval_division_order _________________________\n\n    def test_rpn_eval_division_order():\n        \"\"\"Test case for division: [3.0, 5.0, '/'] should return 0.6, not 0.6 (but order matters for non-commutative ops).\"\"\"\n        # 3/5 = 0.6, 5/3 = 1.666...\n        result = rpn_eval([3.0, 5.0, '/'])\n>       assert result == 0.6\nE       assert 1.6666666666666667 == 0.6\n\ntest_fixassist_agent.py:13: AssertionError\n________________________ test_rpn_eval_mixed_operations ________________________\n\n    def test_rpn_eval_mixed_operations():\n        \"\"\"Test mixed operations where order matters: [2.0, 3.0, '+', 4.0, '/'] -> (2+3)/4 = 1.25.\"\"\"\n        result = rpn_eval([2.0, 3.0, '+', 4.0, '/'])\n>       assert result == 1.25\nE       assert 0.8 == 1.25\n\ntest_fixassist_agent.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_division_order - assert 1.66666...\nFAILED test_fixassist_agent.py::test_rpn_eval_mixed_operations - assert 0.8 =...\n2 failed, 1 passed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F..                                                                      [100%]\n=================================== FAILURES ===================================\n_______________________ test_rpn_eval_subtraction_order ________________________\n\n    def test_rpn_eval_subtraction_order():\n        \"\"\"Test case from bug description: [3.0, 5.0, '-'] should return 2.0, not -2.0.\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == 2.0\nE       assert -2.0 == 2.0\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_subtraction_order - assert -2.0...\n1 failed, 2 passed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nF..                                                                      [100%]\n=================================== FAILURES ===================================\n_______________________ test_rpn_eval_subtraction_order ________________________\n\n    def test_rpn_eval_subtraction_order():\n        \"\"\"Test case from bug description: [3.0, 5.0, '-'] should return 2.0, not -2.0.\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == 2.0\nE       assert -2.0 == 2.0\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_subtraction_order - assert -2.0...\n1 failed, 2 passed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 190.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

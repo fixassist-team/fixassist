@@ -1,0 +1,128 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "diff --git a/qbugs/shunting_yard.py b/qbugs/shunting_yard.py\nindex 174ac91..5af7773 100644\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -15,6 +15,7 @@ def shunting_yard(tokens):\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n",
+    "test_code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro_simple_operator():\n    \"\"\"Test that a simple expression with one operator works correctly.\"\"\"\n    # For [10, 5, '-', 2], the RPN should be [10, 5, '-', 2]\n    result = shunting_yard([10, 5, '-', 2])\n    assert result == [10, 5, '-', 2], f\"Expected [10, 5, '-', 2] but got {result}\"\n\ndef test_repro_two_operators():\n    \"\"\"Test expression with two operators.\"\"\"\n    # For [10, '+', 5, '-', 2], the RPN should be [10, 5, 2, '-', '+']\n    result = shunting_yard([10, '+', 5, '-', 2])\n    assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\n\ndef test_repro_three_operators():\n    \"\"\"Test expression with three operators.\"\"\"\n    # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n    result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n    assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -15,6 +15,7 @@ def shunting_yard(tokens):\n         else:\n             while opstack and precedence[token] <= precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n+            opstack.append(token)\n \n     while opstack:\n         rpntokens.append(opstack.pop())\n```",
+    "attempt": 1,
+    "tokens": 242381,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "[10, '+', 5, '-', 2])\n>       assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '-', '+'] but got [10, 5, 2]\nE       assert [10, 5, 2] == [10, 5, 2, '-', '+']\nE         \nE         Right contains 2 more items, first extra item: '-'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:15: AssertionError\n__________________________ test_repro_three_operators __________________________\n\n    def test_repro_three_operators():\n        \"\"\"Test expression with three operators.\"\"\"\n        # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n        result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n>       assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '*', 3, '-', '+'] but got [10, 5, 2, 3]\nE       assert [10, 5, 2, 3] == [10, 5, 2, '*', 3, '-', ...]\nE         \nE         At index 3 diff: 3 != '*'\nE         Right contains 3 more items, first extra item: 3\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_simple_operator - AssertionError: ...\nFAILED test_fixassist_agent.py::test_repro_two_operators - AssertionError: Ex...\nFAILED test_fixassist_agent.py::test_repro_three_operators - AssertionError: ...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": "']\n        result = shunting_yard([10, '+', 5, '-', 2])\n>       assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '-', '+'] but got [10, 5, '+', 2, '-']\nE       assert [10, 5, '+', 2, '-'] == [10, 5, 2, '-', '+']\nE         \nE         At index 2 diff: '+' != 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:15: AssertionError\n__________________________ test_repro_three_operators __________________________\n\n    def test_repro_three_operators():\n        \"\"\"Test expression with three operators.\"\"\"\n        # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n        result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n>       assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '*', 3, '-', '+'] but got [10, 5, 2, '*', '+', 3, '-']\nE       assert [10, 5, 2, '*', '+', 3, ...] == [10, 5, 2, '*', 3, '-', ...]\nE         \nE         At index 4 diff: '+' != 3\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_simple_operator - AssertionError: ...\nFAILED test_fixassist_agent.py::test_repro_two_operators - AssertionError: Ex...\nFAILED test_fixassist_agent.py::test_repro_three_operators - AssertionError: ...\n3 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro_simple_operator():\n    \"\"\"Test that a simple expression with one operator works correctly.\"\"\"\n    # For [10, 5, '-', 2], the RPN should be [10, 5, '-', 2]\n    result = shunting_yard([10, 5, '-', 2])\n    assert result == [10, 5, '-', 2], f\"Expected [10, 5, '-', 2] but got {result}\"\n\ndef test_repro_two_operators():\n    \"\"\"Test expression with two operators.\"\"\"\n    # For [10, '+', 5, '-', 2], the RPN should be [10, 5, 2, '-', '+']\n    result = shunting_yard([10, '+', 5, '-', 2])\n    assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\n\ndef test_repro_three_operators():\n    \"\"\"Test expression with three operators.\"\"\"\n    # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n    result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n    assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\n```\nTest log after applying your patch:\n']\n        result = shunting_yard([10, '+', 5, '-', 2])\n>       assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '-', '+'] but got [10, 5, '+', 2, '-']\nE       assert [10, 5, '+', 2, '-'] == [10, 5, 2, '-', '+']\nE         \nE         At index 2 diff: '+' != 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:15: AssertionError\n__________________________ test_repro_three_operators __________________________\n\n    def test_repro_three_operators():\n        \"\"\"Test expression with three operators.\"\"\"\n        # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n        result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n>       assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '*', 3, '-', '+'] but got [10, 5, 2, '*', '+', 3, '-']\nE       assert [10, 5, 2, '*', '+', 3, ...] == [10, 5, 2, '*', 3, '-', ...]\nE         \nE         At index 4 diff: '+' != 3\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_simple_operator - AssertionError: ...\nFAILED test_fixassist_agent.py::test_repro_two_operators - AssertionError: Ex...\nFAILED test_fixassist_agent.py::test_repro_three_operators - AssertionError: ...\n3 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 202.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_repro_simple_operator():\n    \"\"\"Test that a simple expression with one operator works correctly.\"\"\"\n    # For [10, 5, '-', 2], the RPN should be [10, 5, '-', 2]\n    result = shunting_yard([10, 5, '-', 2])\n    assert result == [10, 5, '-', 2], f\"Expected [10, 5, '-', 2] but got {result}\"\n\ndef test_repro_two_operators():\n    \"\"\"Test expression with two operators.\"\"\"\n    # For [10, '+', 5, '-', 2], the RPN should be [10, 5, 2, '-', '+']\n    result = shunting_yard([10, '+', 5, '-', 2])\n    assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\n\ndef test_repro_three_operators():\n    \"\"\"Test expression with three operators.\"\"\"\n    # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n    result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n    assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"",
+      "rationale": "The shunting_yard function fails to push operators onto the output when processing tokens. The bug is that after the while loop that pops operators from the stack, the current token (an operator) is never appended to the output. This causes operators to be lost in the RPN conversion.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "ting_yard([10, '+', 5, '-', 2])\n>       assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '-', '+'] but got [10, 5, 2]\nE       assert [10, 5, 2] == [10, 5, 2, '-', '+']\nE         \nE         Right contains 2 more items, first extra item: '-'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:15: AssertionError\n__________________________ test_repro_three_operators __________________________\n\n    def test_repro_three_operators():\n        \"\"\"Test expression with three operators.\"\"\"\n        # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n        result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n>       assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '*', 3, '-', '+'] but got [10, 5, 2, 3]\nE       assert [10, 5, 2, 3] == [10, 5, 2, '*', 3, '-', ...]\nE         \nE         At index 3 diff: 3 != '*'\nE         Right contains 3 more items, first extra item: 3\nE         Use -v to get more diff\n\ntest_fa_check_0.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_simple_operator - AssertionError: Expec...\nFAILED test_fa_check_0.py::test_repro_two_operators - AssertionError: Expecte...\nFAILED test_fa_check_0.py::test_repro_three_operators - AssertionError: Expec...\n3 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "2, '-', '+']\n        result = shunting_yard([10, '+', 5, '-', 2])\n>       assert result == [10, 5, 2, '-', '+'], f\"Expected [10, 5, 2, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '-', '+'] but got [10, 5, '+', 2, '-']\nE       assert [10, 5, '+', 2, '-'] == [10, 5, 2, '-', '+']\nE         \nE         At index 2 diff: '+' != 2\nE         Use -v to get more diff\n\ntest_fa_check_0.py:15: AssertionError\n__________________________ test_repro_three_operators __________________________\n\n    def test_repro_three_operators():\n        \"\"\"Test expression with three operators.\"\"\"\n        # For [10, '+', 5, '*', 2, '-', 3], the RPN should be [10, 5, 2, '*', 3, '-', '+']\n        result = shunting_yard([10, '+', 5, '*', 2, '-', 3])\n>       assert result == [10, 5, 2, '*', 3, '-', '+'], f\"Expected [10, 5, 2, '*', 3, '-', '+'] but got {result}\"\nE       AssertionError: Expected [10, 5, 2, '*', 3, '-', '+'] but got [10, 5, 2, '*', '+', 3, '-']\nE       assert [10, 5, 2, '*', '+', 3, ...] == [10, 5, 2, '*', 3, '-', ...]\nE         \nE         At index 4 diff: '+' != 3\nE         Use -v to get more diff\n\ntest_fa_check_0.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_simple_operator - AssertionError: Expec...\nFAILED test_fa_check_0.py::test_repro_two_operators - AssertionError: Expecte...\nFAILED test_fa_check_0.py::test_repro_three_operators - AssertionError: Expec...\n3 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_generalize_all_tokens_present():\n    \"\"\"Verify that all input tokens appear in the output (including operators).\"\"\"\n    test_cases = [\n        # Simple cases\n        ([10, 5, '-', 2], [10, 5, '-', 2]),\n        ([10, '+', 5], [10, 5, '+']),\n        ([10, '*', 5, '/', 2], [10, 5, 2, '/', '*']),\n        # Multiple operators\n        ([10, '+', 5, '-', 2], [10, 5, 2, '-', '+']),\n        ([10, '+', 5, '*', 2, '-', 3], [10, 5, 2, '*', 3, '-', '+']),\n        # Complex expressions\n        ([34, '-', 12, '/', 5], [34, 12, 5, '/', '-']),\n        ([4, '+', 9, '*', 9, '-', 10, '+', 13], [4, 9, 9, '*', '+', 10, '-', 13, '+']),\n        # Edge cases\n        ([], []),\n        ([10], [10]),\n        ([10, '+', 5, '+', 2], [10, 5, 2, '+', '+']),\n    ]\n    \n    for tokens, expected in test_cases:\n        result = shunting_yard(tokens)\n        # Check that all tokens from input are in output\n        for token in tokens:\n            assert token in result, f\"Token {token} from input {tokens} is missing from output {result}\"\n        # Check that output length equals input length\n        assert len(result) == len(tokens), f\"Output length {len(result)} != input length {len(tokens)} for input {tokens}\"",
+      "rationale": "The shunting_yard algorithm must preserve all input tokens in the output. This is a fundamental invariant: the RPN representation must contain exactly the same tokens as the infix input, just reordered. The bug causes operators to be lost, violating this invariant. This check uses a property-based approach to verify the invariant holds for many different inputs.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "___________________\n\n    def test_generalize_all_tokens_present():\n        \"\"\"Verify that all input tokens appear in the output (including operators).\"\"\"\n        test_cases = [\n            # Simple cases\n            ([10, 5, '-', 2], [10, 5, '-', 2]),\n            ([10, '+', 5], [10, 5, '+']),\n            ([10, '*', 5, '/', 2], [10, 5, 2, '/', '*']),\n            # Multiple operators\n            ([10, '+', 5, '-', 2], [10, 5, 2, '-', '+']),\n            ([10, '+', 5, '*', 2, '-', 3], [10, 5, 2, '*', 3, '-', '+']),\n            # Complex expressions\n            ([34, '-', 12, '/', 5], [34, 12, 5, '/', '-']),\n            ([4, '+', 9, '*', 9, '-', 10, '+', 13], [4, 9, 9, '*', '+', 10, '-', 13, '+']),\n            # Edge cases\n            ([], []),\n            ([10], [10]),\n            ([10, '+', 5, '+', 2], [10, 5, 2, '+', '+']),\n        ]\n    \n        for tokens, expected in test_cases:\n            result = shunting_yard(tokens)\n            # Check that all tokens from input are in output\n            for token in tokens:\n>               assert token in result, f\"Token {token} from input {tokens} is missing from output {result}\"\nE               AssertionError: Token - from input [10, 5, '-', 2] is missing from output [10, 5, 2]\nE               assert '-' in [10, 5, 2]\n\ntest_fa_check_1.py:28: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_all_tokens_present - AssertionErro...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_preserve_no_operators():\n    \"\"\"Verify that inputs without operators work correctly.\"\"\"\n    test_cases = [\n        ([10], [10]),\n        ([10, 5], [10, 5]),\n        ([10, 5, 2], [10, 5, 2]),\n        ([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]),\n    ]\n    \n    for tokens, expected in test_cases:\n        result = shunting_yard(tokens)\n        assert result == expected, f\"Expected {expected} but got {result} for input {tokens}\"",
+      "rationale": "The shunting_yard function should correctly handle inputs without operators (only numbers). This is existing correct behavior that the fix must not change. The original code already handles this case correctly.",
+      "target": "shunting_yard",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

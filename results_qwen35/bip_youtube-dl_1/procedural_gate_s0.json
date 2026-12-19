@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import match_str\n\ndef test_match_str_boolean_filter():\n    # Trường hợp 1: is_live=False, filter \"is_live\" -> Không khớp\n    dct_false = {'is_live': False}\n    assert match_str('is_live', dct_false) is False, \"Filter 'is_live' should not match when is_live=False\"\n\n    # Trường hợp 2: is_live=True, filter \"is_live\" -> Khớp\n    dct_true = {'is_live': True}\n    assert match_str('is_live', dct_true) is True, \"Filter 'is_live' should match when is_live=True\"\n\n    # Trường hợp 3: is_live=False, filter \"!is_live\" -> Khớp (Sửa lỗi: hiện tại trả về False)\n    dct_false = {'is_live': False}\n    assert match_str('!is_live', dct_false) is True, \"Filter '!is_live' should match when is_live=False\"\n\n    # Trường hợp 4: is_live=True, filter \"!is_live\" -> Không khớp\n    dct_true = {'is_live': True}\n    assert match_str('!is_live', dct_true) is False, \"Filter '!is_live' should not match when is_live=True\"\n",
+    "rationale": "### Phân tích lỗi\nHàm `match_str` sử dụng `_match_one` để xử lý các toán tử logic. Khi gặp toán tử `!` (không khớp), hàm hiện tại chỉ kiểm tra xem giá trị thực tế (`actual_value`) có bằng `None` không. Tuy nhiên, trong trường hợp `is_live=False` (một giá trị boolean `False`, không phải `None`), hàm vẫn trả về `True` (khớp) vì `False` khác `None`. Điều này khiến `!is_live` khớp khi `is_live=False`, trái với mong đợi (nó chỉ nên khớp khi `is_live` là `None` hoặc `True` tùy ngữ cảnh, nhưng ở đây logic là \"không khớp\" nên cần giá trị là `None` hoặc có thể hiểu là \"không có trạng thái live\"). Cụ thể hơn, theo mô tả: `!is_live` không khớp khi `is_live=False`. Điều này xảy ra vì `_match_one` với toán tử `!` gọi `lambda v: v is None`. Với `v=False`, `False is None` là `False`, nên hàm trả về `False` (không khớp). Nhưng mô tả nói `!is_live` lại không khớp khi `is_live=False` -> Đúng rồi, `False is None` là False, nên `!is_live` trả về False (không khớp). Vậy lỗi là gì?\nĐọc kỹ mô tả: \"'is_live' vẫn khớp khi is_live=False\".\nThử với `is_live=False` và filter `'is_live'`. `_match_one` gọi `op(actual_value, comparison_value)` với `op=operator.eq`. `False == 'is_live'`? Không, so sánh là `is_live` (key) với giá trị trong filter. Filter là `'is_live'`. Key là `'is_live'`. `actual_value` là `False`. `comparison_value` là `None` (vì filter chỉ có key, không có toán tử so sánh).\nWait, logic của `_match_one`:\n1. Nếu có toán tử so sánh (`<`, `>`, `=`, `!=`...): so sánh `actual_value` với `comparison_value`.\n2. Nếu không có toán tử so sánh (chỉ có key): nó sẽ đi vào nhánh `UNARY_OPERATORS`? Không.\nNhìn vào regex `operator_rex` cho toán tử so sánh: nó bắt đầu bằng `(?P<key>[a-z_]+)`. Nếu filter là `\"is_live\"`, nó khớp key. Nhưng không có toán tử.\nSau đó code kiểm tra `if m.group('op') not in ('=', '!='):`... -> `op` là `None` (hoặc rỗng).\nCode tiếp theo: `if actual_value is None: return m.group('none_inclusive')`.\nNếu `actual_value` là `False`, nó không phải `None`.\nCode tiếp theo: `retur",
+    "attempt": 1,
+    "tokens": 41540,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.9,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_match_str_boolean_filter _________________________\n\n    def test_match_str_boolean_filter():\n        # Trường hợp 1: is_live=False, filter \"is_live\" -> Không khớp\n        dct_false = {'is_live': False}\n>       assert match_str('is_live', dct_false) is False, \"Filter 'is_live' should not match when is_live=False\"\nE       AssertionError: Filter 'is_live' should not match when is_live=False\nE       assert True is False\nE        +  where True = match_str('is_live', {'is_live': False})\n\ntest_fixassist_agent.py:8: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/motherless.py:123\n  /tmp/fa_wt_ac9fv43z/youtube_dl/extractor/motherless.py:123: DeprecationWarning: invalid escape sequence \\.\n    _VALID_URL = 'https?://(?:www\\.)?motherless\\.com/gv?/(?P<id>[a-z0-9_]+)'\n\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_ac9fv43z/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_match_str_boolean_filter - AssertionErro...\n1 failed, 2 warnings in 0.70s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 28.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

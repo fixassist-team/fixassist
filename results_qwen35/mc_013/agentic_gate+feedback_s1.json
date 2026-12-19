@@ -1,0 +1,362 @@
+{
+  "bug_id": "mc_013",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_013",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..ae0eb2e 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n",
+    "test_code": "",
+    "rationale": "I need to provide the diff in the correct format. Let me create the final answer with the diff block:\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -34,4 +34,4 @@\n     covered = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(min(after_copay, remaining))\n+    return round_vnd(min(after_copay, remaining), unit=1)\n```",
+    "attempt": 3,
+    "tokens": 603997,
+    "tool_calls": 47
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 1472.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_raises_typeerror():\n    \"\"\"Test that compute_payout raises TypeError on original code (before patch).\"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    with pytest.raises(TypeError):\n        compute_payout(claim, policy)",
+      "rationale": "The bug description states that computing payout for any claim raises TypeError. The original code calls round_vnd(min(after_copay, remaining)) without the required unit parameter, causing a TypeError. This check verifies that compute_payout raises TypeError on the original code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_generalize():\n    \"\"\"Test that compute_payout works correctly for various inputs (generalize check).\n    \n    This check verifies that compute_payout returns a valid non-negative Decimal\n    for various inputs. A correct fix must ensure round_vnd is called with the\n    required unit parameter, allowing the function to compute the payout correctly.\n    \"\"\"\n    random.seed(0)\n    \n    # Test various scenarios covering different edge cases\n    test_cases = [\n        # Normal case\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"20\")}\n        ),\n        # Zero annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"0\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # High copay percentage\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"500000\"), \"copay_percent\": Decimal(\"50\")}\n        ),\n        # Very large annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"1000000000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # 100% copay (should result in 0 payout)\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"100000\"), \"copay_percent\": Decimal(\"100\")}\n        ),\n        # Zero copay\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n    ]\n    \n    for i, (items, policy_params) in enumerate(test_cases):\n        claim = Claim(\n            claim_id=f\"TEST-{i:03d}\",\n            policy_id=\"POL-001\",\n            facility_id=\"NORMAL-FAC\",\n            items=items,\n            diagnoses=[\"DIAG-001\"]\n        )\n        \n        policy = Policy(\n            policy_id=\"POL-001\",\n            holder=\"HOLDER-001\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            annual_limit=Decimal(policy_params[\"annual_limit\"]),\n            copay_percent=Decimal(policy_params[\"copay_percent\"])\n        )\n        \n        # This should not raise any exception\n        payout = compute_payout(claim, policy)\n        \n        # Verify the result is a valid Decimal\n        assert isinstance(payout, Decimal), f\"Test case {i}: payout should be Decimal, got {type(payout)}\"\n        # Verify the result is non-negative\n        assert payout >= Decimal(\"0\"), f\"Test case {i}: payout should be non-negative, got {payout}\"",
+      "rationale": "This generalize check verifies that compute_payout works correctly for various inputs. The bug is that round_vnd is called without the required unit parameter, causing a TypeError. A correct fix must ensure round_vnd is called with unit=1, allowing the function to compute the payout correctly. This check uses property-based testing to verify the invariant that payout is always a valid non-negative Decimal.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_compute_payout_generalize - TypeError: round_...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_preserve():\n    \"\"\"Test that compute_payout returns correct value for normal inputs (preserve check).\n    \n    This verifies that the fix doesn't break existing correct behavior.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # Expected calculation:\n    # covered = 100000\n    # after_copay = 100000 * (100 - 20) / 100 = 80000\n    # remaining = max(10000000 - 0, 0) = 10000000\n    # payout = round_vnd(min(80000, 10000000), unit=1) = round_vnd(80000, 1) = 80000\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"80000\"), f\"Expected 80000, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout returns the correct value for normal inputs. The fix should not change the expected behavior - it should still return 80000 for this case. This check must PASS on both the original and patched code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.report import summarize\n\ndef test_summarize_caller():\n    \"\"\"Test that summarize (caller of compute_payout) works correctly.\n    \n    This verifies that the fix doesn't break the call site in report.py.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # summarize should work without errors\n    summary = summarize(claim, policy)\n    \n    # Verify the summary structure\n    assert \"claim_id\" in summary\n    assert \"total\" in summary\n    assert \"payout\" in summary\n    assert \"excluded_facility\" in summary\n    \n    # Verify payout is a valid string (formatted by format_vnd)\n    assert isinstance(summary[\"payout\"], str)\n    assert summary[\"payout\"].endswith(\"đ\")",
+      "rationale": "This caller check verifies that summarize (which calls compute_payout) works correctly. The fix should not break the call site in report.py - summarize should still return a properly formatted summary with a valid payout string.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_excluded_facility_preserve():\n    \"\"\"Test that compute_payout returns 0 for excluded facilities (preserve check).\n    \n    This verifies that the fix doesn't break the excluded facility handling.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"BV-X01\",  # This is in EXCLUDED_FACILITIES\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # For excluded facilities, payout should be 0 regardless of other parameters\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"0\"), f\"Expected 0 for excluded facility, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout correctly returns 0 for excluded facilities. This is an edge case that should not be affected by the fix - the excluded facility check happens before round_vnd is called, so it should still work correctly.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_raises_typeerror():\n    \"\"\"Test that compute_payout raises TypeError on original code (before patch).\n    \n    The bug is that compute_payout calls round_vnd without the required unit parameter,\n    causing a TypeError. This check verifies that compute_payout raises TypeError\n    on the original code.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    with pytest.raises(TypeError):\n        compute_payout(claim, policy)",
+      "rationale": "The bug description states that computing payout for any claim raises TypeError. The original code calls round_vnd(min(after_copay, remaining)) without the required unit parameter, causing a TypeError. This check verifies that compute_payout raises TypeError on the original code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_generalize():\n    \"\"\"Test that compute_payout works correctly for various inputs (generalize check).\n    \n    This check verifies that compute_payout returns a valid non-negative Decimal\n    for various inputs. A correct fix must ensure round_vnd is called with the\n    required unit parameter, allowing the function to compute the payout correctly.\n    \"\"\"\n    random.seed(0)\n    \n    # Test various scenarios covering different edge cases\n    test_cases = [\n        # Normal case\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"20\")}\n        ),\n        # Zero annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"0\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # High copay percentage\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"500000\"), \"copay_percent\": Decimal(\"50\")}\n        ),\n        # Very large annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"1000000000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # 100% copay (should result in 0 payout)\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"100000\"), \"copay_percent\": Decimal(\"100\")}\n        ),\n        # Zero copay\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n    ]\n    \n    for i, (items, policy_params) in enumerate(test_cases):\n        claim = Claim(\n            claim_id=f\"TEST-{i:03d}\",\n            policy_id=\"POL-001\",\n            facility_id=\"NORMAL-FAC\",\n            items=items,\n            diagnoses=[\"DIAG-001\"]\n        )\n        \n        policy = Policy(\n            policy_id=\"POL-001\",\n            holder=\"HOLDER-001\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            annual_limit=Decimal(policy_params[\"annual_limit\"]),\n            copay_percent=Decimal(policy_params[\"copay_percent\"])\n        )\n        \n        # This should not raise any exception\n        payout = compute_payout(claim, policy)\n        \n        # Verify the result is a valid Decimal\n        assert isinstance(payout, Decimal), f\"Test case {i}: payout should be Decimal, got {type(payout)}\"\n        # Verify the result is non-negative\n        assert payout >= Decimal(\"0\"), f\"Test case {i}: payout should be non-negative, got {payout}\"",
+      "rationale": "This generalize check verifies that compute_payout works correctly for various inputs. The bug is that round_vnd is called without the required unit parameter, causing a TypeError. A correct fix must ensure round_vnd is called with unit=1, allowing the function to compute the payout correctly. This check uses property-based testing to verify the invariant that payout is always a valid non-negative Decimal.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_compute_payout_generalize - TypeError: round_...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_preserve():\n    \"\"\"Test that compute_payout returns correct value for normal inputs (preserve check).\n    \n    This verifies that the fix doesn't break existing correct behavior.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # Expected calculation:\n    # covered = 100000\n    # after_copay = 100000 * (100 - 20) / 100 = 80000\n    # remaining = max(10000000 - 0, 0) = 10000000\n    # payout = round_vnd(min(80000, 10000000), unit=1) = round_vnd(80000, 1) = 80000\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"80000\"), f\"Expected 80000, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout returns the correct value for normal inputs. The fix should not change the expected behavior - it should still return 80000 for this case. This check must PASS on both the original and patched code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.report import summarize\n\ndef test_summarize_caller():\n    \"\"\"Test that summarize (caller of compute_payout) works correctly.\n    \n    This verifies that the fix doesn't break the call site in report.py.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # summarize should work without errors\n    summary = summarize(claim, policy)\n    \n    # Verify the summary structure\n    assert \"claim_id\" in summary\n    assert \"total\" in summary\n    assert \"payout\" in summary\n    assert \"excluded_facility\" in summary\n    \n    # Verify payout is a valid string (formatted by format_vnd)\n    assert isinstance(summary[\"payout\"], str)\n    assert summary[\"payout\"].endswith(\"đ\")",
+      "rationale": "This caller check verifies that summarize (which calls compute_payout) works correctly. The fix should not break the call site in report.py - summarize should still return a properly formatted summary with a valid payout string.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_excluded_facility_preserve():\n    \"\"\"Test that compute_payout returns 0 for excluded facilities (preserve check).\n    \n    This verifies that the fix doesn't break the excluded facility handling.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"BV-X01\",  # This is in EXCLUDED_FACILITIES\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # For excluded facilities, payout should be 0 regardless of other parameters\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"0\"), f\"Expected 0 for excluded facility, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout correctly returns 0 for excluded facilities. This is an edge case that should not be affected by the fix - the excluded facility check happens before round_vnd is called, so it should still work correctly.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_raises_typeerror():\n    \"\"\"Test that compute_payout raises TypeError on original code (before patch).\"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    try:\n        compute_payout(claim, policy)\n        assert False, \"Expected TypeError but none was raised\"\n    except TypeError:\n        pass  # Expected",
+      "rationale": "The bug description states that computing payout for any claim raises TypeError. The original code calls round_vnd(min(after_copay, remaining)) without the required unit parameter, causing a TypeError. This check verifies that compute_payout raises TypeError on the original code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_generalize():\n    \"\"\"Test that compute_payout works correctly for various inputs (generalize check).\n    \n    This check verifies that compute_payout returns a valid non-negative Decimal\n    for various inputs. A correct fix must ensure round_vnd is called with the\n    required unit parameter, allowing the function to compute the payout correctly.\n    \"\"\"\n    random.seed(0)\n    \n    # Test various scenarios covering different edge cases\n    test_cases = [\n        # Normal case\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"20\")}\n        ),\n        # Zero annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"0\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # High copay percentage\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"500000\"), \"copay_percent\": Decimal(\"50\")}\n        ),\n        # Very large annual limit\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"1000000000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n        # 100% copay (should result in 0 payout)\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"100000\"), \"copay_percent\": Decimal(\"100\")}\n        ),\n        # Zero copay\n        (\n            [LineItem(\"SVC-001\", \"Service\", Decimal(\"100000\"), date(2024, 1, 15), 1)],\n            {\"annual_limit\": Decimal(\"10000000\"), \"copay_percent\": Decimal(\"0\")}\n        ),\n    ]\n    \n    for i, (items, policy_params) in enumerate(test_cases):\n        claim = Claim(\n            claim_id=f\"TEST-{i:03d}\",\n            policy_id=\"POL-001\",\n            facility_id=\"NORMAL-FAC\",\n            items=items,\n            diagnoses=[\"DIAG-001\"]\n        )\n        \n        policy = Policy(\n            policy_id=\"POL-001\",\n            holder=\"HOLDER-001\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            annual_limit=Decimal(policy_params[\"annual_limit\"]),\n            copay_percent=Decimal(policy_params[\"copay_percent\"])\n        )\n        \n        # This should not raise any exception\n        payout = compute_payout(claim, policy)\n        \n        # Verify the result is a valid Decimal\n        assert isinstance(payout, Decimal), f\"Test case {i}: payout should be Decimal, got {type(payout)}\"\n        # Verify the result is non-negative\n        assert payout >= Decimal(\"0\"), f\"Test case {i}: payout should be non-negative, got {payout}\"",
+      "rationale": "This generalize check verifies that compute_payout works correctly for various inputs. The bug is that round_vnd is called without the required unit parameter, causing a TypeError. A correct fix must ensure round_vnd is called with unit=1, allowing the function to compute the payout correctly. This check uses property-based testing to verify the invariant that payout is always a valid non-negative Decimal.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.63,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_compute_payout_generalize - TypeError: round_...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_preserve():\n    \"\"\"Test that compute_payout returns correct value for normal inputs (preserve check).\n    \n    This verifies that the fix doesn't break existing correct behavior.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # Expected calculation:\n    # covered = 100000\n    # after_copay = 100000 * (100 - 20) / 100 = 80000\n    # remaining = max(10000000 - 0, 0) = 10000000\n    # payout = round_vnd(min(80000, 10000000), unit=1) = round_vnd(80000, 1) = 80000\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"80000\"), f\"Expected 80000, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout returns the correct value for normal inputs. The fix should not change the expected behavior - it should still return 80000 for this case. This check must PASS on both the original and patched code.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_compute_payout_preserve - TypeError: round_vn...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.report import summarize\n\ndef test_summarize_caller():\n    \"\"\"Test that summarize (caller of compute_payout) works correctly.\n    \n    This verifies that the fix doesn't break the call site in report.py.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FAC\",\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # summarize should work without errors\n    summary = summarize(claim, policy)\n    \n    # Verify the summary structure\n    assert \"claim_id\" in summary\n    assert \"total\" in summary\n    assert \"payout\" in summary\n    assert \"excluded_facility\" in summary\n    \n    # Verify payout is a valid string (formatted by format_vnd)\n    assert isinstance(summary[\"payout\"], str)\n    assert summary[\"payout\"].endswith(\"đ\")",
+      "rationale": "This caller check verifies that summarize (which calls compute_payout) works correctly. The fix should not break the call site in report.py - summarize should still return a properly formatted summary with a valid payout string.",
+      "target": "summarize",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "mit=Decimal('10000000'), copay_percent=Decimal('20'), excluded_services=[])\nused = Decimal('0')\n\n    def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n        \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n    \n        1. Cơ sở y tế bị loại -> 0.\n        2. Lấy dedupe_items(claim.items), giữ dòng có ngày dịch vụ trong thời hạn hợp đồng và mã dịch vụ không bị loại trừ.\n        3. covered = total_cost(các dòng đó); after_copay = apply_copay(covered, policy.copay_percent).\n        4. remaining = max(policy.annual_limit - used, 0).\n        5. Trả round_vnd(min(after_copay, remaining)).\n        \"\"\"\n        if is_excluded_facility(claim.facility_id):\n            return Decimal(\"0\")\n        items = [\n            it for it in dedupe_items(claim.items)\n            if is_within_coverage(policy.start, policy.end, it.service_date)\n            and not policy.is_service_excluded(it.code)\n        ]\n        covered = total_cost(items)\n        after_copay = apply_copay(covered, policy.copay_percent)\n        remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n>       return round_vnd(min(after_copay, remaining))\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       TypeError: round_vnd() missing 1 required positional argument: 'unit'\n\nmini_claim/eligibility.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_summarize_caller - TypeError: round_vnd() mis...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\n\ndef test_compute_payout_excluded_facility_preserve():\n    \"\"\"Test that compute_payout returns 0 for excluded facilities (preserve check).\n    \n    This verifies that the fix doesn't break the excluded facility handling.\n    \"\"\"\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"BV-X01\",  # This is in EXCLUDED_FACILITIES\n        items=[\n            LineItem(\n                code=\"SVC-001\",\n                description=\"Service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"20\")\n    )\n    \n    # For excluded facilities, payout should be 0 regardless of other parameters\n    payout = compute_payout(claim, policy)\n    \n    assert payout == Decimal(\"0\"), f\"Expected 0 for excluded facility, got {payout}\"",
+      "rationale": "This preserve check verifies that compute_payout correctly returns 0 for excluded facilities. This is an edge case that should not be affected by the fix - the excluded facility check happens before round_vnd is called, so it should still work correctly.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

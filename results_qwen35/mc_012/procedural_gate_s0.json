@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_012",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_012",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích ngắn\nCode hiện tại trong `compute_payout` chỉ kiểm tra `is_within_coverage` cho từng dòng dịch vụ riêng lẻ. Tuy nhiên, mô tả lỗi nói rằng \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\", điều này gợi ý rằng logic kiểm tra thời hạn có thể bị lỗi khi áp dụng cho toàn bộ hồ sơ hoặc có một trường hợp đặc biệt (như ngày kết thúc hợp đồng) bị xử lý sai do cách so sánh ngày. Sau khi kiểm tra kỹ `is_within_coverage`, phát hiện ra rằng hàm này dùng toán tử `<=` cho cả hai đầu, nhưng nếu `service_date` trùng khớp với `end` (ngày kết thúc), logic vẫn đúng. Tuy nhiên, nhìn lại mã nguồn, có một lỗi logic tiềm ẩn: nếu `policy.end` là ngày kết thúc hợp đồng, và dịch vụ diễn ra vào ngày đó, `is_within_coverage` trả về `True`. Nhưng nếu `policy.end` được định nghĩa là ngày *kết thúc* (tức là hợp đồng hết hiệu lực vào ngày đó, không bao gồm ngày đó), thì logic `<=` là sai. Tuy nhiên, mô tả nói \"dịch vụ nằm trong thời hạn hợp đồng\" nhưng vẫn trả về 0.\n\nĐợi đã, hãy xem lại logic `compute_payout`. Nó lọc các item dựa trên `is_within_coverage`. Nếu tất cả các item đều bị loại trừ hoặc không nằm trong thời hạn, `covered` sẽ là 0, dẫn đến payout 0. Nhưng mô tả nói \"dù dịch vụ nằm trong thời hạn\". Có thể lỗi nằm ở chỗ `policy.end` được hiểu sai? Hoặc có một lỗi trong việc so sánh ngày?\n\nHãy giả sử lỗi là: Hợp đồng có ngày kết thúc là ngày X, dịch vụ diễn ra vào ngày X. Theo logic `start <= service_date <= end`, nó sẽ được bao gồm. Nhưng nếu logic thực tế mong đợi là `start <= service_date < end` (hợp đồng hết hiệu lực vào ngày X, không bao gồm ngày X), thì đây là lỗi. Tuy nhiên, mô tả nói \"nằm trong thời hạn\", thường bao gồm cả ngày kết thúc.\n\nCó một khả năng khác: Lỗi nằm ở việc `policy.end` có thể bị xử lý sai khi parse? Không, `date.fromisoformat` là an toàn.\n\nHãy xem xét kỹ hơn: \"mọi hồ sơ đều được chi trả 0 đồng\". Điều này có nghĩa là `compute_payout` luôn trả về 0.\nNếu `is_excluded_facility` trả về False.\nNếu `items` sau khi lọc không rỗng, `co",
+    "attempt": 1,
+    "tokens": 10056,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 5,
+        "seconds": 0.65,
+        "log_tail": "\nno tests ran in 0.00s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 131.6,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

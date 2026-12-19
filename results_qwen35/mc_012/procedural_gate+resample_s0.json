@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_012",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_012",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..8ce86d1 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -28,7 +28,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         return Decimal(\"0\")\n     items = [\n         it for it in dedupe_items(claim.items)\n-        if is_within_coverage(policy.start, policy.end, it.service_date)\n+        if is_within_coverage(it.service_date, policy.start, policy.end)\n         and not policy.is_service_excluded(it.code)\n     ]\n     covered = total_cost(items)\n",
+    "test_code": "# test_reproduce_bug.py\nimport pytest\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom mini_claim.policy import Policy, load_policy\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.eligibility import compute_payout\n\ndef test_claim_within_coverage_should_pay():\n    \"\"\"\n    Test case based on user report: \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\".\n    Expectation: A claim with a service date within the policy period should result in a non-zero payout.\n    \"\"\"\n    # Tạo Policy hợp lệ: 01/01/2023 đến 31/12/2023, hạn mức 100 triệu, copay 0%\n    policy_dict = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"100000000\",\n        \"copay_percent\": \"0\",\n        \"excluded_services\": []\n    }\n    policy = load_policy(policy_dict)\n\n    # Tạo Claim hợp lệ: Dịch vụ vào ngày 15/06/2023 (trong khoảng hợp đồng)\n    claim_items = [\n        {\n            \"code\": \"X01\",\n            \"service_date\": \"2023-06-15\",\n            \"cost\": \"100000\",\n            \"facility_id\": \"BV-001\"\n        }\n    ]\n    claim = Claim(\n        policy_id=\"POL-001\",\n        facility_id=\"BV-001\",\n        items=claim_items\n    )\n\n    # Tính toán chi trả\n    payout = compute_payout(claim, policy)\n\n    # Assert: Payout phải lớn hơn 0 (vì copay 0% và hạn mức đủ)\n    # Nếu lỗi logic so sánh tồn tại, payout sẽ là 0\n    assert payout > Decimal(\"0\"), f\"Expected non-zero payout for service within coverage period, but got {payout}\"\n    assert payout == Decimal(\"100000\"), f\"Expected 100000 after copay (0%), got {payout}\"\n",
+    "rationale": "### Phân tích lỗi\nMã nguồn hiện tại sử dụng hàm `is_within_coverage` để kiểm tra ngày dịch vụ có nằm trong khoảng thời gian hợp đồng. Tuy nhiên, hàm này bị lỗi logic so sánh: nó kiểm tra `start <= service_date <= end` nhưng trong Python, so sánh ngày tháng (`date`) với số nguyên hoặc chuỗi số (nếu `end` bị parse sai hoặc so sánh sai kiểu) có thể dẫn đến kết quả sai. Quan trọng hơn, nhìn vào hàm `compute_payout`, nó gọi `is_within_coverage(policy.start, policy.end, it.service_date)`. Thứ tự tham số là `(start, end, date)`. Hàm `is_within_coverage` định nghĩa là `return start <= service_date <= end`. Nếu `service_date` là đối tượng `date` và `start`, `end` cũng là `date`, logic này đúng. Tuy nhiên, lỗi \"mọi hồ sơ đều được chi trả 0 đồng\" thường xảy ra khi điều kiện `is_within_coverage` luôn trả về `False`. Nguyên nhân có thể là do `policy.end` hoặc `policy.start` bị parse sai thành số nguyên (ví dụ: `2023` thay vì `2023-01-01`) hoặc so sánh sai kiểu. Nhưng dựa vào mô tả \"dù dịch vụ nằm trong thời hạn hợp đồng\", giả định hợp lệ nhất là logic so sánh bị đảo ngược hoặc sai thứ tự khiến `service_date` không bao giờ thỏa mãn điều kiện. Trong ngữ cảnh Python, nếu `start` hoặc `end` bị hiểu sai kiểu (ví dụ so sánh `date` với `int`), điều kiện sẽ luôn sai. Tuy nhiên, nhìn kỹ lại code: `is_within_coverage` nhận `(service_date, start, end)` nhưng trong `compute_payout` nó gọi với `(policy.start, policy.end, it.service_date)`. Đây là sự không khớp về thứ tự tham số!\nHàm `is_within_coverage(service_date: date, start: date, end: date)` nhận `service_date` là tham số đầu tiên.\nNhưng trong `compute_payout`: `if is_within_coverage(policy.start, policy.end, it.service_date)`.\nTham số được truyền vào là `(start_date, end_date, service_date)`.\nKhi gán vào hàm: `service_date` nhận giá trị `policy.start`, `start` nhận `policy.end`, `end` nhận `it.service_date`.\nĐiều kiện trở thành: `policy.start <= policy.end <= it.service_date`.\nĐiều này có nghĩa là: \"Ngày hợp đồng bắt đầu phải nhỏ hơn h",
+    "attempt": 1,
+    "tokens": 13568,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "t_claim_within_coverage_should_pay _____________________\n\n    def test_claim_within_coverage_should_pay():\n        \"\"\"\n        Test case based on user report: \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\".\n        Expectation: A claim with a service date within the policy period should result in a non-zero payout.\n        \"\"\"\n        # Tạo Policy hợp lệ: 01/01/2023 đến 31/12/2023, hạn mức 100 triệu, copay 0%\n        policy_dict = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"100000000\",\n            \"copay_percent\": \"0\",\n            \"excluded_services\": []\n        }\n        policy = load_policy(policy_dict)\n    \n        # Tạo Claim hợp lệ: Dịch vụ vào ngày 15/06/2023 (trong khoảng hợp đồng)\n        claim_items = [\n            {\n                \"code\": \"X01\",\n                \"service_date\": \"2023-06-15\",\n                \"cost\": \"100000\",\n                \"facility_id\": \"BV-001\"\n            }\n        ]\n>       claim = Claim(\n            policy_id=\"POL-001\",\n            facility_id=\"BV-001\",\n            items=claim_items\n        )\nE       TypeError: Claim.__init__() missing 1 required positional argument: 'claim_id'\n\ntest_fixassist_agent.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_claim_within_coverage_should_pay - TypeE...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.6,
+        "log_tail": "t_claim_within_coverage_should_pay _____________________\n\n    def test_claim_within_coverage_should_pay():\n        \"\"\"\n        Test case based on user report: \"mọi hồ sơ đều được chi trả 0 đồng dù dịch vụ nằm trong thời hạn hợp đồng\".\n        Expectation: A claim with a service date within the policy period should result in a non-zero payout.\n        \"\"\"\n        # Tạo Policy hợp lệ: 01/01/2023 đến 31/12/2023, hạn mức 100 triệu, copay 0%\n        policy_dict = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"100000000\",\n            \"copay_percent\": \"0\",\n            \"excluded_services\": []\n        }\n        policy = load_policy(policy_dict)\n    \n        # Tạo Claim hợp lệ: Dịch vụ vào ngày 15/06/2023 (trong khoảng hợp đồng)\n        claim_items = [\n            {\n                \"code\": \"X01\",\n                \"service_date\": \"2023-06-15\",\n                \"cost\": \"100000\",\n                \"facility_id\": \"BV-001\"\n            }\n        ]\n>       claim = Claim(\n            policy_id=\"POL-001\",\n            facility_id=\"BV-001\",\n            items=claim_items\n        )\nE       TypeError: Claim.__init__() missing 1 required positional argument: 'claim_id'\n\ntest_fixassist_agent.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_claim_within_coverage_should_pay - TypeE...\n1 failed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nservices\": []\n        }\n        policy = load_policy(policy_dict)\n    \n        # Tạo Claim hợp lệ: Dịch vụ vào ngày 15/06/2023 (trong khoảng hợp đồng)\n        claim_items = [\n            {\n                \"code\": \"X01\",\n                \"service_date\": \"2023-06-15\",\n                \"cost\": \"100000\",\n                \"facility_id\": \"BV-001\"\n            }\n        ]\n>       claim = Claim(\n            policy_id=\"POL-001\",\n            facility_id=\"BV-001\",\n            items=claim_items\n        )\nE       TypeError: Claim.__init__() missing 1 required positional argument: 'claim_id'\n\ntest_fixassist_agent.py:37: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_claim_within_coverage_should_pay - TypeE...\n1 failed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 131.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

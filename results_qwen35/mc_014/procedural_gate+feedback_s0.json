@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "diff --git a/mini_claim/report.py b/mini_claim/report.py\nindex dfc1ff0..7f8e587 100644\n--- a/mini_claim/report.py\n+++ b/mini_claim/report.py\n@@ -5,7 +5,7 @@ from decimal import Decimal\n \n from mini_claim.claims import Claim, total_cost\n from mini_claim.eligibility import compute_payout\n-from mini_claim.eligibility import is_excluded_facility as excluded\n+from mini_claim.eligibility import is_facility_excluded as excluded\n from mini_claim.money import format_vnd\n from mini_claim.policy import Policy\n \n",
+    "test_code": "import pytest\nfrom decimal import Decimal\n\n# Import theo cấu trúc package như trong mô tả\nfrom mini_claim.claims import Claim, dedupe_items\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\nfrom mini_claim.money import apply_copay, round_vnd, format_vnd\n\n# Mock các hàm phụ thuộc để test tập trung vào logic eligibility\ndef mock_dedupe_items(items):\n    return items\n\ndef mock_total_cost(items):\n    if not items:\n        return Decimal(\"0\")\n    return sum(it.cost for it in items)\n\ndef mock_apply_copay(total, percent):\n    return total * (Decimal(\"1\") - Decimal(str(percent)))\n\ndef mock_is_within_coverage(start, end, date_str):\n    # Giả sử date_str là \"YYYY-MM-DD\"\n    return start <= date_str <= end\n\ndef mock_is_service_excluded(code):\n    return False\n\ndef mock_round_vnd(amount):\n    return amount\n\ndef mock_format_vnd(amount):\n    return f\"{int(amount):,}\"\n\n# Mock các hàm từ module claims\noriginal_dedupe_items = dedupe_items\noriginal_total_cost = total_cost\n\ndef mock_dedupe_items_wrapper(items):\n    return mock_dedupe_items(items)\n\ndef mock_total_cost_wrapper(items):\n    return mock_total_cost(items)\n\n# Thay thế tạm thời để test logic thuần túy\nimport mini_claim.claims\nmini_claim.claims.dedupe_items = mock_dedupe_items_wrapper\nmini_claim.claims.total_cost = mock_total_cost_wrapper\n\ndef test_import_error_on_excluded_facility():\n    \"\"\"\n    Mô tả lỗi: Xuất báo cáo tóm tắt hồ sơ bị lỗi ImportError.\n    Phân tích: Khi facility_id bị loại trừ, compute_payout trả về Decimal(\"0\").\n    Tuy nhiên, hàm summarize gọi excluded(claim.facility_id) từ module eligibility.\n    Trong code hiện tại, hàm này được import dưới tên \"is_excluded_facility\".\n    Kiểm tra xem có sự không khớp tên hoặc lỗi import nào không.\n    \n    Giả sử lỗi là: Trong file eligibility.py, hàm được định nghĩa là is_facility_excluded\n    nhưng trong report.py lại import là is_excluded_facility (không tồn tại).\n    Khi chạy summarize, nó sẽ ném ImportError.\n    \"\"\"\n    # Tạo dữ liệu test\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        facility_id=\"BV-X01\",  # Facility bị loại trừ\n        items=[]\n    )\n    \n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=0,\n        annual_limit=Decimal(\"100000000\"),\n        is_service_excluded=lambda x: False\n    )\n    \n    # Gọi hàm summarize - đây là nơi xảy ra lỗi\n    try:\n        result = summarize(claim, policy)\n        # Nếu không ném lỗi, test FAIL vì lỗi chưa được tái hiện\n        assert False, \"Không xảy ra ImportError như mô tả\"\n    except ImportError as e:\n        # Kiểm tra thông báo lỗi có liên quan đến việc import hàm không tồn tại\n        assert \"is_excluded_facility\" in str(e) or \"has no attribute\" in str(e)\n",
+    "rationale": "```python\nimport pytest\nfrom decimal import Decimal\n\n# Import theo cấu trúc package như trong mô tả\nfrom mini_claim.claims import Claim, dedupe_items\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.policy import Policy\nfrom mini_claim.money import apply_copay, round_vnd, format_vnd\n\n# Mock các hàm phụ thuộc để test tập trung vào logic eligibility\ndef mock_dedupe_items(items):\n    return items\n\ndef mock_total_cost(items):\n    if not items:\n        return Decimal(\"0\")\n    return sum(it.cost for it in items)\n\ndef mock_apply_copay(total, percent):\n    return total * (Decimal(\"1\") - Decimal(str(percent)))\n\ndef mock_is_within_coverage(start, end, date_str):\n    # Giả sử date_str là \"YYYY-MM-DD\"\n    return start <= date_str <= end\n\ndef mock_is_service_excluded(code):\n    return False\n\ndef mock_round_vnd(amount):\n    return amount\n\ndef mock_format_vnd(amount):\n    return f\"{int(amount):,}\"\n\n# Mock các hàm từ module claims\noriginal_dedupe_items = dedupe_items\noriginal_total_cost = total_cost\n\ndef mock_dedupe_items_wrapper(items):\n    return mock_dedupe_items(items)\n\ndef mock_total_cost_wrapper(items):\n    return mock_total_cost(items)\n\n# Thay thế tạm thời để test logic thuần túy\nimport mini_claim.claims\nmini_claim.claims.dedupe_items = mock_dedupe_items_wrapper\nmini_claim.claims.total_cost = mock_total_cost_wrapper\n\ndef test_import_error_on_excluded_facility():\n    \"\"\"\n    Mô tả lỗi: Xuất báo cáo tóm tắt hồ sơ bị lỗi ImportError.\n    Phân tích: Khi facility_id bị loại trừ, compute_payout trả về Decimal(\"0\").\n    Tuy nhiên, hàm summarize gọi excluded(claim.facility_id) từ module eligibility.\n    Trong code hiện tại, hàm này được import dưới tên \"is_excluded_facility\".\n    Kiểm tra xem có sự không khớp tên hoặc lỗi import nào không.\n    \n    Giả sử lỗi là: Trong file eligibility.py, hàm được định nghĩa là is_facility_excluded\n    nhưng trong report.py lại import là is_excluded_facility (không tồn tại).\n    Khi chạy summarize, nó sẽ ném ImportError.\n    \"\"\"\n  ",
+    "attempt": 1,
+    "tokens": 14695,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.71,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\ntest_fixassist_agent.py:37: in <module>\n    original_total_cost = total_cost\nE   NameError: name 'total_cost' is not defined\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py - NameError: name 'total_cost' is not defined\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.74,
+        "log_tail": "\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\ntest_fixassist_agent.py:37: in <module>\n    original_total_cost = total_cost\nE   NameError: name 'total_cost' is not defined\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py - NameError: name 'total_cost' is not defined\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n\n==================================== ERRORS ====================================\n___________________ ERROR collecting test_fixassist_agent.py ___________________\ntest_fixassist_agent.py:37: in <module>\n    original_total_cost = total_cost\nE   NameError: name 'total_cost' is not defined\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py - NameError: name 'total_cost' is not defined\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 189.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

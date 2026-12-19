@@ -1,0 +1,105 @@
+{
+  "bug_id": "qb_flatten",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_flatten",
+    "diff": "diff --git a/qbugs/flatten.py b/qbugs/flatten.py\nindex e3e7933..e09d8bb 100644\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -4,7 +4,7 @@ def flatten(arr):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "test_code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.flatten import flatten\n\ndef test_flatten_simple_list():\n    \"\"\"Test that flatten works on simple lists without recursion error.\n    The bug causes the function to yield flatten(x) for non-list elements,\n    which returns a generator object instead of the actual value.\n    \"\"\"\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\n\ndef test_flatten_nested():\n    \"\"\"Test from the docstring example.\"\"\"\n    result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/flatten.py\n+++ b/qbugs/flatten.py\n@@ -1,8 +1,8 @@\n def flatten(arr):\n     for x in arr:\n         if isinstance(x, list):\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n```",
+    "attempt": 1,
+    "tokens": 185706,
+    "tool_calls": 34
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 305.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.flatten import flatten\n\ndef test_flatten_simple_list():\n    \"\"\"Test that flatten works on simple lists without recursion error.\n    The bug causes the function to yield flatten(x) for non-list elements,\n    which returns a generator object instead of the actual value.\n    \"\"\"\n    result = list(flatten([1, 2, 3]))\n    assert result == [1, 2, 3], f\"Expected [1, 2, 3], got {result}\"\n\ndef test_flatten_nested():\n    \"\"\"Test from the docstring example.\"\"\"\n    result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n    assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"",
+      "rationale": "Reproduces the bug where flatten yields generator objects for non-list elements instead of the actual values. The test fails on original code (yields generators) and should pass after the fix (yields actual values).",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "], got {result}\"\nE       AssertionError: Expected [1, 2, 3], got [<generator object flatten at 0x7f311ff79e00>, <generator object flatten at 0x7f311ff79f50>, <generator object flatten at 0x7f311ff79fc0>]\nE       assert [<generator o...7f311ff79fc0>] == [1, 2, 3]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f311ff79e00> != 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:11: AssertionError\n_____________________________ test_flatten_nested ______________________________\n\n    def test_flatten_nested():\n        \"\"\"Test from the docstring example.\"\"\"\n        result = list(flatten([[1, [], [2, 3]], [[4]], 5]))\n>       assert result == [1, 2, 3, 4, 5], f\"Expected [1, 2, 3, 4, 5], got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, 5], got [<generator object flatten at 0x7f311ff7aa40>, <generator object flatten at 0x7f311ff7ab20>, <generator object flatten at 0x7f311ff7ab90>, <generator object flatten at 0x7f311ff7ac00>, <generator object flatten at 0x7f311ff7a8f0>]\nE       assert [<generator o...7f311ff7a8f0>] == [1, 2, 3, 4, 5]\nE         \nE         At index 0 diff: <generator object flatten at 0x7f311ff7aa40> != 1\nE         Use -v to get more diff\n\ntest_fa_check_0.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_flatten_simple_list - AssertionError: Expecte...\nFAILED test_fa_check_0.py::test_flatten_nested - AssertionError: Expected [1,...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nimport random\nrandom.seed(0)\nsys.path.insert(0, '.')\nfrom qbugs.flatten import flatten\n\ndef test_flatten_property():\n    \"\"\"Property check: flatten should return all non-list elements from the input.\n    This is a general invariant that must hold for any correct implementation.\n    \"\"\"\n    # Test various input types\n    test_cases = [\n        # Simple lists\n        [1, 2, 3],\n        [1, 2],\n        [1],\n        [],\n        # Nested lists with non-lists\n        [[1, 2], [3, 4]],\n        [[1, [2, 3]], 4],\n        # Mixed types\n        [1, [2, 3], 4, [[5, 6]]],\n        # Empty nested\n        [[], []],\n        # Single element\n        [1],\n        [[1]],\n        # Multiple levels\n        [[1, [2, [3, 4]]]],\n    ]\n    \n    for arr in test_cases:\n        result = list(flatten(arr))\n        # All elements in result should be non-lists\n        for elem in result:\n            assert not isinstance(elem, list), f\"Element {elem} is a list, but should be a non-list\"\n        # The result should contain all non-list elements from the input\n        # (count check - we don't verify order or exact values as those might vary)\n        input_non_lists = [x for x in arr if not isinstance(x, list)]\n        assert len(result) == len(input_non_lists), \\\n            f\"Input {arr}: expected {len(input_non_lists)} non-lists, got {len(result)}\"",
+      "rationale": "Generalize check using property-based testing. Verifies that flatten returns only non-list elements and the count matches the number of non-list elements in the input. This invariant must hold for any correct fix and will fail on the original buggy code.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": ", [2, 3]], 4],\n            # Mixed types\n            [1, [2, 3], 4, [[5, 6]]],\n            # Empty nested\n            [[], []],\n            # Single element\n            [1],\n            [[1]],\n            # Multiple levels\n            [[1, [2, [3, 4]]]],\n        ]\n    \n        for arr in test_cases:\n            result = list(flatten(arr))\n            # All elements in result should be non-lists\n            for elem in result:\n                assert not isinstance(elem, list), f\"Element {elem} is a list, but should be a non-list\"\n            # The result should contain all non-list elements from the input\n            # (count check - we don't verify order or exact values as those might vary)\n            input_non_lists = [x for x in arr if not isinstance(x, list)]\n>           assert len(result) == len(input_non_lists), \\\n                f\"Input {arr}: expected {len(input_non_lists)} non-lists, got {len(result)}\"\nE           AssertionError: Input [[1, 2], [3, 4]]: expected 0 non-lists, got 4\nE           assert 4 == 0\nE            +  where 4 = len([<generator object flatten at 0x7fdceb8a5fc0>, <generator object flatten at 0x7fdceb8a5f50>, <generator object flatten at 0x7fdceb8a5ee0>, <generator object flatten at 0x7fdceb8a6110>])\nE            +  and   0 = len([])\n\ntest_fa_check_1.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_flatten_property - AssertionError: Input [[1,...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.flatten import flatten\n\ndef test_flatten_is_generator():\n    \"\"\"Preserve: flatten should return a generator.\"\"\"\n    result = flatten([1, 2, 3])\n    assert hasattr(result, '__iter__'), \"Result should be iterable\"\n    assert hasattr(result, '__next__'), \"Result should be a generator\"\n\ndef test_flatten_consuming():\n    \"\"\"Preserve: consuming the generator should work.\"\"\"\n    gen = flatten([1, 2, 3])\n    items = []\n    for item in gen:\n        items.append(item)\n    # The fix should preserve the ability to consume the generator\n    # (though the values will be correct after the fix)\n    assert len(items) == 3, f\"Expected 3 items, got {len(items)}\"",
+      "rationale": "Preserve check that verifies the fix doesn't break the generator protocol. The function should still return a generator that can be consumed, even though the values will be correct after the fix.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.flatten import flatten\n\ndef test_flatten_caller_iteration():\n    \"\"\"Caller check: iterating over flatten(x) should work.\n    This verifies that callers that iterate over the result still work correctly.\n    \"\"\"\n    # This is similar to line 4: for y in flatten(x):\n    result = []\n    for y in flatten([1, 2, [3, 4]]):\n        result.append(y)\n    # The check verifies that the iteration produces the expected number of items\n    # This should be the same on both the original and fixed code\n    assert len(result) == 4, f\"Expected 4 items, got {len(result)}\"\n\ndef test_flatten_caller_nested_iteration():\n    \"\"\"Caller check: nested iteration should work.\"\"\"\n    # More complex nested structure\n    result = []\n    for y in flatten([[1, 2], [3, 4], [5, 6]]):\n        result.append(y)\n    # Should produce 6 items on both original and fixed code\n    assert len(result) == 6, f\"Expected 6 items, got {len(result)}\"",
+      "rationale": "Caller check that verifies callers that iterate over flatten(x) still work correctly. The check verifies that the iteration produces the expected number of items, which should be the same on both the original and fixed code.",
+      "target": "flatten",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

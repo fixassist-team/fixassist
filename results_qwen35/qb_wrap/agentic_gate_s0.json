@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Let me understand the bug. The `wrap` function is supposed to break text into lines of maximum length `cols`, but it seems to have an issue.\n\nLooking at the code:\n- Line 4: `end = text.rfind(' ', 0, cols + 1)` - this finds the last space before or at position `cols + 1`\n- The issue is that `rfind` with `cols + 1` as the end parameter will search in the range `[0, cols + 1)`, which means it can find a space at position `cols`. But then `text[:end]` would include that space at position `cols`, making the line length `cols + 1` instead of `cols`.\n\nWait, let me trace through an example:\n- If `text = \"hello world\"` and `cols = 5`\n- `text.rfind(' ', 0, 6)` would find the space at position 5 (0-indexed)\n- `text[:5]` = \"hell\" (length 4), `text[5:]` = \" world\"\n- That's correct.\n\nBut what if there's no space before `cols`?\n- If `text = \"helloworld\"` and `cols = 5`\n- `text.rfind(' ', 0, 6)` returns -1\n- `end = cols = 5`\n- `text[:5]` = \"hello\", `text[5:]` = \"world\"\n- That's also correct.\n\nHmm, let me think about another case. What if the text starts with a space?\n- If `text = \" hello\"` and `cols = 5`\n- `text.rfind(' ', 0, 6)` would find the space at position 0\n- `text[:0]` = \"\", `text[0:]` = \" hello\"\n- That would create an empty line, which might not be desired.\n\nActually, I think I see the issue now. The problem is with `rfind(' ', 0, cols + 1)`. When there's no space found, it returns -1, and then we set `end = cols`. But if there IS a space found, we use that position. The issue is that `rfind` searches in the range `[start, end)`, so `cols + 1` means it can find a space at position `cols`.\n\nLet me test with a concrete example:\n- `text = \"a b c d e f g h i j k l m n o p q r s t u v w x y z\"`\n- `cols = 10`\n- `text.rfind(' ', 0, 11)` would find the last space before position 11\n- If the text is \"a b c d e f g h i j k l m n o p q r s t u v w x y z\", let's count:\n  - Position 0: 'a'\n  - Position 1: ' '\n  - Position 2: 'b'\n  - ...\n  - Position 10: 'j' (if we count correctly)\n\nAct",
+    "attempt": 1,
+    "tokens": 40884,
+    "tool_calls": 4
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 79.2,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

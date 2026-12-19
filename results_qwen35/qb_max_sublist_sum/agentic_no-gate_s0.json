@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_max_sublist_sum",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_max_sublist_sum",
+    "diff": "diff --git a/qbugs/max_sublist_sum.py b/qbugs/max_sublist_sum.py\nindex b2d7960..76d83a1 100644\n--- a/qbugs/max_sublist_sum.py\n+++ b/qbugs/max_sublist_sum.py\n@@ -1,7 +1,7 @@\n \n def max_sublist_sum(arr):\n     max_ending_here = 0\n-    max_so_far = 0\n+    max_so_far = float('-inf')\n \n     for x in arr:\n         max_ending_here = max_ending_here + x\n",
+    "test_code": "import pytest\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef test_repro_all_negative():\n    \"\"\"Bug: max_sublist_sum returns wrong result for all-negative inputs.\n    Original code initializes max_so_far = 0, so it returns 0 for all-negative arrays.\n    Correct behavior: should return the maximum (least negative) element.\"\"\"\n    arr = [-1, -2, -3]\n    result = max_sublist_sum(arr)\n    # Expected: -1 (the maximum sublist sum is the single element -1)\n    # Bug: returns 0\n    assert result == -1, f\"Expected -1, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/max_sublist_sum.py\n+++ b/qbugs/max_sublist_sum.py\n@@ -1,11 +1,11 @@\n \n def max_sublist_sum(arr):\n-    max_ending_here = 0\n-    max_so_far = 0\n+    max_ending_here = 0\n+    max_so_far = float('-inf')\n \n     for x in arr:\n         max_ending_here = max_ending_here + x\n         max_so_far = max(max_so_far, max_ending_here)\n \n     return max_so_far\n```",
+    "attempt": 1,
+    "tokens": 156663,
+    "tool_calls": 31
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 102.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef test_repro_all_negative():\n    \"\"\"Bug: max_sublist_sum returns wrong result for all-negative inputs.\n    Original code initializes max_so_far = 0, so it returns 0 for all-negative arrays.\n    Correct behavior: should return the maximum (least negative) element.\"\"\"\n    arr = [-1, -2, -3]\n    result = max_sublist_sum(arr)\n    # Expected: -1 (the maximum sublist sum is the single element -1)\n    # Bug: returns 0\n    assert result == -1, f\"Expected -1, got {result}\"",
+      "rationale": "Reproduces the bug where max_sublist_sum returns 0 for all-negative arrays instead of the correct maximum element value.",
+      "target": "max_sublist_sum",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_repro_all_negative ____________________________\n\n    def test_repro_all_negative():\n        \"\"\"Bug: max_sublist_sum returns wrong result for all-negative inputs.\n        Original code initializes max_so_far = 0, so it returns 0 for all-negative arrays.\n        Correct behavior: should return the maximum (least negative) element.\"\"\"\n        arr = [-1, -2, -3]\n        result = max_sublist_sum(arr)\n        # Expected: -1 (the maximum sublist sum is the single element -1)\n        # Bug: returns 0\n>       assert result == -1, f\"Expected -1, got {result}\"\nE       AssertionError: Expected -1, got 0\nE       assert 0 == -1\n\ntest_fa_check_0.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_all_negative - AssertionError: Expected...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef brute_force_max_sublist_sum(arr):\n    \"\"\"Reference implementation: check all possible sublists.\"\"\"\n    if not arr:\n        return 0\n    n = len(arr)\n    max_sum = float('-inf')\n    for i in range(n):\n        current_sum = 0\n        for j in range(i, n):\n            current_sum += arr[j]\n            max_sum = max(max_sum, current_sum)\n    return max_sum\n\ndef test_generalize_differential_many_inputs():\n    \"\"\"Generalize check: compare max_sublist_sum against brute-force reference on many inputs.\n    This ensures the fix is correct for the general case, not just a special case.\"\"\"\n    random.seed(0)\n    \n    # Test various input types\n    test_cases = [\n        # Empty list\n        [],\n        # Single element (positive)\n        [5],\n        # Single element (negative)\n        [-5],\n        # All positive\n        [1, 2, 3, 4, 5],\n        # All negative\n        [-1, -2, -3, -4, -5],\n        # Mixed with positive max\n        [4, -5, 2, 1, -1, 3],\n        # Mixed with negative max\n        [-3, 2, -1, 4, -2],\n        # Duplicates\n        [1, 1, 1, 1],\n        [-1, -1, -1, -1],\n        # Zero\n        [0, 0, 0],\n        [-1, 0, -1],\n        # Large values\n        [1000000, -1000000, 1000000],\n        # Two elements\n        [1, -1],\n        [-1, 1],\n        [1, 2],\n        [-1, -2],\n    ]\n    \n    for arr in test_cases:\n        result = max_sublist_sum(arr)\n        expected = brute_force_max_sublist_sum(arr)\n        assert result == expected, f\"For {arr}: max_sublist_sum returned {result}, but brute-force expected {expected}\"",
+      "rationale": "Differential oracle: compares max_sublist_sum against a brute-force reference implementation on many diverse inputs to ensure the fix is correct for the general case, not just a special case.",
+      "target": "max_sublist_sum",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "x is correct for the general case, not just a special case.\"\"\"\n        random.seed(0)\n    \n        # Test various input types\n        test_cases = [\n            # Empty list\n            [],\n            # Single element (positive)\n            [5],\n            # Single element (negative)\n            [-5],\n            # All positive\n            [1, 2, 3, 4, 5],\n            # All negative\n            [-1, -2, -3, -4, -5],\n            # Mixed with positive max\n            [4, -5, 2, 1, -1, 3],\n            # Mixed with negative max\n            [-3, 2, -1, 4, -2],\n            # Duplicates\n            [1, 1, 1, 1],\n            [-1, -1, -1, -1],\n            # Zero\n            [0, 0, 0],\n            [-1, 0, -1],\n            # Large values\n            [1000000, -1000000, 1000000],\n            # Two elements\n            [1, -1],\n            [-1, 1],\n            [1, 2],\n            [-1, -2],\n        ]\n    \n        for arr in test_cases:\n            result = max_sublist_sum(arr)\n            expected = brute_force_max_sublist_sum(arr)\n>           assert result == expected, f\"For {arr}: max_sublist_sum returned {result}, but brute-force expected {expected}\"\nE           AssertionError: For [-5]: max_sublist_sum returned 0, but brute-force expected -5\nE           assert 0 == -5\n\ntest_fa_check_1.py:57: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential_many_inputs - Asserti...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.max_sublist_sum import max_sublist_sum\n\ndef test_preserve_all_positive():\n    \"\"\"Preserve check: all-positive arrays work correctly with original algorithm.\n    max_so_far=0 is fine because all sublist sums are positive.\"\"\"\n    assert max_sublist_sum([1, 2, 3]) == 6\n    assert max_sublist_sum([5]) == 5\n    assert max_sublist_sum([3, 4]) == 7\n    assert max_sublist_sum([1, 2, 3, 4, 5]) == 15",
+      "rationale": "Preserve check: ensures that the fix doesn't break the behavior for all-positive arrays, which was already working correctly.",
+      "target": "max_sublist_sum",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

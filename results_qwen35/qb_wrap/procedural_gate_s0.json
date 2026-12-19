@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..f7d8d04 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -6,6 +6,8 @@ def wrap(text, cols):\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n+    if text:\n+        lines.append(text)\n \n     return lines\n \n",
+    "test_code": "import pytest\nfrom qbugs.wrap import wrap\n\ndef test_wrap_preserves_spaces_and_order():\n    \"\"\"\n    Test case based on the error description:\n    Input: text=\"The starting text.\", cols=10\n    Expected: Lines should be <= 10 chars, concatenated to original text, spaces preserved.\n    \n    Current buggy behavior:\n    - \"The starting text.\" has length 17.\n    - cols=10.\n    - rfind(' ', 0, 11) finds space at index 3 (\"The \").\n    - Line 1: \"The \" (len 4). Remaining: \"starting text.\"\n    - Next iteration: rfind(' ', 0, 11) on \"starting text.\" finds space at index 7 (\"starting \").\n    - Line 2: \"starting \" (len 8). Remaining: \"text.\"\n    - Next iteration: len(\"text.\") = 6 <= 10. Loop ends.\n    - Line 3: \"text.\"\n    - Result: [\"The \", \"starting \", \"text.\"]\n    - Concatenation: \"The starting text.\" -> Correct in this specific case?\n    \n    Wait, let's re-read the docstring carefully: \"The original amount of spaces are preserved (e.g. spaces at the start or end of each line aren't trimmed.)\"\n    And the error description says: \"Hàm wrap trả về kết quả sai trên một số đầu vào.\"\n    \n    Let's try a case where spaces are lost or order is wrong.\n    Actually, the standard wrap algorithm usually works if we just split by space.\n    Let's look at the logic again:\n    text = \"The starting text.\"\n    cols = 10\n    \n    Iteration 1:\n    text = \"The starting text.\"\n    end = text.rfind(' ', 0, 11) -> index 3 (\"The \")\n    line = \"The \"\n    text = \"starting text.\"\n    lines = [\"The \"]\n    \n    Iteration 2:\n    text = \"starting text.\"\n    end = text.rfind(' ', 0, 11) -> index 7 (\"starting \")\n    line = \"starting \"\n    text = \"text.\"\n    lines = [\"The \", \"starting \"]\n    \n    Iteration 3:\n    text = \"text.\" (len 6)\n    len(text) > cols (6 > 10) is False. Loop ends.\n    lines.append(\"text.\") -> Wait, the loop condition is `while len(text) > cols`.\n    If text is \"text.\", len is 6. Loop doesn't run.\n    Then `return lines`.\n    So \"text.\" is NOT appended inside the loop.\n    Result: [\"The \", \"starting \"]\n    Concatenation: \"The starting \" (missing \"text.\")\n    \n    Ah, the bug is that the last chunk is not added to the list if it fits in the remaining space after the loop exits.\n    The loop only processes chunks that are LONGER than cols.\n    The final chunk (which is <= cols) is skipped.\n    \n    Let's verify with input: \"The starting text.\", cols=10.\n    Expected: [\"The \", \"starting \", \"text.\"]\n    Actual: [\"The \", \"starting \"]\n    Concatenation: \"The starting \" != \"The starting text.\"\n    \n    This matches the description \"Hàm wrap trả về kết quả sai\".\n    \"\"\"\n    text = \"The starting text.\"\n    cols = 10\n    \n    result = wrap(text, cols)\n    \n    # Check length constraint\n    for line in result:\n        assert len(line) <= cols, f\"Line '{line}' exceeds column width {cols}\"\n    \n    # Check concatenation\n    reconstructed = \"\".join(result)\n    assert reconstructed == text, f\"Concatenation mismatch: '{reconstructed}' != '{text}'\"\n    \n    # Check word integrity (no broken words)\n    words_orig = text.split()\n    words_res = [w for line in result for w in line.split()]\n    assert words_orig == words_res, f\"Word order/integrity broken: {words_orig} vs {words_res}\"\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.wrap import wrap\n\ndef test_wrap_preserves_spaces_and_order():\n    \"\"\"\n    Test case based on the error description:\n    Input: text=\"The starting text.\", cols=10\n    Expected: Lines should be <= 10 chars, concatenated to original text, spaces preserved.\n    \n    Current buggy behavior:\n    - \"The starting text.\" has length 17.\n    - cols=10.\n    - rfind(' ', 0, 11) finds space at index 3 (\"The \").\n    - Line 1: \"The \" (len 4). Remaining: \"starting text.\"\n    - Next iteration: rfind(' ', 0, 11) on \"starting text.\" finds space at index 7 (\"starting \").\n    - Line 2: \"starting \" (len 8). Remaining: \"text.\"\n    - Next iteration: len(\"text.\") = 6 <= 10. Loop ends.\n    - Line 3: \"text.\"\n    - Result: [\"The \", \"starting \", \"text.\"]\n    - Concatenation: \"The starting text.\" -> Correct in this specific case?\n    \n    Wait, let's re-read the docstring carefully: \"The original amount of spaces are preserved (e.g. spaces at the start or end of each line aren't trimmed.)\"\n    And the error description says: \"Hàm wrap trả về kết quả sai trên một số đầu vào.\"\n    \n    Let's try a case where spaces are lost or order is wrong.\n    Actually, the standard wrap algorithm usually works if we just split by space.\n    Let's look at the logic again:\n    text = \"The starting text.\"\n    cols = 10\n    \n    Iteration 1:\n    text = \"The starting text.\"\n    end = text.rfind(' ', 0, 11) -> index 3 (\"The \")\n    line = \"The \"\n    text = \"starting text.\"\n    lines = [\"The \"]\n    \n    Iteration 2:\n    text = \"starting text.\"\n    end = text.rfind(' ', 0, 11) -> index 7 (\"starting \")\n    line = \"starting \"\n    text = \"text.\"\n    lines = [\"The \", \"starting \"]\n    \n    Iteration 3:\n    text = \"text.\" (len 6)\n    len(text) > cols (6 > 10) is False. Loop ends.\n    lines.append(\"text.\") -> Wait, the loop condition is `while len(text) > cols`.\n    If text is \"text.\", len is 6. Loop doesn't run.\n    Then `return lines`.\n    So \"text.\" is NOT appended inside the loop.\n    Res",
+    "attempt": 1,
+    "tokens": 2270,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "\"starting \"]\n        Concatenation: \"The starting \" (missing \"text.\")\n    \n        Ah, the bug is that the last chunk is not added to the list if it fits in the remaining space after the loop exits.\n        The loop only processes chunks that are LONGER than cols.\n        The final chunk (which is <= cols) is skipped.\n    \n        Let's verify with input: \"The starting text.\", cols=10.\n        Expected: [\"The \", \"starting \", \"text.\"]\n        Actual: [\"The \", \"starting \"]\n        Concatenation: \"The starting \" != \"The starting text.\"\n    \n        This matches the description \"Hàm wrap trả về kết quả sai\".\n        \"\"\"\n        text = \"The starting text.\"\n        cols = 10\n    \n        result = wrap(text, cols)\n    \n        # Check length constraint\n        for line in result:\n            assert len(line) <= cols, f\"Line '{line}' exceeds column width {cols}\"\n    \n        # Check concatenation\n        reconstructed = \"\".join(result)\n>       assert reconstructed == text, f\"Concatenation mismatch: '{reconstructed}' != '{text}'\"\nE       AssertionError: Concatenation mismatch: 'The starting' != 'The starting text.'\nE       assert 'The starting' == 'The starting text.'\nE         \nE         - The starting text.\nE         ?             ------\nE         + The starting\n\ntest_fixassist_agent.py:77: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_wrap_preserves_spaces_and_order - Assert...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 25.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

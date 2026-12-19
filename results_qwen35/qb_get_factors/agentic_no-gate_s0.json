@@ -1,0 +1,105 @@
+{
+  "bug_id": "qb_get_factors",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_get_factors",
+    "diff": "diff --git a/qbugs/get_factors.py b/qbugs/get_factors.py\nindex 882bacb..d7ac234 100644\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -5,7 +5,12 @@ def get_factors(n):\n \n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n-            return [i] + get_factors(n // i)\n+            result = [i] + get_factors(n // i)\n+            return result\n+        if i == int(n ** 0.5):\n+            return [n]\n+        \n+    return [n]\n \n     return []\n \n",
+    "test_code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.get_factors import get_factors\n\ndef test_repro():\n    # Test case that should fail on original code\n    # n=100 should return [2, 2, 5, 5] but original returns [2, 2, 5]\n    result = get_factors(100)\n    assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -1,11 +1,14 @@\n \n def get_factors(n):\n     if n == 1:\n         return []\n \n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n-            return [i] + get_factors(n // i)\n+            result = [i] + get_factors(n // i)\n+            return result\n+        if i == int(n ** 0.5):\n+            return [n]\n+        \n+    return [n]\n \n     return []\n \n```",
+    "attempt": 1,
+    "tokens": 170579,
+    "tool_calls": 36
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 324.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.get_factors import get_factors\n\ndef test_repro():\n    # Test case that should fail on original code\n    # n=100 should return [2, 2, 5, 5] but original returns [2, 2, 5]\n    result = get_factors(100)\n    assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"",
+      "rationale": "Reproduces the bug where get_factors(100) returns [2, 2, 5] instead of [2, 2, 5, 5]. The original code returns immediately after finding the first factor, missing subsequent factors.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Test case that should fail on original code\n        # n=100 should return [2, 2, 5, 5] but original returns [2, 2, 5]\n        result = get_factors(100)\n>       assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"\nE       AssertionError: Expected [2, 2, 5, 5] but got [2, 2, 5]\nE       assert [2, 2, 5] == [2, 2, 5, 5]\nE         \nE         Right contains one more item: 5\nE         Use -v to get more diff\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Expected [2, 2, 5, 5]...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.get_factors import get_factors\n\ndef test_generalize():\n    \"\"\"Property: get_factors should return all prime factors for various inputs.\"\"\"\n    test_cases = [\n        (1, []),\n        (2, [2]),\n        (3, [3]),\n        (4, [2, 2]),\n        (5, [5]),\n        (6, [2, 3]),\n        (7, [7]),\n        (8, [2, 2, 2]),\n        (9, [3, 3]),\n        (10, [2, 5]),\n        (12, [2, 2, 3]),\n        (16, [2, 2, 2, 2]),\n        (24, [2, 2, 2, 3]),\n        (30, [2, 3, 5]),\n        (100, [2, 2, 5, 5]),\n        (101, [101]),\n        (121, [11, 11]),\n        (144, [2, 2, 2, 2, 3, 3]),\n        (1000, [2, 2, 2, 5, 5, 5]),\n    ]\n    \n    for n, expected in test_cases:\n        result = get_factors(n)\n        assert result == expected, f\"get_factors({n}) = {result}, expected {expected}\"",
+      "rationale": "Generalizes the bug to cover all inputs where get_factors should return all prime factors. The bug affects prime numbers (returns [] instead of [n]) and composite numbers where the function returns early after finding the first factor.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_generalize ________________________________\n\n    def test_generalize():\n        \"\"\"Property: get_factors should return all prime factors for various inputs.\"\"\"\n        test_cases = [\n            (1, []),\n            (2, [2]),\n            (3, [3]),\n            (4, [2, 2]),\n            (5, [5]),\n            (6, [2, 3]),\n            (7, [7]),\n            (8, [2, 2, 2]),\n            (9, [3, 3]),\n            (10, [2, 5]),\n            (12, [2, 2, 3]),\n            (16, [2, 2, 2, 2]),\n            (24, [2, 2, 2, 3]),\n            (30, [2, 3, 5]),\n            (100, [2, 2, 5, 5]),\n            (101, [101]),\n            (121, [11, 11]),\n            (144, [2, 2, 2, 2, 3, 3]),\n            (1000, [2, 2, 2, 5, 5, 5]),\n        ]\n    \n        for n, expected in test_cases:\n            result = get_factors(n)\n>           assert result == expected, f\"get_factors({n}) = {result}, expected {expected}\"\nE           AssertionError: get_factors(2) = [], expected [2]\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:31: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize - AssertionError: get_factors(2) =...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.get_factors import get_factors\n\ndef test_preserve():\n    \"\"\"Preserve: get_factors(1) should return [] (this is correct in original code).\"\"\"\n    assert get_factors(1) == [], \"get_factors(1) should return []\"",
+      "rationale": "Preserve: The original code correctly returns [] for n=1. The fix should not change this behavior.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.get_factors import get_factors\n\ndef test_generalize():\n    \"\"\"Property: get_factors should return all prime factors for various inputs.\n    \n    The property: The product of all factors should equal n, and the list should be sorted.\n    \"\"\"\n    test_cases = [\n        (1, []),\n        (2, [2]),\n        (3, [3]),\n        (4, [2, 2]),\n        (5, [5]),\n        (6, [2, 3]),\n        (7, [7]),\n        (8, [2, 2, 2]),\n        (9, [3, 3]),\n        (10, [2, 5]),\n        (12, [2, 2, 3]),\n        (16, [2, 2, 2, 2]),\n        (24, [2, 2, 2, 3]),\n        (30, [2, 3, 5]),\n        (100, [2, 2, 5, 5]),\n        (101, [101]),\n        (121, [11, 11]),\n        (144, [2, 2, 2, 2, 3, 3]),\n        (1000, [2, 2, 2, 5, 5, 5]),\n    ]\n    \n    for n, expected in test_cases:\n        result = get_factors(n)\n        # Property 1: The product of all factors should equal n\n        product = 1\n        for f in result:\n            product *= f\n        assert product == n, f\"Product of factors {result} for n={n} is {product}, expected {n}\"\n        \n        # Property 2: The list should be sorted\n        assert result == sorted(result), f\"Factors {result} for n={n} are not sorted\"\n        \n        # Property 3: The list should contain only prime numbers\n        for f in result:\n            assert f >= 2, f\"Factor {f} for n={n} is not >= 2\"\n            # Check that f is prime\n            for i in range(2, int(f ** 0.5) + 1):\n                if f % i == 0:\n                    assert False, f\"{f} is not prime for n={n}\"",
+      "rationale": "Generalizes the bug to cover all inputs. Uses property-based assertions: the product of factors equals n, the list is sorted, and all factors are prime numbers. This ensures any correct fix will pass.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "_____________ test_generalize ________________________________\n\n    def test_generalize():\n        \"\"\"Property: get_factors should return all prime factors for various inputs.\n    \n        The property: The product of all factors should equal n, and the list should be sorted.\n        \"\"\"\n        test_cases = [\n            (1, []),\n            (2, [2]),\n            (3, [3]),\n            (4, [2, 2]),\n            (5, [5]),\n            (6, [2, 3]),\n            (7, [7]),\n            (8, [2, 2, 2]),\n            (9, [3, 3]),\n            (10, [2, 5]),\n            (12, [2, 2, 3]),\n            (16, [2, 2, 2, 2]),\n            (24, [2, 2, 2, 3]),\n            (30, [2, 3, 5]),\n            (100, [2, 2, 5, 5]),\n            (101, [101]),\n            (121, [11, 11]),\n            (144, [2, 2, 2, 2, 3, 3]),\n            (1000, [2, 2, 2, 5, 5, 5]),\n        ]\n    \n        for n, expected in test_cases:\n            result = get_factors(n)\n            # Property 1: The product of all factors should equal n\n            product = 1\n            for f in result:\n                product *= f\n>           assert product == n, f\"Product of factors {result} for n={n} is {product}, expected {n}\"\nE           AssertionError: Product of factors [] for n=2 is 1, expected 2\nE           assert 1 == 2\n\ntest_fa_check_3.py:38: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_generalize - AssertionError: Product of facto...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

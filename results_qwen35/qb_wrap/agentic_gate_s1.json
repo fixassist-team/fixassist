@@ -1,0 +1,140 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..05eabcf 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,8 +1,8 @@\n def wrap(text, cols):\n     lines = []\n-    while len(text) > cols:\n+    while len(text) > 0:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n",
+    "test_code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.wrap import wrap\n\ndef test_wrap_exact_cols():\n    \"\"\"Test that wrap returns correct result when text length equals cols.\"\"\"\n    # When text is exactly cols length, it should be returned as a single line\n    result = wrap(\"abc\", 3)\n    assert result == [\"abc\"], f\"Expected ['abc'], got {result}\"\n\ndef test_wrap_exact_cols_no_space():\n    \"\"\"Test that wrap handles text exactly cols length with no spaces.\"\"\"\n    result = wrap(\"abcd\", 3)\n    assert result == [\"abc\", \"d\"], f\"Expected ['abc', 'd'], got {result}\"\n\ndef test_wrap_exact_cols_with_spaces():\n    \"\"\"Test that wrap handles text exactly cols length with spaces.\"\"\"\n    result = wrap(\"a b\", 2)\n    assert result == [\"a\", \" b\"], f\"Expected ['a', ' b'], got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,11 +1,11 @@\n def wrap(text, cols):\n     lines = []\n-    while len(text) > cols:\n+    while len(text) > 0:\n         end = text.rfind(' ', 0, cols + 1)\n-        if end == -1:\n+        if end == -1 or end == 0:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n     return lines\n```",
+    "attempt": 1,
+    "tokens": 374520,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "c'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:9: AssertionError\n________________________ test_wrap_exact_cols_no_space _________________________\n\n    def test_wrap_exact_cols_no_space():\n        \"\"\"Test that wrap handles text exactly cols length with no spaces.\"\"\"\n        result = wrap(\"abcd\", 3)\n>       assert result == [\"abc\", \"d\"], f\"Expected ['abc', 'd'], got {result}\"\nE       AssertionError: Expected ['abc', 'd'], got ['abc']\nE       assert ['abc'] == ['abc', 'd']\nE         \nE         Right contains one more item: 'd'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:14: AssertionError\n_______________________ test_wrap_exact_cols_with_spaces _______________________\n\n    def test_wrap_exact_cols_with_spaces():\n        \"\"\"Test that wrap handles text exactly cols length with spaces.\"\"\"\n        result = wrap(\"a b\", 2)\n>       assert result == [\"a\", \" b\"], f\"Expected ['a', ' b'], got {result}\"\nE       AssertionError: Expected ['a', ' b'], got ['a']\nE       assert ['a'] == ['a', ' b']\nE         \nE         Right contains one more item: ' b'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_wrap_exact_cols - AssertionError: Expect...\nFAILED test_fixassist_agent.py::test_wrap_exact_cols_no_space - AssertionErro...\nFAILED test_fixassist_agent.py::test_wrap_exact_cols_with_spaces - AssertionE...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 410.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.wrap import wrap\n\ndef test_wrap_exact_cols():\n    \"\"\"Test that wrap returns correct result when text length equals cols.\"\"\"\n    # When text is exactly cols length, it should be returned as a single line\n    result = wrap(\"abc\", 3)\n    assert result == [\"abc\"], f\"Expected ['abc'], got {result}\"\n\ndef test_wrap_exact_cols_no_space():\n    \"\"\"Test that wrap handles text exactly cols length with no spaces.\"\"\"\n    result = wrap(\"abcd\", 3)\n    assert result == [\"abc\", \"d\"], f\"Expected ['abc', 'd'], got {result}\"\n\ndef test_wrap_exact_cols_with_spaces():\n    \"\"\"Test that wrap handles text exactly cols length with spaces.\"\"\"\n    result = wrap(\"a b\", 2)\n    assert result == [\"a\", \" b\"], f\"Expected ['a', ' b'], got {result}\"",
+      "rationale": "The bug is that when text length equals cols, the original code returns an empty list instead of a list containing the text. The condition `while len(text) > cols:` causes the loop to not execute when `len(text) == cols`, so the text is never added to the lines list. The patch fixes this by changing the condition to `while len(text) > 0:`.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": " more item: 'abc'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:9: AssertionError\n________________________ test_wrap_exact_cols_no_space _________________________\n\n    def test_wrap_exact_cols_no_space():\n        \"\"\"Test that wrap handles text exactly cols length with no spaces.\"\"\"\n        result = wrap(\"abcd\", 3)\n>       assert result == [\"abc\", \"d\"], f\"Expected ['abc', 'd'], got {result}\"\nE       AssertionError: Expected ['abc', 'd'], got ['abc']\nE       assert ['abc'] == ['abc', 'd']\nE         \nE         Right contains one more item: 'd'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:14: AssertionError\n_______________________ test_wrap_exact_cols_with_spaces _______________________\n\n    def test_wrap_exact_cols_with_spaces():\n        \"\"\"Test that wrap handles text exactly cols length with spaces.\"\"\"\n        result = wrap(\"a b\", 2)\n>       assert result == [\"a\", \" b\"], f\"Expected ['a', ' b'], got {result}\"\nE       AssertionError: Expected ['a', ' b'], got ['a']\nE       assert ['a'] == ['a', ' b']\nE         \nE         Right contains one more item: ' b'\nE         Use -v to get more diff\n\ntest_fa_check_0.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_wrap_exact_cols - AssertionError: Expected ['...\nFAILED test_fa_check_0.py::test_wrap_exact_cols_no_space - AssertionError: Ex...\nFAILED test_fa_check_0.py::test_wrap_exact_cols_with_spaces - AssertionError:...\n3 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.wrap import wrap\n\ndef test_wrap_invariant():\n    \"\"\"Test that wrap preserves the invariant: concatenation of lines equals original text.\"\"\"\n    test_cases = [\n        (\"\", 3),\n        (\"a\", 3),\n        (\"abc\", 3),\n        (\"abcd\", 3),\n        (\"abcde\", 3),\n        (\"abc def\", 3),\n        (\"a b\", 2),\n        (\"a b c\", 2),\n        (\"a b c d\", 2),\n        (\"hello world\", 5),\n        (\"hello world\", 10),\n        (\"hello world\", 15),\n        (\"a\" * 100, 10),\n        (\"a\" * 100, 50),\n        (\"a\" * 100, 1),\n    ]\n    \n    for text, cols in test_cases:\n        result = wrap(text, cols)\n        # Invariant: concatenation of lines equals original text\n        concatenated = \"\".join(result)\n        assert concatenated == text, f\"For text='{text}', cols={cols}: expected '{text}', got '{concatenated}'\"\n        \n        # Invariant: each line is no longer than cols\n        for line in result:\n            assert len(line) <= cols, f\"For text='{text}', cols={cols}: line '{line}' has length {len(line)} > {cols}\"",
+      "rationale": "The bug is that when text length equals cols, the original code returns an empty list instead of a list containing the text. The patch fixes this by changing the condition to `while len(text) > 0:`. This check verifies that the concatenation of all lines equals the original text and each line is no longer than cols, which is the core invariant that must hold for any correct fix.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_wrap_invariant ______________________________\n\n    def test_wrap_invariant():\n        \"\"\"Test that wrap preserves the invariant: concatenation of lines equals original text.\"\"\"\n        test_cases = [\n            (\"\", 3),\n            (\"a\", 3),\n            (\"abc\", 3),\n            (\"abcd\", 3),\n            (\"abcde\", 3),\n            (\"abc def\", 3),\n            (\"a b\", 2),\n            (\"a b c\", 2),\n            (\"a b c d\", 2),\n            (\"hello world\", 5),\n            (\"hello world\", 10),\n            (\"hello world\", 15),\n            (\"a\" * 100, 10),\n            (\"a\" * 100, 50),\n            (\"a\" * 100, 1),\n        ]\n    \n        for text, cols in test_cases:\n            result = wrap(text, cols)\n            # Invariant: concatenation of lines equals original text\n            concatenated = \"\".join(result)\n>           assert concatenated == text, f\"For text='{text}', cols={cols}: expected '{text}', got '{concatenated}'\"\nE           AssertionError: For text='a', cols=3: expected 'a', got ''\nE           assert '' == 'a'\nE             \nE             - a\n\ntest_fa_check_1.py:29: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_wrap_invariant - AssertionError: For text='a'...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.wrap import wrap\n\ndef test_wrap_normal_inputs():\n    \"\"\"Test that wrap works correctly for normal inputs (preserved behavior).\"\"\"\n    # Normal case: text longer than cols with spaces, where space is within cols\n    result = wrap(\"hello world\", 10)\n    assert result == [\"hello\", \" world\"], f\"Expected ['hello', ' world'], got {result}\"\n    \n    # Normal case: text longer than cols without spaces\n    result = wrap(\"abcdefghij\", 5)\n    assert result == [\"abcde\", \"fghij\"], f\"Expected ['abcde', 'fghij'], got {result}\"\n    \n    # Normal case: text with multiple spaces\n    result = wrap(\"a  b  c\", 3)\n    assert result == [\"a\", \"  b\", \"  c\"], f\"Expected ['a', '  b', '  c'], got {result}\"\n    \n    # Normal case: text exactly cols + 1 with spaces\n    result = wrap(\"a b\", 2)\n    assert result == [\"a\", \" b\"], f\"Expected ['a', ' b'], got {result}\"\n    \n    # Normal case: text with leading space\n    result = wrap(\" a\", 2)\n    assert result == [\" a\"], f\"Expected [' a'], got {result}\"\n    \n    # Normal case: text with trailing space\n    result = wrap(\"a \", 2)\n    assert result == [\"a\", \" \"], f\"Expected ['a', ' '], got {result}\"",
+      "rationale": "These tests verify that the patch doesn't break existing correct behavior for normal inputs. The patch should preserve the behavior where wrap correctly handles text with spaces, text without spaces, and text with leading/trailing spaces.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_wrap_normal_inputs ____________________________\n\n    def test_wrap_normal_inputs():\n        \"\"\"Test that wrap works correctly for normal inputs (preserved behavior).\"\"\"\n        # Normal case: text longer than cols with spaces, where space is within cols\n        result = wrap(\"hello world\", 10)\n>       assert result == [\"hello\", \" world\"], f\"Expected ['hello', ' world'], got {result}\"\nE       AssertionError: Expected ['hello', ' world'], got ['hello']\nE       assert ['hello'] == ['hello', ' world']\nE         \nE         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fa_check_2.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_wrap_normal_inputs - AssertionError: Expected...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n         Right contains one more item: ' world'\nE         Use -v to get more diff\n\ntest_fa_check_2.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_wrap_normal_inputs - AssertionError: Expected...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.wrap import wrap\n\ndef test_wrap_edge_cases():\n    \"\"\"Test that wrap works correctly for edge cases (preserved behavior).\"\"\"\n    # Edge case: text exactly cols length\n    result = wrap(\"abc\", 3)\n    assert result == [\"abc\"], f\"Expected ['abc'], got {result}\"\n    \n    # Edge case: text exactly cols + 1 length with no spaces\n    result = wrap(\"abcd\", 3)\n    assert result == [\"abc\", \"d\"], f\"Expected ['abc', 'd'], got {result}\"\n    \n    # Edge case: text with space at position 0\n    result = wrap(\" a\", 2)\n    assert result == [\" a\"], f\"Expected [' a'], got {result}\"\n    \n    # Edge case: text with space at position cols\n    result = wrap(\"ab c\", 2)\n    assert result == [\"ab\", \" c\"], f\"Expected ['ab', ' c'], got {result}\"",
+      "rationale": "These tests verify that the patch doesn't break existing correct behavior for edge cases, including text exactly cols length, text with space at position 0, and text with space at position cols.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_wrap_edge_cases _____________________________\n\n    def test_wrap_edge_cases():\n        \"\"\"Test that wrap works correctly for edge cases (preserved behavior).\"\"\"\n        # Edge case: text exactly cols length\n        result = wrap(\"abc\", 3)\n>       assert result == [\"abc\"], f\"Expected ['abc'], got {result}\"\nE       AssertionError: Expected ['abc'], got []\nE       assert [] == ['abc']\nE         \nE         Right contains one more item: 'abc'\nE         Use -v to get more diff\n\ntest_fa_check_3.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_wrap_edge_cases - AssertionError: Expected ['...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n \nE         Right contains one more item: 'abc'\nE         Use -v to get more diff\n\ntest_fa_check_3.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_wrap_edge_cases - AssertionError: Expected ['...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

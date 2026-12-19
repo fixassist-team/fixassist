@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_23",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_23",
+    "diff": "",
+    "test_code": "# test_reproduce_js_to_json_comment.py\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_with_comment_line():\n    \"\"\"\n    Test case for issue: js_to_json does not handle comment lines '//'.\n    Input: '{ 0: // comment\\n1 }'\n    Expected: Valid JSON string representing the object {0: 1}.\n    Current behavior: Raises json.JSONDecodeError or returns invalid JSON.\n    \"\"\"\n    input_code = '{ 0: // comment\\n1 }'\n    result = js_to_json(input_code)\n    \n    # The result must be valid JSON that parses to {0: 1}\n    import json\n    parsed = json.loads(result)\n    assert parsed == {0: 1}\n",
+    "rationale": "```python\n# test_reproduce_js_to_json_comment.py\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\n\ndef test_js_to_json_with_comment_line():\n    \"\"\"\n    Test case for issue: js_to_json does not handle comment lines '//'.\n    Input: '{ 0: // comment\\n1 }'\n    Expected: Valid JSON string representing the object {0: 1}.\n    Current behavior: Raises json.JSONDecodeError or returns invalid JSON.\n    \"\"\"\n    input_code = '{ 0: // comment\\n1 }'\n    result = js_to_json(input_code)\n    \n    # The result must be valid JSON that parses to {0: 1}\n    import json\n    parsed = json.loads(result)\n    assert parsed == {0: 1}\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1365,7 +1365,7 @@ def js_to_json(code):\n         if v[0] in (\"'\", '\"'):\n             v = re.sub(r'(?s)\\\\.|\"', lambda m: {\n                 '\"': '\\\\\"',\n                 \"\\\\'\": \"'\",\n                 '\\\\\\n': '',\n                 '\\\\x': '\\\\u00',\n             }.get(m.group(0), m.group(0)), v[1:-1])\n \n         INTEGER_TABLE = (\n             (r'^(0[xX][0-9a-fA-F]+)\\s*:?$', 16),\n             (r'^(0+[0-7]+)\\s*:?$', 8),\n         )\n \n         for regex, base in INTEGER_TABLE:\n             im = re.match(regex, v)\n             if im:\n                 i = int(im.group(1), base)\n                 return '\"%d\":' % i if v.endswith(':') else '%d' % i\n \n         return '\"%s\"' % v\n \n     return re.sub(r'''(?sx)\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n         /\\*.*?\\*/|,(?=\\s*[\\]}])|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n         ''', fix_kv, code)\n```",
+    "attempt": 1,
+    "tokens": 92539,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.82,
+        "log_tail": "8c70>\ns = '{ \"0\": // \"comment\"\\n1 }', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_ygd1e0lj/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_ygd1e0lj/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_js_to_json_with_comment_line - json.deco...\n1 failed, 2 warnings in 0.64s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 43.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

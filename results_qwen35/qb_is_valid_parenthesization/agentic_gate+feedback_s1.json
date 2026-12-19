@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_is_valid_parenthesization",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_is_valid_parenthesization",
+    "diff": "diff --git a/qbugs/is_valid_parenthesization.py b/qbugs/is_valid_parenthesization.py\nindex a339ac2..580b2a2 100644\n--- a/qbugs/is_valid_parenthesization.py\n+++ b/qbugs/is_valid_parenthesization.py\n@@ -9,7 +9,7 @@ def is_valid_parenthesization(parens):\n             if depth < 0:\n                 return False\n \n-    return True\n+    return depth == 0\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_repro():\n    # Input with unmatched opening parentheses - should return False but original returns True\n    assert is_valid_parenthesization('((') == False, \"Unmatched opening parens should be invalid\"",
+    "rationale": "```diff\n--- a/qbugs/is_valid_parenthesization.py\n+++ b/qbugs/is_valid_parenthesization.py\n@@ -1,12 +1,12 @@\n \n def is_valid_parenthesization(parens):\n     depth = 0\n     for paren in parens:\n         if paren == '(':\n             depth += 1\n         else:\n             depth -= 1\n             if depth < 0:\n                 return False\n \n-    return True\n+    return depth == 0\n \n \n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 148757,
+    "tool_calls": 32
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Input with unmatched opening parentheses - should return False but original returns True\n>       assert is_valid_parenthesization('((') == False, \"Unmatched opening parens should be invalid\"\nE       AssertionError: Unmatched opening parens should be invalid\nE       assert True == False\nE        +  where True = is_valid_parenthesization('((')\n\ntest_fixassist_agent.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Unmatched openin...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.64,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 704.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_repro():\n    # Input with unmatched opening parentheses - should return False but original returns True\n    assert is_valid_parenthesization('((') == False, \"Unmatched opening parens should be invalid\"",
+      "rationale": "Tests the bug where is_valid_parenthesization returns True for inputs with unmatched opening parentheses (depth > 0 at end) instead of checking depth == 0",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Input with unmatched opening parentheses - should return False but original returns True\n>       assert is_valid_parenthesization('((') == False, \"Unmatched opening parens should be invalid\"\nE       AssertionError: Unmatched opening parens should be invalid\nE       assert True == False\nE        +  where True = is_valid_parenthesization('((')\n\ntest_fa_check_0.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Unmatched opening par...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef correct_is_valid_parenthesization(parens):\n    \"\"\"Reference implementation that correctly checks depth == 0\"\"\"\n    depth = 0\n    for paren in parens:\n        if paren == '(':\n            depth += 1\n        else:\n            depth -= 1\n            if depth < 0:\n                return False\n    return depth == 0\n\ndef test_generalize_differential():\n    \"\"\"Differential oracle: verify is_valid_parenthesization matches correct behavior on many inputs\"\"\"\n    test_cases = [\n        ('', True),\n        ('(', False),\n        (')', False),\n        ('()', True),\n        ('()()', True),\n        ('((()))', True),\n        ('(()', False),\n        ('())', False),\n        (')(', False),\n        ('(()))', False),\n        ('((()))(', False),\n        ('()()()', True),\n        ('(((())))', True),\n        ('((((()))))', True),\n        ('((((', False),\n        ('))))', False),\n        ('()((', False),\n        ('((()', False),\n        ('(()))', False),\n    ]\n    \n    for parens, expected in test_cases:\n        result = is_valid_parenthesization(parens)\n        correct = correct_is_valid_parenthesization(parens)\n        assert result == correct, f\"For {parens}: got {result}, expected {correct}, correct is {correct}\"",
+      "rationale": "Differential oracle that verifies is_valid_parenthesization returns the same result as a correct reference implementation on many inputs. This prevents overfit patches that only fix specific cases.",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "\n=================================== FAILURES ===================================\n_________________________ test_generalize_differential _________________________\n\n    def test_generalize_differential():\n        \"\"\"Differential oracle: verify is_valid_parenthesization matches correct behavior on many inputs\"\"\"\n        test_cases = [\n            ('', True),\n            ('(', False),\n            (')', False),\n            ('()', True),\n            ('()()', True),\n            ('((()))', True),\n            ('(()', False),\n            ('())', False),\n            (')(', False),\n            ('(()))', False),\n            ('((()))(', False),\n            ('()()()', True),\n            ('(((())))', True),\n            ('((((()))))', True),\n            ('((((', False),\n            ('))))', False),\n            ('()((', False),\n            ('((()', False),\n            ('(()))', False),\n        ]\n    \n        for parens, expected in test_cases:\n            result = is_valid_parenthesization(parens)\n            correct = correct_is_valid_parenthesization(parens)\n>           assert result == correct, f\"For {parens}: got {result}, expected {correct}, correct is {correct}\"\nE           AssertionError: For (: got True, expected False, correct is False\nE           assert True == False\n\ntest_fa_check_1.py:43: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_differential - AssertionError: For...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_preserve_valid():\n    \"\"\"Test that valid parentheses (depth == 0) still return True after the fix\"\"\"\n    assert is_valid_parenthesization('') == True\n    assert is_valid_parenthesization('()') == True\n    assert is_valid_parenthesization('()()') == True\n    assert is_valid_parenthesization('((()))') == True\n    assert is_valid_parenthesization('(()())') == True\n    assert is_valid_parenthesization('(((())))') == True",
+      "rationale": "Preserve check to ensure the fix doesn't break valid inputs where parentheses are properly nested (depth == 0 at end)",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_preserve_invalid():\n    \"\"\"Test that invalid parentheses (depth < 0) still return False after the fix\"\"\"\n    assert is_valid_parenthesization(')') == False\n    assert is_valid_parenthesization(')(') == False\n    assert is_valid_parenthesization('())') == False\n    assert is_valid_parenthesization('(()))') == False\n    assert is_valid_parenthesization(')()(') == False",
+      "rationale": "Preserve check to ensure the fix doesn't break invalid inputs where depth goes negative (unmatched closing parens)",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

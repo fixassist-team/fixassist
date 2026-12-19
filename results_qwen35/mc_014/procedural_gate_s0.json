@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_014",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_014",
+    "diff": "--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -29,7 +29,7 @@ def is_facility_excluded(facility_id: str) -> bool:\n     \"\"\"Cơ sở y tế có nằm trong danh sách loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n     return \"\".join(facility_id.split()).upper() in EXCLUDED_FACILITIES\n \n-def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n+def is_excluded_facility(facility_id: str) -> bool:\n     \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n \n     1. Cơ sở y tế bị loại -> 0.\n",
+    "test_code": "import pytest\nfrom mini_claim.claims import Claim\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import format_vnd, round_vnd\n\ndef test_import_error_in_summarize():\n    \"\"\"Test case: ImportError khi gọi summarize do tên hàm không khớp.\"\"\"\n    # Tạo dữ liệu đầu vào\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        items=[],\n        facility_id=\"BV-X01\"\n    )\n    \n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=0,\n        annual_limit=1000000000,\n        service_excluded_codes=[]\n    )\n    \n    # Khi import is_excluded_facility từ eligibility.py, nó sẽ tìm thấy is_facility_excluded\n    # nhưng Python sẽ báo lỗi vì tên không khớp (hoặc nếu code đã bị sửa sai tên hàm,\n    # việc import sẽ thất bại nếu module không có biến đó).\n    # Trong ngữ cảnh này, lỗi xảy ra khi module eligibility.py không có hàm 'is_excluded_facility'.\n    \n    with pytest.raises(ImportError):\n        from mini_claim.report import summarize\n",
+    "rationale": "### Phân tích ngắn\nCode hiện tại định nghĩa hàm `is_excluded_facility` trong `eligibility.py` nhưng trong `report.py` lại import tên là `is_excluded_facility` từ module đó. Tuy nhiên, hàm thực tế được định nghĩa là `is_facility_excluded`. Sự không khớp giữa tên hàm định nghĩa và tên import gây ra lỗi `ImportError` khi chạy hàm `summarize`.\n\n```python\nimport pytest\nfrom mini_claim.claims import Claim\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import format_vnd, round_vnd\n\ndef test_import_error_in_summarize():\n    \"\"\"Test case: ImportError khi gọi summarize do tên hàm không khớp.\"\"\"\n    # Tạo dữ liệu đầu vào\n    claim = Claim(\n        claim_id=\"CLM-001\",\n        items=[],\n        facility_id=\"BV-X01\"\n    )\n    \n    policy = Policy(\n        start=\"2023-01-01\",\n        end=\"2023-12-31\",\n        copay_percent=0,\n        annual_limit=1000000000,\n        service_excluded_codes=[]\n    )\n    \n    # Khi import is_excluded_facility từ eligibility.py, nó sẽ tìm thấy is_facility_excluded\n    # nhưng Python sẽ báo lỗi vì tên không khớp (hoặc nếu code đã bị sửa sai tên hàm,\n    # việc import sẽ thất bại nếu module không có biến đó).\n    # Trong ngữ cảnh này, lỗi xảy ra khi module eligibility.py không có hàm 'is_excluded_facility'.\n    \n    with pytest.raises(ImportError):\n        from mini_claim.report import summarize\n```\n\n```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -29,7 +29,7 @@ def is_facility_excluded(facility_id: str) -> bool:\n     \"\"\"Cơ sở y tế có nằm trong danh sách loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n     return \"\".join(facility_id.split()).upper() in EXCLUDED_FACILITIES\n \n-def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -> Decimal:\n+def is_excluded_facility(facility_id: str) -> bool:\n     \"\"\"Số tiền bảo hiểm chi trả cho hồ sơ. `used`: phần hạn mức năm đã dùng trước hồ sơ này.\n \n     1. Cơ sở y tế bị loại -> 0.\n```",
+    "attempt": 1,
+    "tokens": 2162,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_import_error_in_summarize ________________________\n\n    def test_import_error_in_summarize():\n        \"\"\"Test case: ImportError khi gọi summarize do tên hàm không khớp.\"\"\"\n        # Tạo dữ liệu đầu vào\n>       claim = Claim(\n            claim_id=\"CLM-001\",\n            items=[],\n            facility_id=\"BV-X01\"\n        )\nE       TypeError: Claim.__init__() missing 1 required positional argument: 'policy_id'\n\ntest_fixassist_agent.py:10: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_import_error_in_summarize - TypeError: C...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 12.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

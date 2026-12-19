@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I can see the bug in the shunting_yard algorithm. The issue is on line 16:\n\n```python\nwhile opstack and precedence[token] <= precedence[opstack[-1]]:\n```\n\nThe problem is that when the precedence of the current token is **equal** to the precedence of the top of the stack, the algorithm should **not** pop the operator from the stack (it should wait). The current code pops when `<=`, but it should only pop when `<`.\n\nFor example, with `34, '-', 12, '/', 5`:\n- When we encounter `/`, we compare its precedence (2) with `-` on the stack (also 2)\n- With `<=`, we pop `-` immediately, giving us `[34, 12, 5, '/', '-']` which is correct\n- But with `4, '+', 9, '*', 9, '-', 10, '+', 13`:\n  - When we encounter the second `+`, we compare with `-` on the stack (both have precedence 1)\n  - With `<=`, we pop `-`, giving us `[4, 9, 9, '*', '+', 10, '-', 13, '+']` which is correct\n  - But the issue is with operators of equal precedence - we should only pop when the current operator has **lower** precedence, not equal\n\nActually, let me reconsider. The standard shunting yard algorithm says:\n- For operators: pop from stack while the stack is not empty AND the operator at the top of the stack has **greater or equal** precedence.\n\nSo the condition should be `precedence[opstack[-1]] >= precedence[token]`, which is equivalent to `precedence[token] <= precedence[opstack[-1]]`.\n\nWait, that's what the code has. Let me think of a counterexample...\n\nActually, the issue might be with left-associative vs right-associative operators. All the operators here are left-associative, so the current logic should work.\n\nLet me test with a specific case. Consider `10, '+', 5, '-', 2`:\n- Process 10: rpntokens = [10]\n- Process '+': opstack = ['+']\n- Process 5: rpntokens = [10, 5]\n- Process '-': precedence['-'] (1) <= precedence['+'] (1) is True, so pop '+': rpntokens = [10, 5, '+'], opstack = []\n- Process 2: rpntokens = [10, 5, '+', 2]\n- End: pop '-': rpntokens = [10, 5, '+', 2, '-']\n\nExpected: [10, 5, '+', 2, '",
+    "attempt": 1,
+    "tokens": 41807,
+    "tool_calls": 4
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 99.2,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

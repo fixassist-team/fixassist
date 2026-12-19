@@ -1,0 +1,49 @@
+{
+  "bug_id": "bip_youtube-dl_11",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_11",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex b14603d8a..48fdf0bc5 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -3521,7 +3521,10 @@ def str_to_int(int_str):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return None\n-    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n+    # Handle case where input is already an integer (e.g., from function call)\n+    if isinstance(int_str, int):\n+        return int_str\n+    int_str = re.sub(r'[,\\.\\+]', '', str(int_str))\n     return int(int_str)\n \n \n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nimport os\n\n# Thêm thư mục gốc vào path để import được youtube_dl.utils\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import str_to_int\n\ndef test_str_to_int_with_integer_input():\n    \"\"\"\n    Test case based on user report: str_to_int(523) must return 523.\n    The current implementation likely fails when input is already an integer\n    because it tries to convert it to string first or ignores the type check.\n    \"\"\"\n    # Test with integer input as described in the bug report\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"\n\n    # Additional test with negative integer to ensure robustness\n    result_neg = str_to_int(-123)\n    assert result_neg == -123, f\"Expected -123, got {result_neg}\"\n\n    # Test with zero\n    result_zero = str_to_int(0)\n    assert result_zero == 0, f\"Expected 0, got {result_zero}\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport sys\nimport os\n\n# Thêm thư mục gốc vào path để import được youtube_dl.utils\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.utils import str_to_int\n\ndef test_str_to_int_with_integer_input():\n    \"\"\"\n    Test case based on user report: str_to_int(523) must return 523.\n    The current implementation likely fails when input is already an integer\n    because it tries to convert it to string first or ignores the type check.\n    \"\"\"\n    # Test with integer input as described in the bug report\n    result = str_to_int(523)\n    assert result == 523, f\"Expected 523, got {result}\"\n\n    # Additional test with negative integer to ensure robustness\n    result_neg = str_to_int(-123)\n    assert result_neg == -123, f\"Expected -123, got {result_neg}\"\n\n    # Test with zero\n    result_zero = str_to_int(0)\n    assert result_zero == 0, f\"Expected 0, got {result_zero}\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1506,7 +1506,10 @@ def str_to_int(int_str):\n     \"\"\" A more relaxed version of int_or_none \"\"\"\n     if int_str is None:\n         return None\n-    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n+    # Handle case where input is already an integer (e.g., from function call)\n+    if isinstance(int_str, int):\n+        return int_str\n+    int_str = re.sub(r'[,\\.\\+]', '', str(int_str))\n     return int(int_str)\n```",
+    "attempt": 1,
+    "tokens": 65255,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.04,
+        "log_tail": " user report: str_to_int(523) must return 523.\n        The current implementation likely fails when input is already an integer\n        because it tries to convert it to string first or ignores the type check.\n        \"\"\"\n        # Test with integer input as described in the bug report\n>       result = str_to_int(523)\n\ntest_fixassist_agent.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:3524: in str_to_int\n    int_str = re.sub(r'[,\\.\\+]', '', int_str)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = '[,\\\\.\\\\+]', repl = '', string = 523, count = 0, flags = 0\n\n    def sub(pattern, repl, string, count=0, flags=0):\n        \"\"\"Return the string obtained by replacing the leftmost\n        non-overlapping occurrences of the pattern in string by the\n        replacement repl.  repl can be either a string or a callable;\n        if a string, backslash escapes in it are processed.  If it is\n        a callable, it's passed the Match object and must return\n        a replacement string to be used.\"\"\"\n>       return _compile(pattern, flags).sub(repl, string, count)\nE       TypeError: expected string or bytes-like object\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:210: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_str_to_int_with_integer_input - TypeErro...\n1 failed in 0.85s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.94,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.76s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 34.9,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

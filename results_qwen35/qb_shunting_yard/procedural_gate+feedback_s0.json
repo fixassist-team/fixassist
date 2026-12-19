@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "diff --git a/qbugs/shunting_yard.py b/qbugs/shunting_yard.py\nindex 174ac91..31eaa6e 100644\n--- a/qbugs/shunting_yard.py\n+++ b/qbugs/shunting_yard.py\n@@ -13,7 +13,7 @@ def shunting_yard(tokens):\n         if isinstance(token, int):\n             rpntokens.append(token)\n         else:\n-            while opstack and precedence[token] <= precedence[opstack[-1]]:\n+            while opstack and precedence[token] < precedence[opstack[-1]]:\n                 rpntokens.append(opstack.pop())\n \n     while opstack:\n",
+    "test_code": "import pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_operator_precedence_error():\n    \"\"\"\n    Test case to reproduce the bug where operators with equal precedence \n    are not handled correctly due to the <= comparison in the while loop.\n    Expected: [1, 2, 3, '+', '+']\n    Actual (buggy): [1, 2, 3, '+', '+'] -> Wait, let's trace carefully.\n    \n    Trace [1, '+', 2, '+', 3]:\n    1. token=1 (int) -> rpntokens=[1]\n    2. token='+' -> opstack=['+']\n    3. token=2 (int) -> rpntokens=[1, 2]\n    4. token='+' -> precedence['+'] (1) <= precedence['+'] (1) is TRUE.\n       -> rpntokens.append(opstack.pop()) -> rpntokens=[1, 2, '+']\n       -> opstack is empty.\n    5. token=3 (int) -> rpntokens=[1, 2, '+', 3]\n    6. End loop.\n    7. Pop stack (empty).\n    Result: [1, 2, '+', 3] -> This is WRONG. It should be [1, 2, 3, '+', '+'].\n    \n    So the test should assert the correct result and expect it to fail on current code.\n    \"\"\"\n    result = shunting_yard([1, '+', 2, '+', 3])\n    expected = [1, 2, 3, '+', '+']\n    assert result == expected, f\"Expected {expected}, got {result}\"\n\ndef test_shunting_yard_multiple_same_precedence():\n    \"\"\"\n    Another case: [1, '+', 2, '+', 3, '+', 4]\n    Should be [1, 2, 3, 4, '+', '+', '+']\n    \"\"\"\n    result = shunting_yard([1, '+', 2, '+', 3, '+', 4])\n    expected = [1, 2, 3, 4, '+', '+', '+']\n    assert result == expected, f\"Expected {expected}, got {result}\"\n\ndef test_shunting_yard_mixed_precedence():\n    \"\"\"\n    Case from docstring: [4, '+', 9, '*', 9, '-', 10, '+', 13]\n    Expected: [4, 9, 9, '*', '+', 10, '-', 13, '+']\n    \"\"\"\n    result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n    expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n    assert result == expected, f\"Expected {expected}, got {result}\"\n",
+    "rationale": "### Phân tích ngắn\nMã hiện tại có lỗi logic trong vòng lặp xử lý toán tử: khi gặp toán tử có độ ưu tiên thấp hơn hoặc bằng toán tử trên đỉnh stack (`<=`), nó đẩy toán tử hiện tại vào output thay vì đẩy toán tử trên đỉnh xuống trước. Điều này khiến các toán tử cùng độ ưu tiên (như `+` và `+`) không được nhóm đúng thứ tự, dẫn đến kết quả RPN sai. Ví dụ `[4, '+', 9, '+', 5]` sẽ trả về `[4, 9, 5, '+', '+']` (sai) thay vì `[4, 9, 5, '+', '+']` (đúng) hay các trường hợp khác như `[1, '+', 2, '+', 3]` -> `[1, 2, 3, '+', '+']`. Thực tế với logic `<=`, đầu vào `[1, '+', 2, '+', 3]` sẽ bị xử lý sai vì khi gặp `+` thứ 2, nó so sánh với `+` trên stack và vì `2 <= 2` là True, nó đẩy `+` đầu tiên ra ngay, bỏ qua việc chờ số hạng thứ 3.\n\n```python\nimport pytest\nfrom qbugs.shunting_yard import shunting_yard\n\ndef test_shunting_yard_operator_precedence_error():\n    \"\"\"\n    Test case to reproduce the bug where operators with equal precedence \n    are not handled correctly due to the <= comparison in the while loop.\n    Expected: [1, 2, 3, '+', '+']\n    Actual (buggy): [1, 2, 3, '+', '+'] -> Wait, let's trace carefully.\n    \n    Trace [1, '+', 2, '+', 3]:\n    1. token=1 (int) -> rpntokens=[1]\n    2. token='+' -> opstack=['+']\n    3. token=2 (int) -> rpntokens=[1, 2]\n    4. token='+' -> precedence['+'] (1) <= precedence['+'] (1) is TRUE.\n       -> rpntokens.append(opstack.pop()) -> rpntokens=[1, 2, '+']\n       -> opstack is empty.\n    5. token=3 (int) -> rpntokens=[1, 2, '+', 3]\n    6. End loop.\n    7. Pop stack (empty).\n    Result: [1, 2, '+', 3] -> This is WRONG. It should be [1, 2, 3, '+', '+'].\n    \n    So the test should assert the correct result and expect it to fail on current code.\n    \"\"\"\n    result = shunting_yard([1, '+', 2, '+', 3])\n    expected = [1, 2, 3, '+', '+']\n    assert result == expected, f\"Expected {expected}, got {result}\"\n\ndef test_shunting_yard_multiple_same_precedence():\n    \"\"\"\n    Another case: [1, '+', 2, '+', 3, '+', 4]\n    Should be [1, 2, 3, 4, '+', '+', ",
+    "attempt": 1,
+    "tokens": 6681,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "t result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, '+', '+', '+'], got [1, 2, 3, 4]\nE       assert [1, 2, 3, 4] == [1, 2, 3, 4, '+', '+', ...]\nE         \nE         Right contains 3 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:36: AssertionError\n_____________________ test_shunting_yard_mixed_precedence ______________________\n\n    def test_shunting_yard_mixed_precedence():\n        \"\"\"\n        Case from docstring: [4, '+', 9, '*', 9, '-', 10, '+', 13]\n        Expected: [4, 9, 9, '*', '+', 10, '-', 13, '+']\n        \"\"\"\n        result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n        expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [4, 9, 9, '*', '+', 10, '-', 13, '+'], got [4, 9, 9, 10, 13]\nE       assert [4, 9, 9, 10, 13] == [4, 9, 9, '*', '+', 10, ...]\nE         \nE         At index 3 diff: 10 != '*'\nE         Right contains 4 more items, first extra item: 10\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:45: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_shunting_yard_operator_precedence_error\nFAILED test_fixassist_agent.py::test_shunting_yard_multiple_same_precedence\nFAILED test_fixassist_agent.py::test_shunting_yard_mixed_precedence - Asserti...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "t result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [1, 2, 3, 4, '+', '+', '+'], got [1, 2, 3, 4]\nE       assert [1, 2, 3, 4] == [1, 2, 3, 4, '+', '+', ...]\nE         \nE         Right contains 3 more items, first extra item: '+'\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:36: AssertionError\n_____________________ test_shunting_yard_mixed_precedence ______________________\n\n    def test_shunting_yard_mixed_precedence():\n        \"\"\"\n        Case from docstring: [4, '+', 9, '*', 9, '-', 10, '+', 13]\n        Expected: [4, 9, 9, '*', '+', 10, '-', 13, '+']\n        \"\"\"\n        result = shunting_yard([4, '+', 9, '*', 9, '-', 10, '+', 13])\n        expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [4, 9, 9, '*', '+', 10, '-', 13, '+'], got [4, 9, 9, 10, 13]\nE       assert [4, 9, 9, 10, 13] == [4, 9, 9, '*', '+', 10, ...]\nE         \nE         At index 3 diff: 10 != '*'\nE         Right contains 4 more items, first extra item: 10\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:45: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_shunting_yard_operator_precedence_error\nFAILED test_fixassist_agent.py::test_shunting_yard_multiple_same_precedence\nFAILED test_fixassist_agent.py::test_shunting_yard_mixed_precedence - Asserti...\n3 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\n expected = [4, 9, 9, '*', '+', 10, '-', 13, '+']\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [4, 9, 9, '*', '+', 10, '-', 13, '+'], got [4, 9, 9, 10, 13]\nE       assert [4, 9, 9, 10, 13] == [4, 9, 9, '*', '+', 10, ...]\nE         \nE         At index 3 diff: 10 != '*'\nE         Right contains 4 more items, first extra item: 10\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:45: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_shunting_yard_operator_precedence_error\nFAILED test_fixassist_agent.py::test_shunting_yard_multiple_same_precedence\nFAILED test_fixassist_agent.py::test_shunting_yard_mixed_precedence - Asserti...\n3 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 55.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

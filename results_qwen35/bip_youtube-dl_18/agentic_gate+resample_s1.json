@@ -1,0 +1,76 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex 89c07be29..d34ac79a5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,7 @@ class YoutubeDL(object):\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n",
+    "test_code": "import pytest\nimport sys\nimport os\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\ndef test_url_transparent_preserves_extractor_fields():\n    \"\"\"\n    Bug: When processing url_transparent results, the id, extractor, \n    and extractor_key fields from the outer ie_result (embedding page)\n    overwrite the values from the actual video info.\n    \n    This test verifies that the values from the actual extractor (info)\n    are preserved, not overwritten by the embedding page data.\n    \"\"\"\n    ydl = FakeYDL({'simulate': True})  # Enable simulate mode to skip download\n    \n    # Mock extract_info to return video info with specific values\n    def mock_extract_info(url, ie_key=None, extra_info=None, download=False, process=False):\n        # Return video info with different id, extractor, extractor_key\n        return {\n            '_type': 'video',\n            'url': url,\n            'ie_key': ie_key,\n            'id': 'actual_extractor_id',  # This should be preserved\n            'extractor': 'actual_extractor',  # This should be preserved\n            'extractor_key': 'actual_extractor_key',  # This should be preserved\n            'title': 'Title from actual extractor',\n            'formats': [{'url': url}],  # Need at least one format\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    # Simulate an embedding page result (outer ie_result)\n    ie_result = {\n        '_type': 'url_transparent',\n        'url': 'http://example.com/embedded_video',\n        'ie_key': 'test_extractor',\n        'id': 'embedding_id',  # This should NOT be used\n        'extractor': 'embedding_extractor',  # This should NOT be used\n        'extractor_key': 'embedding_extractor_key',  # This should NOT be used\n        'title': 'Title from embedding page',\n    }\n    \n    # Call process_ie_result with url_transparent result\n    result = ydl.process_ie_result(ie_result)\n    \n    # The bug: result['id'], result['extractor'], result['extractor_key']\n    # would be from ie_result (embedding page), not from the actual video info\n    # After the fix, they should be from the actual video info\n    \n    # Check that the values come from the actual extractor, not the embedding page\n    assert result['id'] == 'actual_extractor_id', \\\n        f\"Bug: id should be 'actual_extractor_id' but got '{result['id']}' (from embedding page)\"\n    assert result['extractor'] == 'actual_extractor', \\\n        f\"Bug: extractor should be 'actual_extractor' but got '{result['extractor']}' (from embedding page)\"\n    assert result['extractor_key'] == 'actual_extractor_key', \\\n        f\"Bug: extractor_key should be 'actual_extractor_key' but got '{result['extractor_key']}' (from embedding page)\"",
+    "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -858,7 +858,9 @@ class YoutubeDL:\n             if not info:\n                 return info\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n```",
+    "attempt": 1,
+    "tokens": 344694,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.81,
+        "log_tail": "mbedding_extractor_key',  # This should NOT be used\n            'title': 'Title from embedding page',\n        }\n    \n        # Call process_ie_result with url_transparent result\n        result = ydl.process_ie_result(ie_result)\n    \n        # The bug: result['id'], result['extractor'], result['extractor_key']\n        # would be from ie_result (embedding page), not from the actual video info\n        # After the fix, they should be from the actual video info\n    \n        # Check that the values come from the actual extractor, not the embedding page\n>       assert result['id'] == 'actual_extractor_id', \\\n            f\"Bug: id should be 'actual_extractor_id' but got '{result['id']}' (from embedding page)\"\nE       AssertionError: Bug: id should be 'actual_extractor_id' but got 'embedding_id' (from embedding page)\nE       assert 'embedding_id' == 'actual_extractor_id'\nE         - actual_extractor_id\nE         + embedding_id\n\ntest_fixassist_agent.py:56: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_2sigj9m9/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_url_transparent_preserves_extractor_fields\n1 failed, 1 warning in 0.64s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.87,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_o50om_bp/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.68s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 421.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nimport sys\nimport os\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\ndef test_url_transparent_preserves_extractor_fields():\n    \"\"\"\n    Bug: When processing url_transparent results, the id, extractor, \n    and extractor_key fields from the outer ie_result (embedding page)\n    overwrite the values from the actual video info.\n    \n    This test verifies that the values from the actual extractor (info)\n    are preserved, not overwritten by the embedding page data.\n    \"\"\"\n    ydl = FakeYDL({'simulate': True})  # Enable simulate mode to skip download\n    \n    # Mock extract_info to return video info with specific values\n    def mock_extract_info(url, ie_key=None, extra_info=None, download=False, process=False):\n        # Return video info with different id, extractor, extractor_key\n        return {\n            '_type': 'video',\n            'url': url,\n            'ie_key': ie_key,\n            'id': 'actual_extractor_id',  # This should be preserved\n            'extractor': 'actual_extractor',  # This should be preserved\n            'extractor_key': 'actual_extractor_key',  # This should be preserved\n            'title': 'Title from actual extractor',\n            'formats': [{'url': url}],  # Need at least one format\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    # Simulate an embedding page result (outer ie_result)\n    ie_result = {\n        '_type': 'url_transparent',\n        'url': 'http://example.com/embedded_video',\n        'ie_key': 'test_extractor',\n        'id': 'embedding_id',  # This should NOT be used\n        'extractor': 'embedding_extractor',  # This should NOT be used\n        'extractor_key': 'embedding_extractor_key',  # This should NOT be used\n        'title': 'Title from embedding page',\n    }\n    \n    # Call process_ie_result with url_transparent result\n    result = ydl.process_ie_result(ie_result)\n    \n    # The bug: result['id'], result['extractor'], result['extractor_key']\n    # would be from ie_result (embedding page), not from the actual video info\n    # After the fix, they should be from the actual video info\n    \n    # Check that the values come from the actual extractor, not the embedding page\n    assert result['id'] == 'actual_extractor_id', \\\n        f\"Bug: id should be 'actual_extractor_id' but got '{result['id']}' (from embedding page)\"\n    assert result['extractor'] == 'actual_extractor', \\\n        f\"Bug: extractor should be 'actual_extractor' but got '{result['extractor']}' (from embedding page)\"\n    assert result['extractor_key'] == 'actual_extractor_key', \\\n        f\"Bug: extractor_key should be 'actual_extractor_key' but got '{result['extractor_key']}' (from embedding page)\"",
+      "rationale": "This test reproduces the bug where id, extractor, and extractor_key fields from the outer ie_result (embedding page) overwrite the values from the actual video info when processing url_transparent results. The test mocks extract_info to return video info with specific values, then verifies that these values are preserved in the final result, not overwritten by the embedding page data.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.91,
+          "log_tail": ": 'embedding_extractor_key',  # This should NOT be used\n            'title': 'Title from embedding page',\n        }\n    \n        # Call process_ie_result with url_transparent result\n        result = ydl.process_ie_result(ie_result)\n    \n        # The bug: result['id'], result['extractor'], result['extractor_key']\n        # would be from ie_result (embedding page), not from the actual video info\n        # After the fix, they should be from the actual video info\n    \n        # Check that the values come from the actual extractor, not the embedding page\n>       assert result['id'] == 'actual_extractor_id', \\\n            f\"Bug: id should be 'actual_extractor_id' but got '{result['id']}' (from embedding page)\"\nE       AssertionError: Bug: id should be 'actual_extractor_id' but got 'embedding_id' (from embedding page)\nE       assert 'embedding_id' == 'actual_extractor_id'\nE         - actual_extractor_id\nE         + embedding_id\n\ntest_fa_check_0.py:56: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_763b08qm/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_url_transparent_preserves_extractor_fields - ...\n1 failed, 1 warning in 0.72s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.88,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_zv60m1yh/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.69s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

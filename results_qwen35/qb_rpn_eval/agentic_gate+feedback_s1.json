@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_subtraction_bug():\n    \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_division_bug():\n    \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n    result = rpn_eval([4.0, 2.0, '/'])\n    assert result == 2.0, f\"Expected 2.0, got {result}\"\n\ndef test_mixed_operations():\n    \"\"\"Test mixed operations where order matters\"\"\"\n    # (3 - 5) * 2 = -2 * 2 = -4\n    result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n    assert result == -4.0, f\"Expected -4.0, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -16,8 +16,8 @@ def rpn_eval(tokens):\n         else:\n             a = stack.pop()\n             b = stack.pop()\n-            stack.append(\n-                op(token, a, b)\n+            stack.append(\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n```",
+    "attempt": 1,
+    "tokens": 146252,
+    "tool_calls": 27
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "     \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fixassist_agent.py:7: AssertionError\n______________________________ test_division_bug _______________________________\n\n    def test_division_bug():\n        \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n        result = rpn_eval([4.0, 2.0, '/'])\n>       assert result == 2.0, f\"Expected 2.0, got {result}\"\nE       AssertionError: Expected 2.0, got 0.5\nE       assert 0.5 == 2.0\n\ntest_fixassist_agent.py:12: AssertionError\n____________________________ test_mixed_operations _____________________________\n\n    def test_mixed_operations():\n        \"\"\"Test mixed operations where order matters\"\"\"\n        # (3 - 5) * 2 = -2 * 2 = -4\n        result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n>       assert result == -4.0, f\"Expected -4.0, got {result}\"\nE       AssertionError: Expected -4.0, got 4.0\nE       assert 4.0 == -4.0\n\ntest_fixassist_agent.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_subtraction_bug - AssertionError: Expect...\nFAILED test_fixassist_agent.py::test_division_bug - AssertionError: Expected ...\nFAILED test_fixassist_agent.py::test_mixed_operations - AssertionError: Expec...\n3 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.69,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 127.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_subtraction_bug():\n    \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_division_bug():\n    \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n    result = rpn_eval([4.0, 2.0, '/'])\n    assert result == 2.0, f\"Expected 2.0, got {result}\"\n\ndef test_mixed_operations():\n    \"\"\"Test mixed operations where order matters\"\"\"\n    # (3 - 5) * 2 = -2 * 2 = -4\n    result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n    assert result == -4.0, f\"Expected -4.0, got {result}\"",
+      "rationale": "Reproduces the bug where subtraction and division operations have operands in wrong order. The bug causes [3, 5, '-'] to return 2.0 instead of -2.0, and [4, 2, '/'] to return 0.5 instead of 2.0.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.73,
+          "log_tail": "tion_bug():\n        \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fa_check_0.py:7: AssertionError\n______________________________ test_division_bug _______________________________\n\n    def test_division_bug():\n        \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n        result = rpn_eval([4.0, 2.0, '/'])\n>       assert result == 2.0, f\"Expected 2.0, got {result}\"\nE       AssertionError: Expected 2.0, got 0.5\nE       assert 0.5 == 2.0\n\ntest_fa_check_0.py:12: AssertionError\n____________________________ test_mixed_operations _____________________________\n\n    def test_mixed_operations():\n        \"\"\"Test mixed operations where order matters\"\"\"\n        # (3 - 5) * 2 = -2 * 2 = -4\n        result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n>       assert result == -4.0, f\"Expected -4.0, got {result}\"\nE       AssertionError: Expected -4.0, got 4.0\nE       assert 4.0 == -4.0\n\ntest_fa_check_0.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_subtraction_bug - AssertionError: Expected -2...\nFAILED test_fa_check_0.py::test_division_bug - AssertionError: Expected 2.0, ...\nFAILED test_fa_check_0.py::test_mixed_operations - AssertionError: Expected -...\n3 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.67,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_differential():\n    \"\"\"Differential check: compare rpn_eval against a reference implementation\n    that correctly handles operand ordering for subtraction and division.\"\"\"\n    \n    def reference_rpn_eval(tokens):\n        \"\"\"Reference implementation with correct operand ordering.\"\"\"\n        stack = []\n        \n        for token in tokens:\n            if isinstance(token, float):\n                stack.append(token)\n            else:\n                a = stack.pop()\n                b = stack.pop()\n                stack.append(\n                    {\n                        '+': lambda a, b: a + b,\n                        '-': lambda a, b: b - a,  # Correct: b - a for [a, b, '-']\n                        '*': lambda a, b: a * b,\n                        '/': lambda a, b: b / a   # Correct: b / a for [a, b, '/']\n                    }[token](a, b)\n                )\n        \n        return stack.pop()\n    \n    # Test cases covering various scenarios\n    test_cases = [\n        # Basic operations\n        ([3.0, 5.0, '+'], 8.0),\n        ([3.0, 5.0, '-'], -2.0),\n        ([3.0, 5.0, '*'], 15.0),\n        ([3.0, 5.0, '/'], 0.6),\n        \n        # Division cases\n        ([4.0, 2.0, '/'], 2.0),\n        ([1.0, 2.0, '/'], 0.5),\n        \n        # Mixed operations\n        ([3.0, 5.0, '-', 2.0, '*'], -4.0),  # (3-5)*2 = -4\n        ([3.0, 5.0, '+', 2.0, '-'], 0.0),   # (3+5)-2 = 6\n        ([3.0, 5.0, '*', 2.0, '/'], 3.75),   # (3*5)/2 = 15/2 = 7.5\n        \n        # Edge cases\n        ([0.0, 0.0, '+'], 0.0),\n        ([0.0, 5.0, '-'], -5.0),\n        ([5.0, 0.0, '-'], 5.0),\n        ([0.0, 5.0, '*'], 0.0),\n        ([5.0, 0.0, '*'], 0.0),\n        \n        # Negative numbers\n        ([-3.0, -5.0, '-'], 2.0),  # -3 - (-5) = 2\n        ([-3.0, -5.0, '+'], -8.0),\n        ([-3.0, -5.0, '*'], 15.0),\n        ([-3.0, -5.0, '/'], 0.6),\n        \n        # Decimal numbers\n        ([1.5, 2.5, '-'], -1.0),\n        ([1.5, 2.5, '+'], 4.0),\n        ([1.5, 2.5, '*'], 3.75),\n        ([1.5, 2.5, '/'], 0.6),\n        \n        # Three operations\n        ([1.0, 2.0, '+', 3.0, '-', 4.0, '*'], 0.0),   # (1+2)-3 = 0, 0*4 = 0\n        \n        # More complex\n        ([2.0, 3.0, '*', 4.0, '/', 5.0, '-'], -3.5),   # (2*3)/4 = 1.5, 1.5-5 = -3.5\n    ]\n    \n    for i, (tokens, expected) in enumerate(test_cases):\n        ref_result = reference_rpn_eval(tokens)\n        actual_result = rpn_eval(tokens)\n        \n        # Allow small floating point errors\n        assert abs(actual_result - ref_result) < 1e-9, \\\n            f\"Test {i}: tokens={tokens}, reference={ref_result}, actual={actual_result}\"\n    \n    print(f\"Verified {len(test_cases)} test cases against reference implementation\")",
+      "rationale": "Generalize check that verifies rpn_eval produces correct results for many different inputs using a differential approach against a reference implementation. This ensures the fix is correct for the general case, not just the specific bug case.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "0),\n            ([5.0, 0.0, '-'], 5.0),\n            ([0.0, 5.0, '*'], 0.0),\n            ([5.0, 0.0, '*'], 0.0),\n    \n            # Negative numbers\n            ([-3.0, -5.0, '-'], 2.0),  # -3 - (-5) = 2\n            ([-3.0, -5.0, '+'], -8.0),\n            ([-3.0, -5.0, '*'], 15.0),\n            ([-3.0, -5.0, '/'], 0.6),\n    \n            # Decimal numbers\n            ([1.5, 2.5, '-'], -1.0),\n            ([1.5, 2.5, '+'], 4.0),\n            ([1.5, 2.5, '*'], 3.75),\n            ([1.5, 2.5, '/'], 0.6),\n    \n            # Three operations\n            ([1.0, 2.0, '+', 3.0, '-', 4.0, '*'], 0.0),   # (1+2)-3 = 0, 0*4 = 0\n    \n            # More complex\n            ([2.0, 3.0, '*', 4.0, '/', 5.0, '-'], -3.5),   # (2*3)/4 = 1.5, 1.5-5 = -3.5\n        ]\n    \n        for i, (tokens, expected) in enumerate(test_cases):\n            ref_result = reference_rpn_eval(tokens)\n            actual_result = rpn_eval(tokens)\n    \n            # Allow small floating point errors\n>           assert abs(actual_result - ref_result) < 1e-9, \\\n                f\"Test {i}: tokens={tokens}, reference={ref_result}, actual={actual_result}\"\nE           AssertionError: Test 1: tokens=[3.0, 5.0, '-'], reference=-2.0, actual=2.0\nE           assert 4.0 < 1e-09\nE            +  where 4.0 = abs((2.0 - -2.0))\n\ntest_fa_check_1.py:77: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_rpn_eval_differential - AssertionError: Test ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.74,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_addition_preserved():\n    \"\"\"Verify addition still works correctly (commutative, bug shouldn't affect it)\"\"\"\n    assert rpn_eval([1.0, 2.0, '+']) == 3.0\n    assert rpn_eval([5.0, 10.0, '+']) == 15.0\n    assert rpn_eval([1.5, 2.5, '+']) == 4.0\n    assert rpn_eval([100.0, 200.0, '+']) == 300.0\n\ndef test_multiplication_preserved():\n    \"\"\"Verify multiplication still works correctly (commutative, bug shouldn't affect it)\"\"\"\n    assert rpn_eval([2.0, 3.0, '*']) == 6.0\n    assert rpn_eval([5.0, 10.0, '*']) == 50.0\n    assert rpn_eval([1.5, 2.5, '*']) == 3.75\n    assert rpn_eval([100.0, 200.0, '*']) == 20000.0\n\ndef test_complex_expression_preserved():\n    \"\"\"Verify complex expressions work correctly\"\"\"\n    # (2 + 3) * 4 = 20\n    assert rpn_eval([2.0, 3.0, '+', 4.0, '*']) == 20.0\n    \n    # 5 * 2 + 3 = 13 (RPN: [5, 2, '*', 3, '+'])\n    assert rpn_eval([5.0, 2.0, '*', 3.0, '+']) == 13.0\n    \n    # 5 + 2 * 3 = 11 (RPN: [5, 2, 3, '*', '+'])\n    assert rpn_eval([5.0, 2.0, 3.0, '*', '+']) == 11.0\n    \n    # (1 + 2 + 3 + 4) = 10\n    assert rpn_eval([1.0, 2.0, '+', 3.0, '+', 4.0, '+']) == 10.0",
+      "rationale": "Preserve check to verify that addition and multiplication operations still work correctly after the fix. These operations are commutative, so the bug doesn't affect them directly, but we verify the fix doesn't break them.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.71,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_subtraction_bug():\n    \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_division_bug():\n    \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n    result = rpn_eval([4.0, 2.0, '/'])\n    assert result == 2.0, f\"Expected 2.0, got {result}\"\n\ndef test_mixed_operations():\n    \"\"\"Test mixed operations where order matters\"\"\"\n    # (3 - 5) * 2 = -2 * 2 = -4\n    result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n    assert result == -4.0, f\"Expected -4.0, got {result}\"",
+      "rationale": "Reproduces the bug where subtraction and division operations have operands in wrong order. The bug causes [3, 5, '-'] to return 2.0 instead of -2.0, and [4, 2, '/'] to return 0.5 instead of 2.0.",
+      "target": "rpn_eval",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "tion_bug():\n        \"\"\"Test that subtraction works correctly: [3, 5, '-'] should give -2.0, not 2.0\"\"\"\n        result = rpn_eval([3.0, 5.0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fa_check_3.py:7: AssertionError\n______________________________ test_division_bug _______________________________\n\n    def test_division_bug():\n        \"\"\"Test that division works correctly: [4, 2, '/'] should give 2.0\"\"\"\n        result = rpn_eval([4.0, 2.0, '/'])\n>       assert result == 2.0, f\"Expected 2.0, got {result}\"\nE       AssertionError: Expected 2.0, got 0.5\nE       assert 0.5 == 2.0\n\ntest_fa_check_3.py:12: AssertionError\n____________________________ test_mixed_operations _____________________________\n\n    def test_mixed_operations():\n        \"\"\"Test mixed operations where order matters\"\"\"\n        # (3 - 5) * 2 = -2 * 2 = -4\n        result = rpn_eval([3.0, 5.0, '-', 2.0, '*'])\n>       assert result == -4.0, f\"Expected -4.0, got {result}\"\nE       AssertionError: Expected -4.0, got 4.0\nE       assert 4.0 == -4.0\n\ntest_fa_check_3.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_subtraction_bug - AssertionError: Expected -2...\nFAILED test_fa_check_3.py::test_division_bug - AssertionError: Expected 2.0, ...\nFAILED test_fa_check_3.py::test_mixed_operations - AssertionError: Expected -...\n3 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.66,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

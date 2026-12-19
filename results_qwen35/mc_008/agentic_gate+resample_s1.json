@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_008",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_008",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex fe680ca..5cabd31 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n",
+    "test_code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import dedupe_items, LineItem\n\ndef test_repro_bug():\n    \"\"\"Bệnh nhân tái khám (KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần khám.\"\"\"\n    # Create two items with same code but different dates\n    item1 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    item2 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    \n    result = dedupe_items([item1, item2])\n    \n    # The bug: only 1 item is returned instead of 2\n    # After fix: should return 2 items (both dates are different)\n    assert len(result) == 2, f\"Expected 2 items (same code, different dates), got {len(result)}\"\n    assert result[0].service_date == date(2026, 3, 3)\n    assert result[1].service_date == date(2026, 3, 10)",
+    "rationale": "```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n```",
+    "attempt": 1,
+    "tokens": 195562,
+    "tool_calls": 31
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.6,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Bệnh nhân tái khám (KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần khám.\"\"\"\n        # Create two items with same code but different dates\n        item1 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        item2 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    \n        result = dedupe_items([item1, item2])\n    \n        # The bug: only 1 item is returned instead of 2\n        # After fix: should return 2 items (both dates are different)\n>       assert len(result) == 2, f\"Expected 2 items (same code, different dates), got {len(result)}\"\nE       AssertionError: Expected 2 items (same code, different dates), got 1\nE       assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fixassist_agent.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected 2 i...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 262.6,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import dedupe_items, LineItem\n\ndef test_repro_bug():\n    \"\"\"Bệnh nhân tái khám (KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần khám.\"\"\"\n    # Create two items with same code but different dates\n    item1 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    item2 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    \n    result = dedupe_items([item1, item2])\n    \n    # The bug: only 1 item is returned instead of 2\n    # After fix: should return 2 items (both dates are different)\n    assert len(result) == 2, f\"Expected 2 items (same code, different dates), got {len(result)}\"\n    assert result[0].service_date == date(2026, 3, 3)\n    assert result[1].service_date == date(2026, 3, 10)",
+      "rationale": "Reproduces the bug where items with the same code but different service dates are incorrectly deduplicated as the same item.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Bệnh nhân tái khám (KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần khám.\"\"\"\n        # Create two items with same code but different dates\n        item1 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n        item2 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10))\n    \n        result = dedupe_items([item1, item2])\n    \n        # The bug: only 1 item is returned instead of 2\n        # After fix: should return 2 items (both dates are different)\n>       assert len(result) == 2, f\"Expected 2 items (same code, different dates), got {len(result)}\"\nE       AssertionError: Expected 2 items (same code, different dates), got 1\nE       assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fa_check_0.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 2 items ...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import dedupe_items, LineItem\n\ndef test_generalize_dedupe_by_code_and_date():\n    \"\"\"Property: dedupe_items should only deduplicate items with identical (code, service_date).\n    \n    This ensures that items with the same code but different dates are NOT deduplicated.\n    \"\"\"\n    # Generate multiple test cases\n    test_cases = []\n    \n    # Case 1: Same code, same date - should be deduplicated\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n        ],\n        \"expected_count\": 1\n    })\n    \n    # Case 2: Same code, different dates - should NOT be deduplicated\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10)),\n        ],\n        \"expected_count\": 2\n    })\n    \n    # Case 3: Different codes, same date - should NOT be deduplicated\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB02\", \"Xét nghiệm\", Decimal(\"200000\"), date(2026, 3, 3)),\n        ],\n        \"expected_count\": 2\n    })\n    \n    # Case 4: Multiple items with same code and date - should reduce to 1\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n        ],\n        \"expected_count\": 1\n    })\n    \n    # Case 5: Mix of same and different dates\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 17)),\n        ],\n        \"expected_count\": 3\n    })\n    \n    # Case 6: Empty list\n    test_cases.append({\n        \"items\": [],\n        \"expected_count\": 0\n    })\n    \n    # Case 7: Single item\n    test_cases.append({\n        \"items\": [\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n        ],\n        \"expected_count\": 1\n    })\n    \n    for i, case in enumerate(test_cases):\n        result = dedupe_items(case[\"items\"])\n        assert len(result) == case[\"expected_count\"], \\\n            f\"Test case {i}: Expected {case['expected_count']} items, got {len(result)}\"\n        \n        # Additional invariant: all items in result should have unique (code, service_date) pairs\n        seen = set()\n        for item in result:\n            key = (item.code, item.service_date)\n            assert key not in seen, f\"Duplicate key found: {key}\"\n            seen.add(key)",
+      "rationale": "Property check that verifies dedupe_items correctly deduplicates only items with identical (code, service_date) pairs, ensuring items with the same code but different dates are not incorrectly deduplicated.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "pected_count\": 1\n        })\n    \n        # Case 5: Mix of same and different dates\n        test_cases.append({\n            \"items\": [\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10)),\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 17)),\n            ],\n            \"expected_count\": 3\n        })\n    \n        # Case 6: Empty list\n        test_cases.append({\n            \"items\": [],\n            \"expected_count\": 0\n        })\n    \n        # Case 7: Single item\n        test_cases.append({\n            \"items\": [\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            ],\n            \"expected_count\": 1\n        })\n    \n        for i, case in enumerate(test_cases):\n            result = dedupe_items(case[\"items\"])\n>           assert len(result) == case[\"expected_count\"], \\\n                f\"Test case {i}: Expected {case['expected_count']} items, got {len(result)}\"\nE           AssertionError: Test case 1: Expected 2 items, got 1\nE           assert 1 == 2\nE            +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fa_check_1.py:78: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_dedupe_by_code_and_date - Assertio...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import dedupe_items, LineItem\n\ndef test_preserve_dedupe_same_code_same_date():\n    \"\"\"Preserve: Items with the same code AND same date should still be deduplicated.\"\"\"\n    item1 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    item2 = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    \n    result = dedupe_items([item1, item2])\n    \n    # Should deduplicate to 1 item\n    assert len(result) == 1, f\"Expected 1 item (same code and date), got {len(result)}\"\n    assert result[0].code == \"KB01\"\n    assert result[0].service_date == date(2026, 3, 3)",
+      "rationale": "Preserve existing behavior where items with identical code and service_date are correctly deduplicated to a single item.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date, timedelta\nfrom decimal import Decimal\nfrom mini_claim.claims import Claim, dedupe_items, total_cost, LineItem\nfrom mini_claim.policy import Policy\n\ndef test_caller_compute_payout_with_dedupe():\n    \"\"\"Caller: Verify that compute_payout in eligibility.py works correctly with dedupe_items.\n    \n    This test ensures that the integration of dedupe_items with the coverage filter\n    still works correctly after the fix.\n    \"\"\"\n    # Create a claim with items on different dates\n    claim = Claim(\n        claim_id=\"C1\",\n        policy_id=\"P1\",\n        facility_id=\"BV-A01\",\n        items=[\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n            LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10)),\n        ]\n    )\n    \n    # After dedupe_items, both items should be kept (different dates)\n    deduped_items = dedupe_items(claim.items)\n    assert len(deduped_items) == 2, f\"Expected 2 items after dedupe, got {len(deduped_items)}\"\n    \n    # Total cost should be the sum of both items\n    total = total_cost(deduped_items)\n    assert total == Decimal(\"600000\"), f\"Expected 600000, got {total}\"",
+      "rationale": "Caller check that verifies the integration of dedupe_items with the coverage filter in eligibility.py still works correctly.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "======================== FAILURES ===================================\n____________________ test_caller_compute_payout_with_dedupe ____________________\n\n    def test_caller_compute_payout_with_dedupe():\n        \"\"\"Caller: Verify that compute_payout in eligibility.py works correctly with dedupe_items.\n    \n        This test ensures that the integration of dedupe_items with the coverage filter\n        still works correctly after the fix.\n        \"\"\"\n        # Create a claim with items on different dates\n        claim = Claim(\n            claim_id=\"C1\",\n            policy_id=\"P1\",\n            facility_id=\"BV-A01\",\n            items=[\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3)),\n                LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 10)),\n            ]\n        )\n    \n        # After dedupe_items, both items should be kept (different dates)\n        deduped_items = dedupe_items(claim.items)\n>       assert len(deduped_items) == 2, f\"Expected 2 items after dedupe, got {len(deduped_items)}\"\nE       AssertionError: Expected 2 items after dedupe, got 1\nE       assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám', amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fa_check_3.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_with_dedupe - Assertion...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n amount=Decimal('300000'), service_date=datetime.date(2026, 3, 3), quantity=1)])\n\ntest_fa_check_3.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_compute_payout_with_dedupe - Assertion...\n1 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.claims import dedupe_items, LineItem\n\ndef test_preserve_existing_test_case():\n    \"\"\"Preserve: The existing test case from test_claims.py should still pass.\n    \n    This ensures that the fix doesn't break the existing behavior of deduplicating\n    exact duplicates (same code and same date).\n    \"\"\"\n    it = LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))\n    result = dedupe_items([it, LineItem(\"KB01\", \"Khám\", Decimal(\"300000\"), date(2026, 3, 3))])\n    \n    # Should return a list with one item (the first one)\n    assert len(result) == 1\n    assert result[0] == it",
+      "rationale": "Preserve existing behavior where exact duplicates (same code and same date) are correctly deduplicated to a single item, as tested in test_claims.py.",
+      "target": "dedupe_items",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

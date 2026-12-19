@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_is_valid_parenthesization",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_is_valid_parenthesization",
+    "diff": "diff --git a/qbugs/is_valid_parenthesization.py b/qbugs/is_valid_parenthesization.py\nindex a339ac2..580b2a2 100644\n--- a/qbugs/is_valid_parenthesization.py\n+++ b/qbugs/is_valid_parenthesization.py\n@@ -9,7 +9,7 @@ def is_valid_parenthesization(parens):\n             if depth < 0:\n                 return False\n \n-    return True\n+    return depth == 0\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_repro_extra_open_parens():\n    \"\"\"Test case: extra opening parentheses (depth > 0 at end)\n    This should return False but the buggy code returns True.\"\"\"\n    result = is_valid_parenthesization('(((')\n    assert result == False, f\"Expected False for '(((', got {result}\"",
+    "rationale": "I need to provide the diff in my response. Let me write it:\n\n```diff\n--- a/qbugs/is_valid_parenthesization.py\n+++ b/qbugs/is_valid_parenthesization.py\n@@ -9,7 +9,7 @@\n             if depth < 0:\n                 return False\n \n-    return True\n+    return depth == 0\n \n \n \"\"\"\n```\n\nThis is the fix for the bug. The function `is_valid_parenthesization` was returning `True` at the end without checking if `depth == 0`. This caused it to incorrectly return `True` for inputs with unmatched opening parentheses (like `((`). The fix changes `return True` to `return depth == 0` to ensure the function only returns `True` when all parentheses are properly matched.",
+    "attempt": 1,
+    "tokens": 144198,
+    "tool_calls": 28
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_extra_open_parens _________________________\n\n    def test_repro_extra_open_parens():\n        \"\"\"Test case: extra opening parentheses (depth > 0 at end)\n        This should return False but the buggy code returns True.\"\"\"\n        result = is_valid_parenthesization('(((')\n>       assert result == False, f\"Expected False for '(((', got {result}\"\nE       AssertionError: Expected False for '(((', got True\nE       assert True == False\n\ntest_fixassist_agent.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_extra_open_parens - AssertionError...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 408.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_repro_extra_open_parens():\n    \"\"\"Test case: extra opening parentheses (depth > 0 at end)\n    This should return False but the buggy code returns True.\"\"\"\n    result = is_valid_parenthesization('(((')\n    assert result == False, f\"Expected False for '(((', got {result}\"",
+      "rationale": "Reproduces the bug where is_valid_parenthesization returns True for '(((' which has unmatched opening parentheses (depth > 0 at end). The buggy code returns True unconditionally, while the correct fix checks depth == 0.",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________________ test_repro_extra_open_parens _________________________\n\n    def test_repro_extra_open_parens():\n        \"\"\"Test case: extra opening parentheses (depth > 0 at end)\n        This should return False but the buggy code returns True.\"\"\"\n        result = is_valid_parenthesization('(((')\n>       assert result == False, f\"Expected False for '(((', got {result}\"\nE       AssertionError: Expected False for '(((', got True\nE       assert True == False\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_extra_open_parens - AssertionError: Exp...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.56,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_generalize_parentheses_validity():\n    \"\"\"Generalize check: verify the core invariant - parentheses are valid iff\n    depth never goes negative AND depth ends at 0.\"\"\"\n    \n    # Test cases covering various scenarios\n    test_cases = [\n        # (input, expected_result, description)\n        ('', True, \"empty string\"),\n        ('()', True, \"balanced pair\"),\n        ('((()))', True, \"nested balanced\"),\n        ('()()', True, \"multiple balanced pairs\"),\n        ('(()())', True, \"mixed nested\"),\n        (')(', False, \"starts with close\"),\n        (')(', False, \"starts with close\"),\n        ('(()', False, \"extra open at end\"),\n        ('())', False, \"extra close at end\"),\n        ('((()', False, \"multiple extra opens\"),\n        ('))', False, \"multiple extra closes\"),\n        ('(()))', False, \"mismatched\"),\n        ('()(()', False, \"extra open after balanced\"),\n        ('((()))', True, \"deeply nested\"),\n        ('((((()))))', True, \"very deeply nested\"),\n        ('()()()()()', True, \"many balanced pairs\"),\n        ('((((()))))', True, \"balanced with extra nesting\"),\n    ]\n    \n    for parens, expected, desc in test_cases:\n        result = is_valid_parenthesization(parens)\n        assert result == expected, f\"Failed for {desc}: is_valid_parenthesization({parens!r}) = {result}, expected {expected}\"",
+      "rationale": "Generalize check that verifies the core invariant: parentheses are valid iff depth never goes negative AND depth ends at 0. Tests many inputs including empty, balanced, unbalanced (extra opens/closes), and edge cases. This prevents overfit patches that only fix the specific example.",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "_result, description)\n            ('', True, \"empty string\"),\n            ('()', True, \"balanced pair\"),\n            ('((()))', True, \"nested balanced\"),\n            ('()()', True, \"multiple balanced pairs\"),\n            ('(()())', True, \"mixed nested\"),\n            (')(', False, \"starts with close\"),\n            (')(', False, \"starts with close\"),\n            ('(()', False, \"extra open at end\"),\n            ('())', False, \"extra close at end\"),\n            ('((()', False, \"multiple extra opens\"),\n            ('))', False, \"multiple extra closes\"),\n            ('(()))', False, \"mismatched\"),\n            ('()(()', False, \"extra open after balanced\"),\n            ('((()))', True, \"deeply nested\"),\n            ('((((()))))', True, \"very deeply nested\"),\n            ('()()()()()', True, \"many balanced pairs\"),\n            ('((((()))))', True, \"balanced with extra nesting\"),\n        ]\n    \n        for parens, expected, desc in test_cases:\n            result = is_valid_parenthesization(parens)\n>           assert result == expected, f\"Failed for {desc}: is_valid_parenthesization({parens!r}) = {result}, expected {expected}\"\nE           AssertionError: Failed for extra open at end: is_valid_parenthesization('(()') = True, expected False\nE           assert True == False\n\ntest_fa_check_1.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_parentheses_validity - AssertionEr...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_preserve_balanced_parens():\n    \"\"\"Preserve check: verify that balanced parentheses still return True.\"\"\"\n    # These are all valid balanced parentheses that should return True\n    assert is_valid_parenthesization('()') == True\n    assert is_valid_parenthesization('()()') == True\n    assert is_valid_parenthesization('(()())') == True\n    assert is_valid_parenthesization('((()))') == True\n    assert is_valid_parenthesization('((()()))()') == True\n    assert is_valid_parenthesization('') == True\n    assert is_valid_parenthesization('((((()))))') == True",
+      "rationale": "Preserve check to ensure the fix doesn't break existing correct behavior for balanced parentheses. All these inputs should return True.",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.is_valid_parenthesization import is_valid_parenthesization\n\ndef test_caller_usage():\n    \"\"\"Caller check: verify the function works when called from external code.\"\"\"\n    # Simulate how the function might be used in other modules\n    result1 = is_valid_parenthesization('()')\n    result2 = is_valid_parenthesization('((()))')\n    result3 = is_valid_parenthesization(')(')\n    \n    assert result1 == True\n    assert result2 == True\n    assert result3 == False\n    \n    # Verify return type is boolean\n    assert isinstance(result1, bool)\n    assert isinstance(result2, bool)\n    assert isinstance(result3, bool)",
+      "rationale": "Caller check to ensure the function works correctly when called from external code. Verifies both correct behavior and return type.",
+      "target": "is_valid_parenthesization",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

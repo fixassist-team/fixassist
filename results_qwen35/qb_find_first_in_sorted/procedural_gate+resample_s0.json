@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_find_first_in_sorted",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_first_in_sorted",
+    "diff": "diff --git a/qbugs/find_first_in_sorted.py b/qbugs/find_first_in_sorted.py\nindex a131a02..09f631e 100644\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -1,6 +1,6 @@\n def find_first_in_sorted(arr, x):\n     lo = 0\n-    hi = len(arr)\n+    hi = len(arr) - 1\n \n     while lo <= hi:\n         mid = (lo + hi) // 2\n",
+    "test_code": "import pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_find_first_in_sorted_duplicate_values():\n    \"\"\"\n    Test case based on the description:\n    Input: arr: [3, 4, 5, 5, 5, 5, 6], x: 5\n    Expected Output: 2 (lowest index)\n    Current behavior on buggy code: Returns -1 due to loop termination condition lo <= hi.\n    \"\"\"\n    arr = [3, 4, 5, 5, 5, 5, 6]\n    x = 5\n    \n    result = find_first_in_sorted(arr, x)\n    \n    # Assert the correct lowest index\n    assert result == 2, f\"Expected 2, but got {result}. The function failed to find the first occurrence of {x}.\"\n\ndef test_find_first_in_sorted_not_found():\n    \"\"\"Test case where x is not in arr to ensure -1 is returned correctly.\"\"\"\n    arr = [1, 2, 3]\n    x = 4\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == -1\n\ndef test_find_first_in_sorted_single_element():\n    \"\"\"Test case with single element.\"\"\"\n    arr = [10]\n    x = 10\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == 0\n\ndef test_find_first_in_sorted_first_occurrence_only():\n    \"\"\"Test case where x appears only once.\"\"\"\n    arr = [1, 2, 3, 4, 5]\n    x = 3\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == 2\n",
+    "rationale": "### Phân tích ngắn\nHàm `find_first_in_sorted` sử dụng thuật toán tìm kiếm nhị phân với điều kiện dừng `lo <= hi`. Khi `x` tồn tại nhưng không phải ở vị trí đầu tiên (ví dụ: `[3, 4, 5, 5, 5]`, tìm `5`), giá trị `mid` sẽ chỉ về vị trí đầu tiên của `5` trong nhánh `x <= arr[mid]` (do `hi = mid`). Tuy nhiên, do vòng lặp chạy với điều kiện `lo <= hi`, khi `lo` vượt quá `hi` (ví dụ `lo=4, hi=3`), vòng lặp kết thúc mà không kiểm tra lại xem `arr[hi]` có bằng `x` không, dẫn đến trả về `-1` thay vì chỉ số thực tế.\n\n```python\nimport pytest\nfrom qbugs.find_first_in_sorted import find_first_in_sorted\n\ndef test_find_first_in_sorted_duplicate_values():\n    \"\"\"\n    Test case based on the description:\n    Input: arr: [3, 4, 5, 5, 5, 5, 6], x: 5\n    Expected Output: 2 (lowest index)\n    Current behavior on buggy code: Returns -1 due to loop termination condition lo <= hi.\n    \"\"\"\n    arr = [3, 4, 5, 5, 5, 5, 6]\n    x = 5\n    \n    result = find_first_in_sorted(arr, x)\n    \n    # Assert the correct lowest index\n    assert result == 2, f\"Expected 2, but got {result}. The function failed to find the first occurrence of {x}.\"\n\ndef test_find_first_in_sorted_not_found():\n    \"\"\"Test case where x is not in arr to ensure -1 is returned correctly.\"\"\"\n    arr = [1, 2, 3]\n    x = 4\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == -1\n\ndef test_find_first_in_sorted_single_element():\n    \"\"\"Test case with single element.\"\"\"\n    arr = [10]\n    x = 10\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == 0\n\ndef test_find_first_in_sorted_first_occurrence_only():\n    \"\"\"Test case where x appears only once.\"\"\"\n    arr = [1, 2, 3, 4, 5]\n    x = 3\n    \n    result = find_first_in_sorted(arr, x)\n    assert result == 2\n```\n\n```diff\n--- a/qbugs/find_first_in_sorted.py\n+++ b/qbugs/find_first_in_sorted.py\n@@ -1,13 +1,13 @@\n def find_first_in_sorted(arr, x):\n     lo = 0\n-    hi = len(arr)\n+    hi = len(arr) - 1\n \n     while lo <= hi:\n         mid = (lo + hi) // 2\n \n         if x",
+    "attempt": 2,
+    "tokens": 4152,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.69,
+        "log_tail": ".F..                                                                     [100%]\n=================================== FAILURES ===================================\n_____________________ test_find_first_in_sorted_not_found ______________________\n\n    def test_find_first_in_sorted_not_found():\n        \"\"\"Test case where x is not in arr to ensure -1 is returned correctly.\"\"\"\n        arr = [1, 2, 3]\n        x = 4\n    \n>       result = find_first_in_sorted(arr, x)\n\ntest_fixassist_agent.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\narr = [1, 2, 3], x = 4\n\n    def find_first_in_sorted(arr, x):\n        lo = 0\n        hi = len(arr)\n    \n        while lo <= hi:\n            mid = (lo + hi) // 2\n    \n>           if x == arr[mid] and (mid == 0 or x != arr[mid - 1]):\nE           IndexError: list index out of range\n\nqbugs/find_first_in_sorted.py:8: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_first_in_sorted_not_found - IndexEr...\n1 failed, 3 passed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": "....                                                                     [100%]\n4 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 153.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

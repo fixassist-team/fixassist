@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_shunting_yard",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_shunting_yard",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Looking at the code, I can see the bug. The shunting yard algorithm for left-associative operators should pop from the stack when the current operator has precedence **less than or equal to** the stack top operator. However, the current code has the comparison in the wrong direction.\n\nThe issue is on line 16:\n```python\nwhile opstack and precedence[token] <= precedence[opstack[-1]]:\n```\n\nThis condition checks if the current operator's precedence is less than or equal to the stack top's precedence. But for the algorithm to work correctly, we need to pop when the stack top's precedence is **less than or equal to** the current operator's precedence.\n\nWait, let me reconsider. Actually, looking at the standard algorithm more carefully:\n\nFor left-associative operators, we should pop from the stack while the stack is not empty AND the precedence of the operator at the top of the stack is **less than or equal to** the precedence of the current operator.\n\nSo the condition should be:\n```python\nwhile opstack and precedence[opstack[-1]] <= precedence[token]:\n```\n\nLet me verify this with the examples:\n\nExpression: `34 - 12 / 5`\n- Expected: `[34, 12, 5, '/', '-']`\n\nWith `precedence[opstack[-1]] <= precedence[token]`:\n1. token=34: rpntokens = [34]\n2. token='-': opstack = ['-']\n3. token=12: rpntokens = [34, 12]\n4. token='/': precedence['-'] (1) <= precedence['/'] (2) is True, pop '-' → rpntokens = [34, 12, '-'], opstack = []\n   Then push '/' → opstack = ['/']\n5. token=5: rpntokens = [34, 12, '-', 5]\n6. End: pop '/' → rpntokens = [34, 12, '-', 5, '/']\n\nThis gives `[34, 12, '-', 5, '/']` but expected is `[34, 12, 5, '/', '-']`. So this is wrong.\n\nLet me try the opposite: `precedence[opstack[-1]] >= precedence[token]`:\n- precedence['-'] (1) >= precedence['/'] (2) is False, don't pop. Push '/'.\n- opstack = ['-', '/']\n- token=5: rpntokens = [34, 12, 5]\n- End: pop '/' then '-' → rpntokens = [34, 12, 5, '/', '-']\n\nThis matches! So the condition should be `>=`.\n\nBut wait, that doesn't make ",
+    "attempt": 3,
+    "tokens": 323042,
+    "tool_calls": 7
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 491.4,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

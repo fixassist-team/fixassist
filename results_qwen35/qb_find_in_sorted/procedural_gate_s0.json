@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_find_in_sorted",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_find_in_sorted",
+    "diff": "diff --git a/qbugs/find_in_sorted.py b/qbugs/find_in_sorted.py\nindex 223e209..8f3cb45 100644\n--- a/qbugs/find_in_sorted.py\n+++ b/qbugs/find_in_sorted.py\n@@ -10,7 +10,7 @@ def find_in_sorted(arr, x):\n         else:\n             return mid\n \n-    return binsearch(0, len(arr))\n+    return binsearch(0, len(arr) - 1)\n \n \n \n",
+    "test_code": "import pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_find_in_sorted_bug():\n    \"\"\"Test case based on the bug description: binary search fails on specific inputs due to incorrect base case and recursion logic.\"\"\"\n    # Test case 1: Empty list\n    assert find_in_sorted([], 5) == -1\n\n    # Test case 2: Single element, found\n    assert find_in_sorted([5], 5) == 0\n\n    # Test case 3: Single element, not found\n    assert find_in_sorted([5], 3) == -1\n\n    # Test case 4: Two elements, found\n    assert find_in_sorted([3, 5], 5) == 1\n\n    # Test case 5: Two elements, not found\n    assert find_in_sorted([3, 5], 4) == -1\n\n    # Test case 6: List with duplicates, found (should return index 3 based on example logic if correct, but let's check general correctness first)\n    # The example in docstring expects 3 for [3, 4, 5, 5, 5, 5, 6] finding 5.\n    # Let's test a simpler case that exposes the base case bug: [1, 2, 3] finding 2.\n    assert find_in_sorted([1, 2, 3], 2) == 1\n\n    # Test case 7: The specific pattern where start == end logic fails.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0. Correct.\n    # If arr = [10, 20], x = 15.\n    # binsearch(0, 2) -> mid=1. x < arr[1] -> binsearch(0, 1).\n    #   binsearch(0, 1) -> mid=0. x > arr[0] -> binsearch(0, 1).\n    #   binsearch(0, 1) -> mid=0. x > arr[0] -> binsearch(0, 1).\n    #   Infinite recursion!\n    # Let's test this specific infinite recursion case.\n    with pytest.raises(RecursionError):\n        find_in_sorted([10, 20], 15)\n\n    # Test case 8: Another case where start == end returns -1 incorrectly.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0.\n    # Wait, the base case is `if start == end: return -1`.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0. Correct.\n    # What if arr = [10], x = 5?\n    # binsearch(0, 1) -> mid=0. x < arr[0] -> binsearch(0, 0).\n    # binsearch(0, 0) -> start==end -> returns -1. Correct.\n    # What if arr = [10], x = 15?\n    # binsearch(0, 1) -> mid=0. x > arr[0] -> binsearch(0, 1).\n    # Infinite recursion.\n\n    # Test case 9: List with 3 elements, middle found.\n    assert find_in_sorted([1, 2, 3], 2) == 1\n",
+    "rationale": "```python\nimport pytest\nfrom qbugs.find_in_sorted import find_in_sorted\n\ndef test_find_in_sorted_bug():\n    \"\"\"Test case based on the bug description: binary search fails on specific inputs due to incorrect base case and recursion logic.\"\"\"\n    # Test case 1: Empty list\n    assert find_in_sorted([], 5) == -1\n\n    # Test case 2: Single element, found\n    assert find_in_sorted([5], 5) == 0\n\n    # Test case 3: Single element, not found\n    assert find_in_sorted([5], 3) == -1\n\n    # Test case 4: Two elements, found\n    assert find_in_sorted([3, 5], 5) == 1\n\n    # Test case 5: Two elements, not found\n    assert find_in_sorted([3, 5], 4) == -1\n\n    # Test case 6: List with duplicates, found (should return index 3 based on example logic if correct, but let's check general correctness first)\n    # The example in docstring expects 3 for [3, 4, 5, 5, 5, 5, 6] finding 5.\n    # Let's test a simpler case that exposes the base case bug: [1, 2, 3] finding 2.\n    assert find_in_sorted([1, 2, 3], 2) == 1\n\n    # Test case 7: The specific pattern where start == end logic fails.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0. Correct.\n    # If arr = [10, 20], x = 15.\n    # binsearch(0, 2) -> mid=1. x < arr[1] -> binsearch(0, 1).\n    #   binsearch(0, 1) -> mid=0. x > arr[0] -> binsearch(0, 1).\n    #   binsearch(0, 1) -> mid=0. x > arr[0] -> binsearch(0, 1).\n    #   Infinite recursion!\n    # Let's test this specific infinite recursion case.\n    with pytest.raises(RecursionError):\n        find_in_sorted([10, 20], 15)\n\n    # Test case 8: Another case where start == end returns -1 incorrectly.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0.\n    # Wait, the base case is `if start == end: return -1`.\n    # If arr = [10], x = 10.\n    # binsearch(0, 1) -> mid=0. x==arr[0] -> returns 0. Correct.\n    # What if arr = [10], x = 5?\n    # binsearch(0, 1) -> mid=0. x < arr[0] -> binsearch(0, 0).\n    # binsearch(0, 0) -> start==e",
+    "attempt": 1,
+    "tokens": 2124,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.66,
+        "log_tail": "================================== FAILURES ===================================\n___________________________ test_find_in_sorted_bug ____________________________\n\n    def test_find_in_sorted_bug():\n        \"\"\"Test case based on the bug description: binary search fails on specific inputs due to incorrect base case and recursion logic.\"\"\"\n        # Test case 1: Empty list\n        assert find_in_sorted([], 5) == -1\n    \n        # Test case 2: Single element, found\n        assert find_in_sorted([5], 5) == 0\n    \n        # Test case 3: Single element, not found\n        assert find_in_sorted([5], 3) == -1\n    \n        # Test case 4: Two elements, found\n        assert find_in_sorted([3, 5], 5) == 1\n    \n        # Test case 5: Two elements, not found\n>       assert find_in_sorted([3, 5], 4) == -1\n\ntest_fixassist_agent.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr))\nqbugs/find_in_sorted.py:7: in binsearch\n    return binsearch(start, mid)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nqbugs/find_in_sorted.py:9: in binsearch\n    return binsearch(mid, end)\nE   RecursionError: maximum recursion depth exceeded in comparison\n!!! Recursion detected (same locals & position)\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_in_sorted_bug - RecursionError: max...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_find_in_sorted_bug ____________________________\n\n    def test_find_in_sorted_bug():\n        \"\"\"Test case based on the bug description: binary search fails on specific inputs due to incorrect base case and recursion logic.\"\"\"\n        # Test case 1: Empty list\n>       assert find_in_sorted([], 5) == -1\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr) - 1)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nstart = 0, end = -1\n\n    def binsearch(start, end):\n        if start == end:\n            return -1\n        mid = start + (end - start) // 2\n>       if x < arr[mid]:\nE       IndexError: list index out of range\n\nqbugs/find_in_sorted.py:6: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_in_sorted_bug - IndexError: list in...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\necursion logic.\"\"\"\n        # Test case 1: Empty list\n>       assert find_in_sorted([], 5) == -1\n\ntest_fixassist_agent.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nqbugs/find_in_sorted.py:13: in find_in_sorted\n    return binsearch(0, len(arr) - 1)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nstart = 0, end = -1\n\n    def binsearch(start, end):\n        if start == end:\n            return -1\n        mid = start + (end - start) // 2\n>       if x < arr[mid]:\nE       IndexError: list index out of range\n\nqbugs/find_in_sorted.py:6: IndexError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_find_in_sorted_bug - IndexError: list in...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 20.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

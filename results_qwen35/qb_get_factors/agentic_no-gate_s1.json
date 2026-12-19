@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_get_factors",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_get_factors",
+    "diff": "diff --git a/qbugs/get_factors.py b/qbugs/get_factors.py\nindex 882bacb..0e25598 100644\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -3,11 +3,16 @@ def get_factors(n):\n     if n == 1:\n         return []\n \n+    factors = []\n     for i in range(2, int(n ** 0.5) + 1):\n-        if n % i == 0:\n-            return [i] + get_factors(n // i)\n+        while n % i == 0:\n+            factors.append(i)\n+            n = n // i\n \n-    return []\n+    if n > 1:\n+        factors.append(n)\n+\n+    return factors\n \n \n \"\"\"\n",
+    "test_code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.get_factors import get_factors\n\ndef test_repro_bug():\n    \"\"\"Repro check: get_factors(100) should return [2, 2, 5, 5] but original returns [2, 2, 5]\"\"\"\n    result = get_factors(100)\n    assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -1,11 +1,13 @@\n \n def get_factors(n):\n-    if n == 1:\n-        return []\n-\n-    for i in range(2, int(n ** 0.5) + 1):\n-        if n % i == 0:\n-            return [i] + get_factors(n // i)\n-\n-    return []\n+    if n == 1:\n+        return []\n+\n+    factors = []\n+    for i in range(2, int(n ** 0.5) + 1):\n+        while n % i == 0:\n+            factors.append(i)\n+            n = n // i\n+\n+    if n > 1:\n+        factors.append(n)\n+\n+    return factors\n```",
+    "attempt": 1,
+    "tokens": 186196,
+    "tool_calls": 36
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 348.2,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.get_factors import get_factors\n\ndef test_repro_bug():\n    \"\"\"Repro check: get_factors(100) should return [2, 2, 5, 5] but original returns [2, 2, 5]\"\"\"\n    result = get_factors(100)\n    assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"",
+      "rationale": "The bug is that get_factors only returns the first factor found when recursively calling itself, missing subsequent factors. For n=100, the original returns [2, 2, 5] instead of the correct [2, 2, 5, 5].",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Repro check: get_factors(100) should return [2, 2, 5, 5] but original returns [2, 2, 5]\"\"\"\n        result = get_factors(100)\n>       assert result == [2, 2, 5, 5], f\"Expected [2, 2, 5, 5] but got {result}\"\nE       AssertionError: Expected [2, 2, 5, 5] but got [2, 2, 5]\nE       assert [2, 2, 5] == [2, 2, 5, 5]\nE         \nE         Right contains one more item: 5\nE         Use -v to get more diff\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected [2, 2, 5...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.get_factors import get_factors\n\ndef correct_prime_factors(n):\n    \"\"\"Reference implementation: compute correct prime factors\"\"\"\n    if n == 1:\n        return []\n    factors = []\n    d = 2\n    while d * d <= n:\n        while n % d == 0:\n            factors.append(d)\n            n //= d\n        d += 1\n    if n > 1:\n        factors.append(n)\n    return factors\n\ndef test_generalize_property():\n    \"\"\"Generalize check: verify get_factors returns correct prime factors for many inputs\"\"\"\n    test_cases = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 36, 49, 50, 100, 101, 121, 144, 169, 200, 256, 360]\n    for n in test_cases:\n        result = get_factors(n)\n        expected = correct_prime_factors(n)\n        assert result == expected, f\"get_factors({n}) = {result}, expected {expected}\"",
+      "rationale": "Generalize check: verifies get_factors returns correct prime factors for many inputs using a differential oracle. This prevents overfitting patches that only fix specific cases.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_generalize_property ___________________________\n\n    def test_generalize_property():\n        \"\"\"Generalize check: verify get_factors returns correct prime factors for many inputs\"\"\"\n        test_cases = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 36, 49, 50, 100, 101, 121, 144, 169, 200, 256, 360]\n        for n in test_cases:\n            result = get_factors(n)\n            expected = correct_prime_factors(n)\n>           assert result == expected, f\"get_factors({n}) = {result}, expected {expected}\"\nE           AssertionError: get_factors(2) = [], expected [2]\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - AssertionError: get_fac...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '/testbed')\nfrom qbugs.get_factors import get_factors\n\ndef test_preserve_n1():\n    \"\"\"Preserve check: n=1 should return [] (this is correct in both original and patched code)\"\"\"\n    assert get_factors(1) == []",
+      "rationale": "Preserve check: n=1 is an edge case that should return [] in both the original and patched code. This ensures the fix doesn't break existing correct behavior.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

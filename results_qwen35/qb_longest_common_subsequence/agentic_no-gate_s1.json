@@ -1,0 +1,124 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..ad0ced2 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,7 +3,7 @@ def longest_common_subsequence(a, b):\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n",
+    "test_code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: When a[0] == b[0], the original code only advances a[1:], not b[1:].\n    This causes incorrect results when there are subsequent matching characters.\n    \n    Example: a=\"aa\", b=\"a\"\n    - Correct LCS: \"a\" (can't be longer than the shorter string)\n    - Buggy behavior: When 'a' matches, it recurses with a=\"a\", b=\"a\"\n      Then 'a' matches 'a'[0]='a', recurses with a=\"\", b=\"a\"\n      Returns \"a\"\n      So: 'a' + 'a' = \"aa\" - WRONG!\n    \"\"\"\n    assert longest_common_subsequence(\"aa\", \"a\") == \"a\", f\"Expected 'a', got '{longest_common_subsequence('aa', 'a')}'\"",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,7 +3,7 @@ def longest_common_subsequence(a, b):\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return a[0] + longest_common_subsequence(a[1:], b[1:])\n \n     else:\n         return max(\n```",
+    "attempt": 1,
+    "tokens": 173023,
+    "tool_calls": 31
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 126.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro_bug():\n    \"\"\"\n    Bug: When a[0] == b[0], the original code only advances a[1:], not b[1:].\n    This causes incorrect results when there are subsequent matching characters.\n    \n    Example: a=\"aa\", b=\"a\"\n    - Correct LCS: \"a\" (can't be longer than the shorter string)\n    - Buggy behavior: When 'a' matches, it recurses with a=\"a\", b=\"a\"\n      Then 'a' matches 'a'[0]='a', recurses with a=\"\", b=\"a\"\n      Returns \"a\"\n      So: 'a' + 'a' = \"aa\" - WRONG!\n    \"\"\"\n    assert longest_common_subsequence(\"aa\", \"a\") == \"a\", f\"Expected 'a', got '{longest_common_subsequence('aa', 'a')}'\"",
+      "rationale": "Reproduces the bug where LCS returns a string longer than the shorter input when characters match at the start. The original code only advances string a when characters match, not string b, causing incorrect results.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"\n        Bug: When a[0] == b[0], the original code only advances a[1:], not b[1:].\n        This causes incorrect results when there are subsequent matching characters.\n    \n        Example: a=\"aa\", b=\"a\"\n        - Correct LCS: \"a\" (can't be longer than the shorter string)\n        - Buggy behavior: When 'a' matches, it recurses with a=\"a\", b=\"a\"\n          Then 'a' matches 'a'[0]='a', recurses with a=\"\", b=\"a\"\n          Returns \"a\"\n          So: 'a' + 'a' = \"aa\" - WRONG!\n        \"\"\"\n>       assert longest_common_subsequence(\"aa\", \"a\") == \"a\", f\"Expected 'a', got '{longest_common_subsequence('aa', 'a')}'\"\nE       AssertionError: Expected 'a', got 'aa'\nE       assert 'aa' == 'a'\nE         \nE         - a\nE         + aa\n\ntest_fa_check_0.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 'a', got...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef is_subsequence(sub, super_str):\n    \"\"\"Check if sub is a subsequence of super_str.\"\"\"\n    it = iter(super_str)\n    return all(c in it for c in sub)\n\ndef test_generalize_property():\n    \"\"\"\n    Property: The LCS result must be a subsequence of both input strings.\n    This is a fundamental invariant that any correct LCS implementation must satisfy.\n    \"\"\"\n    test_cases = [\n        (\"\", \"\"),\n        (\"a\", \"\"),\n        (\"\", \"a\"),\n        (\"a\", \"a\"),\n        (\"aa\", \"a\"),\n        (\"a\", \"aa\"),\n        (\"ab\", \"ac\"),\n        (\"abc\", \"abd\"),\n        (\"abc\", \"abc\"),\n        (\"abc\", \"def\"),\n        (\"aaa\", \"aa\"),\n        (\"aa\", \"aaa\"),\n        (\"abab\", \"abba\"),\n        (\"hello\", \"world\"),\n        (\"\", \"hello\"),\n        (\"hello\", \"\"),\n        (\"abcde\", \"edcba\"),\n        (\"aaaaa\", \"aa\"),\n        (\"aa\", \"aaaaa\"),\n    ]\n    \n    for a, b in test_cases:\n        result = longest_common_subsequence(a, b)\n        assert is_subsequence(result, a), f\"Result '{result}' is not a subsequence of '{a}'\"\n        assert is_subsequence(result, b), f\"Result '{result}' is not a subsequence of '{b}'\"\n        assert len(result) <= len(a), f\"Result length {len(result)} exceeds input length {len(a)}\"\n        assert len(result) <= len(b), f\"Result length {len(result)} exceeds input length {len(b)}\"",
+      "rationale": "Verifies that the LCS result is always a valid subsequence of both input strings. This is a core invariant that separates correct from buggy implementations. The buggy code can return strings longer than the shorter input.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "___________________ test_generalize_property ___________________________\n\n    def test_generalize_property():\n        \"\"\"\n        Property: The LCS result must be a subsequence of both input strings.\n        This is a fundamental invariant that any correct LCS implementation must satisfy.\n        \"\"\"\n        test_cases = [\n            (\"\", \"\"),\n            (\"a\", \"\"),\n            (\"\", \"a\"),\n            (\"a\", \"a\"),\n            (\"aa\", \"a\"),\n            (\"a\", \"aa\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"abd\"),\n            (\"abc\", \"abc\"),\n            (\"abc\", \"def\"),\n            (\"aaa\", \"aa\"),\n            (\"aa\", \"aaa\"),\n            (\"abab\", \"abba\"),\n            (\"hello\", \"world\"),\n            (\"\", \"hello\"),\n            (\"hello\", \"\"),\n            (\"abcde\", \"edcba\"),\n            (\"aaaaa\", \"aa\"),\n            (\"aa\", \"aaaaa\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            assert is_subsequence(result, a), f\"Result '{result}' is not a subsequence of '{a}'\"\n>           assert is_subsequence(result, b), f\"Result '{result}' is not a subsequence of '{b}'\"\nE           AssertionError: Result 'aa' is not a subsequence of 'a'\nE           assert False\nE            +  where False = is_subsequence('aa', 'a')\n\ntest_fa_check_1.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - AssertionError: Result ...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_normal_cases():\n    \"\"\"\n    Preserve: Normal cases where the bug doesn't manifest should still work correctly.\n    \"\"\"\n    # Standard test cases from the docstring\n    assert longest_common_subsequence('headache', 'pentadactyl') == 'eadac'\n    \n    # Other standard cases\n    assert longest_common_subsequence('abc', 'abc') == 'abc'\n    assert longest_common_subsequence('abc', 'def') == ''\n    assert longest_common_subsequence('abc', 'axbc') == 'abc'\n    assert longest_common_subsequence('axbc', 'abc') == 'abc'\n    assert longest_common_subsequence('ab', 'ba') == 'a' or longest_common_subsequence('ab', 'ba') == 'b'\n    assert longest_common_subsequence('ab', 'ab') == 'ab'\n    assert longest_common_subsequence('a', 'a') == 'a'\n    assert longest_common_subsequence('a', 'b') == ''\n    assert longest_common_subsequence('', 'abc') == ''\n    assert longest_common_subsequence('abc', '') == ''",
+      "rationale": "Preserves existing correct behavior for normal inputs. The bug only manifests when there are multiple consecutive matching characters and the strings have different lengths.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.02s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_caller_recursive_behavior():\n    \"\"\"\n    Caller: Verify that the recursive calls within the function work correctly.\n    The function calls itself recursively, and the behavior should be consistent.\n    \"\"\"\n    # Test that recursive calls produce consistent results\n    # When we have overlapping patterns, the recursion should handle them correctly\n    \n    # Test case where recursion happens multiple times\n    assert longest_common_subsequence(\"abc\", \"abc\") == \"abc\"\n    assert longest_common_subsequence(\"ab\", \"ab\") == \"ab\"\n    assert longest_common_subsequence(\"a\", \"a\") == \"a\"\n    \n    # Test that the function handles nested recursion correctly\n    # This tests the internal caller behavior\n    result1 = longest_common_subsequence(\"abcde\", \"abcde\")\n    result2 = longest_common_subsequence(\"abcde\", \"abcde\")\n    assert result1 == result2, \"Recursive calls should produce consistent results\"\n    \n    # Test with various lengths\n    for length in range(1, 6):\n        s = \"a\" * length\n        assert longest_common_subsequence(s, s) == s, f\"Failed for length {length}\"",
+      "rationale": "Verifies that the recursive calls within the function work correctly. The function calls itself recursively, and the behavior should be consistent across multiple invocations.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_edge_cases():\n    \"\"\"\n    Preserve: Edge cases with empty strings and boundary conditions should work correctly.\n    Note: Excludes the buggy case (aa, a) which is specifically what the bug fixes.\n    \"\"\"\n    # Empty string cases\n    assert longest_common_subsequence(\"\", \"\") == \"\"\n    assert longest_common_subsequence(\"\", \"abc\") == \"\"\n    assert longest_common_subsequence(\"abc\", \"\") == \"\"\n    \n    # Single character cases\n    assert longest_common_subsequence(\"a\", \"a\") == \"a\"\n    assert longest_common_subsequence(\"a\", \"b\") == \"\"\n    assert longest_common_subsequence(\"a\", \"aa\") == \"a\"\n    \n    # Boundary: one string is prefix of another\n    assert longest_common_subsequence(\"abc\", \"abcd\") == \"abc\"\n    assert longest_common_subsequence(\"abcd\", \"abc\") == \"abc\"\n    \n    # Boundary: one string is suffix of another\n    assert longest_common_subsequence(\"xabc\", \"abc\") == \"abc\"\n    assert longest_common_subsequence(\"abc\", \"xabc\") == \"abc\"\n    \n    # Other edge cases\n    assert longest_common_subsequence(\"ab\", \"ab\") == \"ab\"\n    assert longest_common_subsequence(\"ab\", \"ba\") == \"a\" or longest_common_subsequence(\"ab\", \"ba\") == \"b\"",
+      "rationale": "Preserves existing correct behavior for edge cases with empty strings, single characters, and boundary conditions. Excludes the specific buggy case (aa, a) which the patch fixes.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_28",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_28",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex d39f313a4..5f0222ebe 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -396,7 +396,12 @@ def _htmlentity_transform(entity):\n             numstr = '0%s' % numstr\n         else:\n             base = 10\n-        return compat_chr(int(numstr, base))\n+        # Handle very large numbers that cannot be converted to int (e.g., > 2^31-1)\n+        # In such cases, return the literal entity string instead of crashing\n+        try:\n+            return compat_chr(int(numstr, base))\n+        except (ValueError, OverflowError):\n+            return ('&%s;' % entity)\n \n     # Unknown entity in name, return its literal representation\n     return ('&%s;' % entity)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_large_entity():\n    \"\"\"Test that unescapeHTML handles very large numeric entities without crashing.\n    \n    Mô tả lỗi: unescapeHTML bị crash (ValueError) với entity số quá lớn như '&#2013266066;'.\n    Lỗi xảy ra do hàm _htmlentity_transform cố gắng chuyển đổi số lớn thành ký tự bằng int(numstr, base),\n    nhưng Python không cho phép chuyển đổi số thập phân quá lớn (trên giới hạn của signed int 64-bit)\n    thành ký tự ASCII.\n    \"\"\"\n    # Trường hợp từ mô tả lỗi: entity số quá lớn\n    input_str = '&#2013266066;'\n    expected_output = '&#2013266066;'  # Lẽ ra giữ nguyên chuỗi\n    \n    result = unescapeHTML(input_str)\n    \n    # Kiểm tra: Không được ném ValueError, và phải trả về chuỗi nguyên vẹn\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n    assert isinstance(result, str)\n\ndef test_unescapeHTML_normal_entities():\n    \"\"\"Test that normal entities still work correctly after the fix.\"\"\"\n    test_cases = [\n        ('&lt;', '<'),\n        ('&amp;', '&'),\n        ('&#60;', '<'),\n        ('&#x3c;', '<'),\n        ('&#1235;', 'é'),  # 1235 = 0x4D = é\n    ]\n    \n    for input_str, expected in test_cases:\n        result = unescapeHTML(input_str)\n        assert result == expected, f\"For '{input_str}', expected '{expected}', got '{result}'\"\n\ndef test_unescapeHTML_mixed_entities():\n    \"\"\"Test mixed normal and large entities.\"\"\"\n    input_str = 'Hello &#1235; World &#2013266066;!'\n    expected_output = 'Hello é World &#2013266066;!'\n    \n    result = unescapeHTML(input_str)\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import unescapeHTML\n\ndef test_unescapeHTML_large_entity():\n    \"\"\"Test that unescapeHTML handles very large numeric entities without crashing.\n    \n    Mô tả lỗi: unescapeHTML bị crash (ValueError) với entity số quá lớn như '&#2013266066;'.\n    Lỗi xảy ra do hàm _htmlentity_transform cố gắng chuyển đổi số lớn thành ký tự bằng int(numstr, base),\n    nhưng Python không cho phép chuyển đổi số thập phân quá lớn (trên giới hạn của signed int 64-bit)\n    thành ký tự ASCII.\n    \"\"\"\n    # Trường hợp từ mô tả lỗi: entity số quá lớn\n    input_str = '&#2013266066;'\n    expected_output = '&#2013266066;'  # Lẽ ra giữ nguyên chuỗi\n    \n    result = unescapeHTML(input_str)\n    \n    # Kiểm tra: Không được ném ValueError, và phải trả về chuỗi nguyên vẹn\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n    assert isinstance(result, str)\n\ndef test_unescapeHTML_normal_entities():\n    \"\"\"Test that normal entities still work correctly after the fix.\"\"\"\n    test_cases = [\n        ('&lt;', '<'),\n        ('&amp;', '&'),\n        ('&#60;', '<'),\n        ('&#x3c;', '<'),\n        ('&#1235;', 'é'),  # 1235 = 0x4D = é\n    ]\n    \n    for input_str, expected in test_cases:\n        result = unescapeHTML(input_str)\n        assert result == expected, f\"For '{input_str}', expected '{expected}', got '{result}'\"\n\ndef test_unescapeHTML_mixed_entities():\n    \"\"\"Test mixed normal and large entities.\"\"\"\n    input_str = 'Hello &#1235; World &#2013266066;!'\n    expected_output = 'Hello é World &#2013266066;!'\n    \n    result = unescapeHTML(input_str)\n    assert result == expected_output, f\"Expected '{expected_output}', got '{result}'\"\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -381,12 +381,17 @@ def _htmlentity_transform(entity):\n     # Known non-numeric HTML entity\n     if entity in compat_html_entities.name2codepoint:\n         return",
+    "attempt": 1,
+    "tokens": 24093,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 19.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

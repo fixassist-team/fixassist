@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_3",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_3",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see that `compat_html_entities_html5` contains entries with and without semicolons. The issue is that the regex `r'&([^;]+;)'` will match `&a&quot;` because `\"` is not `;`.\n\nThe fix should be to make the regex more precise. The current regex `r'&([^;]+;)'` matches:\n- `&` followed by\n- one or more characters that are not `;`\n- followed by `;`\n\nBut this is wrong because it can match across entity boundaries. For example, `&a&quot;` should be treated as `&a` (not an entity) followed by `&quot;` (a valid entity).\n\nThe correct regex should match entities that are properly terminated with `;`. The issue is that `&a&quot;` has `&a` which is not a valid entity, and `&quot;` which is a valid entity.\n\nLet me think about this more carefully. The regex `r'&([^;]+;)'` will match:\n- `&a&quot;` - because `a&quot` is not `;`, so it matches `&a&quot;`\n\nBut what we want is to match only valid entities. The problem is that the current implementation tries to match any sequence of non-`;` characters followed by `;`, but this can span across multiple entities.\n\nOne solution is to use a more careful regex that ensures we don't match across entity boundaries. We could:\n1. Match `&` followed by a valid entity name (with or without semicolon)\n2. Or, match `&` followed by a sequence that ends with `;` but doesn't span across entity boundaries\n\nActually, looking at the regex more carefully: `r'&([^;]+;)'` - this matches `&` followed by one or more non-`;` characters, followed by `;`. The issue is that `[^;]+` is greedy and will match as many characters as possible, including across entity boundaries.\n\nThe fix should be to make the regex non-greedy or to ensure we don't match across entity boundaries. One approach is to use `r'&([^;]*?;)'` (non-greedy), but that might not work either because it would still match `&a&quot;` as `&a&quot;`.\n\nActually, the real issue is that the regex should match entities that are properly delimited. The pattern `&[^;]*;` will match `&a&quot;` because `a&quot` ",
+    "attempt": 1,
+    "tokens": 137906,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 378.3,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

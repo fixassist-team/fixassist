@@ -1,0 +1,107 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..26ff2b5 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n \n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = x\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n",
+    "test_code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs import sqrt\nimport math\n\ndef test_sqrt_bug():\n    \"\"\"Test that sqrt converges correctly for x=2, epsilon=0.01\"\"\"\n    x = 2.0\n    epsilon = 0.01\n    result = sqrt.sqrt(x, epsilon)\n    \n    # The result should be within [sqrt(x) - epsilon, sqrt(x) + epsilon]\n    expected = math.sqrt(x)\n    assert abs(result - expected) <= epsilon, f\"Result {result} is not within [{expected - epsilon}, {expected + epsilon}]\"",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n \n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = x\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n```",
+    "attempt": 1,
+    "tokens": 415308,
+    "tool_calls": 67
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 641.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs import sqrt\nimport math\n\ndef test_sqrt_bug():\n    \"\"\"Test that sqrt converges correctly for x=2, epsilon=0.01\"\"\"\n    x = 2.0\n    epsilon = 0.01\n    result = sqrt.sqrt(x, epsilon)\n    \n    # The result should be within [sqrt(x) - epsilon, sqrt(x) + epsilon]\n    expected = math.sqrt(x)\n    assert abs(result - expected) <= epsilon, f\"Result {result} is not within [{expected - epsilon}, {expected + epsilon}]\"",
+      "rationale": "Reproduces the bug where sqrt() with approx=x/2 causes infinite loop or very slow convergence for x=2, epsilon=0.01. The fix changes approx=x which allows proper Newton-Raphson convergence.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_sqrt_bug _________________________________\n\n    def test_sqrt_bug():\n        \"\"\"Test that sqrt converges correctly for x=2, epsilon=0.01\"\"\"\n        x = 2.0\n        epsilon = 0.01\n>       result = sqrt.sqrt(x, epsilon)\n\ntest_fa_check_0.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2.0, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_bug - Failed: Timeout (>60.0s) from pyte...\n1 failed in 60.03s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.59,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_sqrt_bug _________________________________\n\n    def test_sqrt_bug():\n        \"\"\"Test that sqrt converges correctly for x=2, epsilon=0.01\"\"\"\n        x = 2.0\n        epsilon = 0.01\n        result = sqrt.sqrt(x, epsilon)\n    \n        # The result should be within [sqrt(x) - epsilon, sqrt(x) + epsilon]\n        expected = math.sqrt(x)\n>       assert abs(result - expected) <= epsilon, f\"Result {result} is not within [{expected - epsilon}, {expected + epsilon}]\"\nE       AssertionError: Result 2.0 is not within [1.4042135623730951, 1.4242135623730952]\nE       assert 0.5857864376269049 <= 0.01\nE        +  where 0.5857864376269049 = abs((2.0 - 1.4142135623730951))\n\ntest_fa_check_0.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_bug - AssertionError: Result 2.0 is not ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs import sqrt\nimport math\n\ndef test_sqrt_generalize():\n    \"\"\"Generalize: sqrt must return value within [sqrt(x) - epsilon, sqrt(x) + epsilon] for many inputs\"\"\"\n    # Test various inputs to ensure the fix works for all cases, not just x=2\n    test_cases = [\n        (2.0, 0.01),\n        (10.0, 0.01),\n        (100.0, 0.01),\n        (1.0, 0.01),\n        (1000.0, 0.001),\n        (2.0, 0.001),\n    ]\n    \n    for x, epsilon in test_cases:\n        result = sqrt.sqrt(x, epsilon)\n        expected = math.sqrt(x)\n        # The result must be within the specified tolerance\n        assert abs(result - expected) <= epsilon, f\"For x={x}, epsilon={epsilon}: result {result} is not within [{expected - epsilon}, {expected + epsilon}]\"",
+      "rationale": "Generalize check: verifies that sqrt() returns a value within [sqrt(x) - epsilon, sqrt(x) + epsilon] for multiple inputs. This property must hold for ANY correct fix, not just the specific patch. Uses differential oracle approach comparing against math.sqrt.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_generalize _____________________________\n\n    def test_sqrt_generalize():\n        \"\"\"Generalize: sqrt must return value within [sqrt(x) - epsilon, sqrt(x) + epsilon] for many inputs\"\"\"\n        # Test various inputs to ensure the fix works for all cases, not just x=2\n        test_cases = [\n            (2.0, 0.01),\n            (10.0, 0.01),\n            (100.0, 0.01),\n            (1.0, 0.01),\n            (1000.0, 0.001),\n            (2.0, 0.001),\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt.sqrt(x, epsilon)\n\ntest_fa_check_1.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2.0, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize - Failed: Timeout (>60.0s) fr...\n1 failed in 60.03s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_sqrt_generalize _____________________________\n\n    def test_sqrt_generalize():\n        \"\"\"Generalize: sqrt must return value within [sqrt(x) - epsilon, sqrt(x) + epsilon] for many inputs\"\"\"\n        # Test various inputs to ensure the fix works for all cases, not just x=2\n        test_cases = [\n            (2.0, 0.01),\n            (10.0, 0.01),\n            (100.0, 0.01),\n            (1.0, 0.01),\n            (1000.0, 0.001),\n            (2.0, 0.001),\n        ]\n    \n        for x, epsilon in test_cases:\n            result = sqrt.sqrt(x, epsilon)\n            expected = math.sqrt(x)\n            # The result must be within the specified tolerance\n>           assert abs(result - expected) <= epsilon, f\"For x={x}, epsilon={epsilon}: result {result} is not within [{expected - epsilon}, {expected + epsilon}]\"\nE           AssertionError: For x=2.0, epsilon=0.01: result 2.0 is not within [1.4042135623730951, 1.4242135623730952]\nE           assert 0.5857864376269049 <= 0.01\nE            +  where 0.5857864376269049 = abs((2.0 - 1.4142135623730951))\n\ntest_fa_check_1.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize - AssertionError: For x=2.0, ...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs import sqrt\nimport math\n\ndef test_sqrt_preserve():\n    \"\"\"Preserve: sqrt should work correctly for x=1 (edge case that works with buggy code)\"\"\"\n    result = sqrt.sqrt(1.0, 0.1)\n    expected = math.sqrt(1.0)\n    assert abs(result - expected) <= 0.1, f\"For x=1.0: result {result} is not within [{expected - 0.1}, {expected + 0.1}]\"",
+      "rationale": "Preserve check: x=1 is an edge case that works with the buggy code (approx = 1/2 = 0.5, and |1 - 0.5| = 0.5 > 0.1, so it converges). The fix should not change this behavior.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

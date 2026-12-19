@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_levenshtein",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_levenshtein",
+    "diff": "diff --git a/qbugs/levenshtein.py b/qbugs/levenshtein.py\nindex ba5c682..bb9875e 100644\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -3,7 +3,7 @@ def levenshtein(source, target):\n         return len(source) or len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n",
+    "test_code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\n# Test case: when characters match, no edit should be needed\n# \"abc\" -> \"abc\" should have distance 0\ndef test_match_same_string():\n    result = levenshtein(\"abc\", \"abc\")\n    assert result == 0, f\"Expected 0 for identical strings, got {result}\"\n\n# Test case: when first characters match, subsequent distance should be correct\n# \"abc\" -> \"abd\" should have distance 1 (only 'c' != 'd')\ndef test_first_char_match():\n    result = levenshtein(\"abc\", \"abd\")\n    assert result == 1, f\"Expected 1 for one mismatch, got {result}\"\n\n# Test case: empty string\ndef test_empty_string():\n    result = levenshtein(\"abc\", \"\")\n    assert result == 3, f\"Expected 3 for transforming 'abc' to '', got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/levenshtein.py\n+++ b/qbugs/levenshtein.py\n@@ -1,14 +1,14 @@\n def levenshtein(source, target):\n     if source == '' or target == '':\n         return len(source) or len(target)\n \n-    elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+    elif source[0] == target[0]:\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n             levenshtein(source,     target[1:]),\n             levenshtein(source[1:], target[1:]),\n             levenshtein(source[1:], target)\n         )\n```",
+    "attempt": 3,
+    "tokens": 589969,
+    "tool_calls": 63
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "FF.                                                                      [100%]\n=================================== FAILURES ===================================\n____________________________ test_match_same_string ____________________________\n\n    def test_match_same_string():\n        result = levenshtein(\"abc\", \"abc\")\n>       assert result == 0, f\"Expected 0 for identical strings, got {result}\"\nE       AssertionError: Expected 0 for identical strings, got 3\nE       assert 3 == 0\n\ntest_fixassist_agent.py:8: AssertionError\n____________________________ test_first_char_match _____________________________\n\n    def test_first_char_match():\n        result = levenshtein(\"abc\", \"abd\")\n>       assert result == 1, f\"Expected 1 for one mismatch, got {result}\"\nE       AssertionError: Expected 1 for one mismatch, got 3\nE       assert 3 == 1\n\ntest_fixassist_agent.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_match_same_string - AssertionError: Expe...\nFAILED test_fixassist_agent.py::test_first_char_match - AssertionError: Expec...\n2 failed, 1 passed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.56,
+        "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 267.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\n# Test case: when characters match, no edit should be needed\n# \"abc\" -> \"abc\" should have distance 0\ndef test_match_same_string():\n    result = levenshtein(\"abc\", \"abc\")\n    assert result == 0, f\"Expected 0 for identical strings, got {result}\"\n\n# Test case: when first characters match, subsequent distance should be correct\n# \"abc\" -> \"abd\" should have distance 1 (only 'c' != 'd')\ndef test_first_char_match():\n    result = levenshtein(\"abc\", \"abd\")\n    assert result == 1, f\"Expected 1 for one mismatch, got {result}\"\n\n# Test case: empty string\ndef test_empty_string():\n    result = levenshtein(\"abc\", \"\")\n    assert result == 3, f\"Expected 3 for transforming 'abc' to '', got {result}\"",
+      "rationale": "This check reproduces the bug described: when source[0] == target[0], the function incorrectly adds 1 to the result. The correct behavior should return levenshtein(source[1:], target[1:]) without the +1.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "FF.                                                                      [100%]\n=================================== FAILURES ===================================\n____________________________ test_match_same_string ____________________________\n\n    def test_match_same_string():\n        result = levenshtein(\"abc\", \"abc\")\n>       assert result == 0, f\"Expected 0 for identical strings, got {result}\"\nE       AssertionError: Expected 0 for identical strings, got 3\nE       assert 3 == 0\n\ntest_fa_check_0.py:8: AssertionError\n____________________________ test_first_char_match _____________________________\n\n    def test_first_char_match():\n        result = levenshtein(\"abc\", \"abd\")\n>       assert result == 1, f\"Expected 1 for one mismatch, got {result}\"\nE       AssertionError: Expected 1 for one mismatch, got 3\nE       assert 3 == 1\n\ntest_fa_check_0.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_match_same_string - AssertionError: Expected ...\nFAILED test_fa_check_0.py::test_first_char_match - AssertionError: Expected 1...\n2 failed, 1 passed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\n\ndef levenshtein_reference(source, target):\n    \"\"\"Reference implementation of Levenshtein distance.\"\"\"\n    if not source:\n        return len(target)\n    if not target:\n        return len(source)\n    \n    m, n = len(source), len(target)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    \n    for i in range(m + 1):\n        dp[i][0] = i\n    for j in range(n + 1):\n        dp[0][j] = j\n    \n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if source[i-1] == target[j-1]:\n                dp[i][j] = dp[i-1][j-1]\n            else:\n                dp[i][j] = 1 + min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1])\n    \n    return dp[m][n]\n\ndef levenshtein_buggy(source, target):\n    \"\"\"Buggy version from the repository.\"\"\"\n    if source == '' or target == '':\n        return len(source) or len(target)\n    \n    elif source[0] == target[0]:\n        return 1 + levenshtein_buggy(source[1:], target[1:])\n    \n    else:\n        return 1 + min(\n            levenshtein_buggy(source,     target[1:]),\n            levenshtein_buggy(source[1:], target[1:]),\n            levenshtein_buggy(source[1:], target)\n        )\n\n# Test many inputs to ensure the fix works for all cases\n@pytest.mark.parametrize(\n    \"source, target, expected\",\n    [\n        (\"\", \"\", 0),\n        (\"\", \"a\", 1),\n        (\"a\", \"\", 1),\n        (\"a\", \"a\", 0),\n        (\"ab\", \"ab\", 0),\n        (\"abc\", \"abc\", 0),\n        (\"abc\", \"abd\", 1),\n        (\"abc\", \"abcd\", 1),\n        (\"abcd\", \"abc\", 1),\n        (\"abc\", \"def\", 3),\n        (\"abc\", \"defg\", 4),\n        (\"abcdef\", \"abcdef\", 0),\n        (\"abcdef\", \"abcdefg\", 1),\n        (\"abcdefg\", \"abcdef\", 1),\n        (\"hello\", \"hello\", 0),\n        (\"hello\", \"helo\", 1),\n        (\"helo\", \"hello\", 1),\n        (\"a\", \"b\", 1),\n        (\"ab\", \"ba\", 2),\n        (\"abc\", \"cba\", 3),\n        (\"\", \"abc\", 3),\n        (\"abc\", \"\", 3),\n        (\"aabbcc\", \"aabbcc\", 0),\n        (\"aabbcc\", \"aabbdd\", 2),\n    ]\n)\ndef test_levenshtein_correctness(source, target, expected):\n    \"\"\"Verify levenshtein computes correct distance for many inputs.\"\"\"\n    result = levenshtein_buggy(source, target)\n    assert result == expected, f\"For {source!r} -> {target!r}, expected {expected}, got {result}\"",
+      "rationale": "This generalize check uses a differential oracle (reference implementation) to verify the Levenshtein distance is computed correctly for many diverse inputs. This prevents an overfit patch that only fixes the specific case where source[0] == target[0].",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.71,
+          "log_tail": "n_buggy(source, target)\n>       assert result == expected, f\"For {source!r} -> {target!r}, expected {expected}, got {result}\"\nE       AssertionError: For 'aabbcc' -> 'aabbdd', expected 2, got 6\nE       assert 6 == 2\n\ntest_fa_check_1.py:75: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_levenshtein_correctness[a-a-0] - AssertionErr...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[ab-ab-0] - AssertionE...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abc-0] - Assertio...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abd-1] - Assertio...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abcd-1] - Asserti...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcd-abc-1] - Asserti...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdef-abcdef-0] - As...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdef-abcdefg-1] - A...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdefg-abcdef-1] - A...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[hello-hello-0] - Asse...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[hello-helo-1] - Asser...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[helo-hello-1] - Asser...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[aabbcc-aabbcc-0] - As...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[aabbcc-aabbdd-2] - As...\n14 failed, 10 passed in 0.09s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "n_buggy(source, target)\n>       assert result == expected, f\"For {source!r} -> {target!r}, expected {expected}, got {result}\"\nE       AssertionError: For 'aabbcc' -> 'aabbdd', expected 2, got 6\nE       assert 6 == 2\n\ntest_fa_check_1.py:75: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_levenshtein_correctness[a-a-0] - AssertionErr...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[ab-ab-0] - AssertionE...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abc-0] - Assertio...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abd-1] - Assertio...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abc-abcd-1] - Asserti...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcd-abc-1] - Asserti...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdef-abcdef-0] - As...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdef-abcdefg-1] - A...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[abcdefg-abcdef-1] - A...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[hello-hello-0] - Asse...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[hello-helo-1] - Asser...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[helo-hello-1] - Asser...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[aabbcc-aabbcc-0] - As...\nFAILED test_fa_check_1.py::test_levenshtein_correctness[aabbcc-aabbdd-2] - As...\n14 failed, 10 passed in 0.09s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.levenshtein import levenshtein\n\n# Test cases where the bug doesn't affect the result\n# These should pass on both original and fixed code\n\ndef test_empty_strings():\n    # Empty string cases - bug doesn't apply\n    assert levenshtein(\"\", \"\") == 0\n    assert levenshtein(\"\", \"abc\") == 3\n    assert levenshtein(\"abc\", \"\") == 3\n\ndef test_first_chars_different():\n    # When first chars don't match, the bug doesn't affect\n    assert levenshtein(\"abc\", \"def\") == 3\n    assert levenshtein(\"abc\", \"xyz\") == 3\n    assert levenshtein(\"abc\", \"123\") == 3\n    assert levenshtein(\"abc\", \"defg\") == 4\n    assert levenshtein(\"abc\", \"defgh\") == 5\n\ndef test_two_chars_different_first():\n    assert levenshtein(\"ab\", \"cd\") == 2\n    assert levenshtein(\"ab\", \"12\") == 2\n    assert levenshtein(\"ab\", \"xy\") == 2\n\ndef test_three_chars_different_first():\n    assert levenshtein(\"abc\", \"def\") == 3\n    assert levenshtein(\"abc\", \"xyz\") == 3\n    assert levenshtein(\"abc\", \"123\") == 3",
+      "rationale": "This preserve check verifies that existing correct behavior is maintained for cases where the bug doesn't manifest (first characters don't match or one string is empty). These tests should pass on both the original buggy code and the fixed code.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "....                                                                     [100%]\n4 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": "....                                                                     [100%]\n4 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\n\n# Test that levenshtein is callable and returns an integer\ndef test_levenshtein_is_callable():\n    from qbugs.levenshtein import levenshtein\n    result = levenshtein(\"abc\", \"def\")\n    assert isinstance(result, int)\n\ndef test_levenshtein_returns_non_negative():\n    from qbugs.levenshtein import levenshtein\n    result = levenshtein(\"abc\", \"def\")\n    assert result >= 0\n\ndef test_levenshtein_with_empty_strings():\n    from qbugs.levenshtein import levenshtein\n    assert levenshtein(\"\", \"abc\") == 3\n    assert levenshtein(\"abc\", \"\") == 3",
+      "rationale": "This caller check verifies that the levenshtein function can be called correctly from external code and returns the expected type (integer) and valid values (non-negative). These tests should pass on both the original buggy code and the fixed code.",
+      "target": "levenshtein",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

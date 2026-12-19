@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_7",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_7",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1073,14 +1073,15 @@ def js_to_json(code):\n         if v.startswith('\"'):\n             return v\n         if v.startswith(\"'\"):\n             v = v[1:-1]\n-            v = re.sub(r\"\\\\\\\\|\\\\'|\\\"\", lambda m: {\n-                '\\\\\\\\': '\\\\\\\\',\n-                \"\\\\'\": \"'\",\n-                '\"': '\\\\\"',\n-            }[m.group(0)], v)\n+            # Handle escaped characters: \\\\\\, \\', \\\"\n+            v = re.sub(r'\\\\\\\\', '\\\\\\\\', v)\n+            v = re.sub(r\"\\\\'\", \"'\", v)\n+            v = re.sub(r'\\\\\"', '\\\\\"', v)\n             return '\"%s\"' % v\n         return '\"%s\"' % v\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_escape_single_quote_in_double_quoted_string():\n    \"\"\"\n    Test case from bug report:\n    Input: \"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"\n    Expected Output: \"The CW's 'Crazy Ex-Girlfriend'\"\n    \n    The current implementation fails to correctly handle escaped single quotes\n    inside double-quoted strings, treating the escaped quote as the end of the string.\n    \"\"\"\n    input_str = '\"The CW\\\\\\'s \\\\'Crazy Ex-Girlfriend\\\\\\'\"'\n    expected_output = '\"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"'\n    \n    result = js_to_json(input_str)\n    \n    assert result == expected_output, f\"Expected {expected_output!r}, got {result!r}\"\n\ndef test_js_to_json_mixed_quotes():\n    \"\"\"Test that double quotes inside single-quoted strings are handled correctly.\"\"\"\n    input_str = \"'He said \\\"Hello\\\" to me'\"\n    expected_output = '\"He said \\\\\"Hello\\\\\" to me\"'\n    \n    result = js_to_json(input_str)\n    assert result == expected_output\n\ndef test_js_to_json_nested_escape():\n    \"\"\"Test multiple consecutive escapes.\"\"\"\n    input_str = '\"It\\\\\\'s a \\\\\\'test\\\\\\' case\"'\n    expected_output = '\"It\\'s a \\'test\\' case\"'\n    \n    result = js_to_json(input_str)\n    assert result == expected_output\n",
+    "rationale": "### Phân tích ngắn\nHàm `js_to_json` trong `youtube_dl/utils.py` đang xử lý chuỗi JavaScript bằng cách tìm các chuỗi được bao bởi dấu ngoặc kép (`\"`) hoặc dấu ngoặc đơn (`'`). Tuy nhiên, logic hiện tại chỉ kiểm tra ký tự mở đầu và kết thúc, bỏ qua việc xử lý các dấu ngoặc bị escape (`\\'`). Khi gặp chuỗi `\"The CW\\'s 'Crazy Ex-Girlfriend'\"`, hàm nhận diện sai vị trí kết thúc của chuỗi do không xử lý đúng cú pháp escape, dẫn đến việc cắt chuỗi sai và làm hỏng nội dung.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_escape_single_quote_in_double_quoted_string():\n    \"\"\"\n    Test case from bug report:\n    Input: \"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"\n    Expected Output: \"The CW's 'Crazy Ex-Girlfriend'\"\n    \n    The current implementation fails to correctly handle escaped single quotes\n    inside double-quoted strings, treating the escaped quote as the end of the string.\n    \"\"\"\n    input_str = '\"The CW\\\\\\'s \\\\'Crazy Ex-Girlfriend\\\\\\'\"'\n    expected_output = '\"The CW\\'s \\'Crazy Ex-Girlfriend\\'\"'\n    \n    result = js_to_json(input_str)\n    \n    assert result == expected_output, f\"Expected {expected_output!r}, got {result!r}\"\n\ndef test_js_to_json_mixed_quotes():\n    \"\"\"Test that double quotes inside single-quoted strings are handled correctly.\"\"\"\n    input_str = \"'He said \\\"Hello\\\" to me'\"\n    expected_output = '\"He said \\\\\"Hello\\\\\" to me\"'\n    \n    result = js_to_json(input_str)\n    assert result == expected_output\n\ndef test_js_to_json_nested_escape():\n    \"\"\"Test multiple consecutive escapes.\"\"\"\n    input_str = '\"It\\\\\\'s a \\\\\\'test\\\\\\' case\"'\n    expected_output = '\"It\\'s a \\'test\\' case\"'\n    \n    result = js_to_json(input_str)\n    assert result == expected_output\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -1073,14 +1073,15 @@ def js_to_json(code):\n         if v.startswith('\"'):\n             return v\n         if v.startswith(\"'\"):\n           ",
+    "attempt": 1,
+    "tokens": 71918,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 2,
+        "seconds": 0.27,
+        "log_tail": "3.8/site-packages/_pytest/pathlib.py:567: in import_path\n    importlib.import_module(module_name)\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/importlib/__init__.py:127: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n<frozen importlib._bootstrap>:1014: in _gcd_import\n    ???\n<frozen importlib._bootstrap>:991: in _find_and_load\n    ???\n<frozen importlib._bootstrap>:975: in _find_and_load_unlocked\n    ???\n<frozen importlib._bootstrap>:671: in _load_unlocked\n    ???\n/home/user/Master/PrinciplesandTech/fixassist/benchmark_repos/.venvs/youtube-dl/lib/python3.8/site-packages/_pytest/assertion/rewrite.py:177: in exec_module\n    source_stat, co = _rewrite_test(fn, self.config)\n/home/user/Master/PrinciplesandTech/fixassist/benchmark_repos/.venvs/youtube-dl/lib/python3.8/site-packages/_pytest/assertion/rewrite.py:359: in _rewrite_test\n    tree = ast.parse(source, filename=strfn)\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/ast.py:47: in parse\n    return compile(source, filename, mode, flags,\nE     File \"/tmp/fa_wt_1pgchwl2/test_fixassist_agent.py\", line 14\nE       input_str = '\"The CW\\\\\\'s \\\\'Crazy Ex-Girlfriend\\\\\\'\"'\nE                                    ^\nE   SyntaxError: invalid syntax\n=========================== short test summary info ============================\nERROR test_fixassist_agent.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.11s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 32.3,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

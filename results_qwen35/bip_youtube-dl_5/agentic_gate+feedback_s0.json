@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_5",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_5",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see the test cases. The issue is that the regex on line 1108 doesn't handle the case where there's a time component before AM/PM like \"11:15 PM\". The regex should also remove the time component (HH:MM) before AM/PM.\n\nLooking at the test cases:\n- 'Feb 14th 2016 5:45PM' → 1455471900\n\nThis test case has \"5:45PM\" without a space before \"PM\". The current regex `r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?'` should match \"5:45PM\" because:\n- `\\s*` matches zero or more whitespace (matches zero whitespace)\n- `(?:AM|PM)` matches \"PM\"\n- `(?:\\s+[A-Z]+)?` matches zero or more whitespace followed by uppercase letters (optional, matches nothing in this case)\n\nWait, but the regex doesn't match \"5:45\" before \"PM\". Let me re-read the regex:\n```python\nr'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?'\n```\n\nThis regex matches:\n- `(?i)` - case insensitive\n- `\\s*` - zero or more whitespace\n- `(?:AM|PM)` - \"AM\" or \"PM\"\n- `(?:\\s+[A-Z]+)?` - optional: one or more whitespace followed by one or more uppercase letters\n\nSo the regex matches \" PM\" (space + PM) at the end of the string. But it doesn't match \"5:45PM\" because \"5:45\" is not whitespace.\n\nActually, I think the issue is that the regex should also remove the time component (HH:MM) before AM/PM. The new regex should be:\n```python\nr'(?i)\\s*(?:(?P<hh>\\d{2}):(?P<mm>\\d{2})\\s+)?(?:AM|PM)(?:\\s+[A-Z]+)?'\n```\n\nBut this is complex. Let me try a simpler approach.\n\nActually, looking at the test case 'Feb 14th 2016 5:45PM', the expected value is 1455471900. Let me calculate what this corresponds to:\n- Feb 14, 2016 5:45 PM = Feb 14, 2016 17:45:00 in 24-hour format\n- Feb 14, 2016 17:45:00 UTC = 1454694300 (as I calculated earlier)\n- But the expected value is 1455471900, which is 777600 seconds (9 days) more\n\nThis suggests that the expected values might be for a different timezone or there's something else going on.\n\nActually, I think I need to re-read the code more carefully. The issue might be in how the PM delta is being applied.\n\nLooking at line 1112:\n```python\ndt = datetime",
+    "attempt": 3,
+    "tokens": 741067,
+    "tool_calls": 18
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 1068.7,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

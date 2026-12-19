@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_001",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_001",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex 0e04a34..fa32e84 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,7 @@ def parse_amount(text: str) -> Decimal:\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n \n \n def round_vnd(amount: Decimal) -> Decimal:\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: '1.234.567,50' should be 1234567.50, not 123456750.\"\"\"\n    result = parse_amount(\"1.234.567,50\")\n    assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"",
+    "rationale": "I see - I'm still trying to use a function. The instructions say my final answer must contain ONLY one block with the diff. Let me just output the diff directly without using any tool:\n\n```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -18,7 +18,7 @@ def parse_amount(text: str) -> Decimal:\n     s = _SUFFIX.sub(\"\", s)\n     if not _VN_NUMBER.fullmatch(s):\n         raise ValueError(f\"số tiền không hợp lệ: {text!r}\")\n-    return Decimal(s.replace(\".\", \"\").replace(\",\", \"\"))\n+    return Decimal(s.replace(\".\", \"\").replace(\",\", \".\"))\n```\n\nThis is the fix. The change is minimal - only changing the second `replace` to keep the decimal separator `,` instead of removing it.",
+    "attempt": 1,
+    "tokens": 133176,
+    "tool_calls": 24
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should be 1234567.50, not 123456750.\"\"\"\n        result = parse_amount(\"1.234.567,50\")\n>       assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"\nE       AssertionError: Expected 1234567.50, got 123456750\nE       assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fixassist_agent.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: Expected 123...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 145.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_repro_bug():\n    \"\"\"Reproduce the bug: '1.234.567,50' should be 1234567.50, not 123456750.\"\"\"\n    result = parse_amount(\"1.234.567,50\")\n    assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"",
+      "rationale": "Reproduces the exact bug described: parsing '1.234.567,50' incorrectly returns 123456750 instead of 1234567.50",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        \"\"\"Reproduce the bug: '1.234.567,50' should be 1234567.50, not 123456750.\"\"\"\n        result = parse_amount(\"1.234.567,50\")\n>       assert result == Decimal(\"1234567.50\"), f\"Expected 1234567.50, got {result}\"\nE       AssertionError: Expected 1234567.50, got 123456750\nE       assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: Expected 1234567....\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.59,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_generalize_decimal_separator():\n    \"\"\"\n    Generalize check: verify that decimal separator (,) is correctly handled.\n    The invariant: for any input with a decimal part after the comma,\n    the result should have the correct decimal value, not the comma removed.\n    \n    Test cases covering various decimal values:\n    - Simple decimal: '1,50' -> 1.50\n    - Decimal with thousands: '1.234,50' -> 1234.50\n    - Decimal with multiple thousands: '1.234.567,50' -> 1234567.50\n    - Decimal with many digits: '1234567,123' -> 1234567.123\n    - Large decimal: '9999999,99' -> 9999999.99\n    - Small decimal: '0,01' -> 0.01\n    - Large decimal with zeros: '100,00' -> 100.00\n    - Decimal with thousands and cents: '1.000,25' -> 1000.25\n    \"\"\"\n    test_cases = [\n        (\"1,50\", Decimal(\"1.50\")),\n        (\"1.234,50\", Decimal(\"1234.50\")),\n        (\"1.234.567,50\", Decimal(\"1234567.50\")),\n        (\"1234567,123\", Decimal(\"1234567.123\")),\n        (\"9999999,99\", Decimal(\"9999999.99\")),\n        (\"0,01\", Decimal(\"0.01\")),\n        (\"100,00\", Decimal(\"100.00\")),\n        (\"1.000,25\", Decimal(\"1000.25\")),\n    ]\n    \n    for text, expected in test_cases:\n        result = parse_amount(text)\n        assert result == expected, f\"For '{text}': expected {expected}, got {result}\"",
+      "rationale": "Generalize check: verifies that decimal separator (,) is correctly preserved for all inputs with decimal parts, not just the specific example. Uses differential oracle approach comparing against expected values.",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "result should have the correct decimal value, not the comma removed.\n    \n        Test cases covering various decimal values:\n        - Simple decimal: '1,50' -> 1.50\n        - Decimal with thousands: '1.234,50' -> 1234.50\n        - Decimal with multiple thousands: '1.234.567,50' -> 1234567.50\n        - Decimal with many digits: '1234567,123' -> 1234567.123\n        - Large decimal: '9999999,99' -> 9999999.99\n        - Small decimal: '0,01' -> 0.01\n        - Large decimal with zeros: '100,00' -> 100.00\n        - Decimal with thousands and cents: '1.000,25' -> 1000.25\n        \"\"\"\n        test_cases = [\n            (\"1,50\", Decimal(\"1.50\")),\n            (\"1.234,50\", Decimal(\"1234.50\")),\n            (\"1.234.567,50\", Decimal(\"1234567.50\")),\n            (\"1234567,123\", Decimal(\"1234567.123\")),\n            (\"9999999,99\", Decimal(\"9999999.99\")),\n            (\"0,01\", Decimal(\"0.01\")),\n            (\"100,00\", Decimal(\"100.00\")),\n            (\"1.000,25\", Decimal(\"1000.25\")),\n        ]\n    \n        for text, expected in test_cases:\n            result = parse_amount(text)\n>           assert result == expected, f\"For '{text}': expected {expected}, got {result}\"\nE           AssertionError: For '1,50': expected 1.50, got 150\nE           assert Decimal('150') == Decimal('1.50')\n\ntest_fa_check_1.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_decimal_separator - AssertionError...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.56,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_preserve_thousands_separator():\n    \"\"\"Preserve: thousands separator (.) should be removed, not converted to decimal.\"\"\"\n    assert parse_amount(\"1.234.567\") == Decimal(\"1234567\")\n    assert parse_amount(\"1.000\") == Decimal(\"1000\")\n    assert parse_amount(\"12.345.678\") == Decimal(\"12345678\")",
+      "rationale": "Preserve existing behavior: thousands separator (.) should be removed and not treated as decimal separator",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_preserve_suffix_and_spaces():\n    \"\"\"Preserve: suffixes 'đ'/'VND' and spaces should be removed.\"\"\"\n    assert parse_amount(\"500.000 đ\") == Decimal(\"500000\")\n    assert parse_amount(\" 2.000.000VND \") == Decimal(\"2000000\")\n    assert parse_amount(\"1.000.000  đ\") == Decimal(\"1000000\")",
+      "rationale": "Preserve existing behavior: suffixes 'đ'/'VND' and spaces should be removed correctly",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import parse_amount\n\ndef test_caller_claims():\n    \"\"\"Caller check: ensure parse_amount works correctly in claims context.\"\"\"\n    # From mini_claim/claims.py:33\n    claim_data = {\"amount\": \"1.234.567,50\"}\n    amount = parse_amount(claim_data[\"amount\"])\n    assert amount == Decimal(\"1234567.50\")\n    \n    # From mini_claim/policy.py:47\n    policy_data = {\"annual_limit\": \"500.000.000\"}\n    annual_limit = parse_amount(policy_data[\"annual_limit\"])\n    assert annual_limit == Decimal(\"500000000\")",
+      "rationale": "Caller check: ensures parse_amount works correctly when called from claims.py and policy.py",
+      "target": "parse_amount",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_caller_claims ______________________________\n\n    def test_caller_claims():\n        \"\"\"Caller check: ensure parse_amount works correctly in claims context.\"\"\"\n        # From mini_claim/claims.py:33\n        claim_data = {\"amount\": \"1.234.567,50\"}\n        amount = parse_amount(claim_data[\"amount\"])\n>       assert amount == Decimal(\"1234567.50\")\nE       AssertionError: assert Decimal('123456750') == Decimal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fa_check_4.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_caller_claims - AssertionError: assert Decima...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nal('1234567.50')\nE        +  where Decimal('1234567.50') = Decimal('1234567.50')\n\ntest_fa_check_4.py:10: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_caller_claims - AssertionError: assert Decima...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

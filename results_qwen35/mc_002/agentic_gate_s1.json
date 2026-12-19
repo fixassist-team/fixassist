@@ -1,0 +1,166 @@
+{
+  "bug_id": "mc_002",
+  "mode": "gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_002",
+    "diff": "diff --git a/mini_claim/money.py b/mini_claim/money.py\nindex c7e1f09..4aa54b3 100644\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -23,8 +23,7 @@ def parse_amount(text: str) -> Decimal:\n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n-\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n     \"\"\"Phần bảo hiểm trả sau đồng chi trả: amount * (100 - copay_percent) / 100.\"\"\"\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_round_half_up_repro():\n    \"\"\"Bug: 12.344.5 should round to 12.345 (ROUND_HALF_UP), not 12.344.\"\"\"\n    amount = Decimal(\"12344.5\")\n    result = round_vnd(amount)\n    assert result == Decimal(\"12345\"), f\"Expected 12345, got {result}\"",
+    "rationale": "```diff\n--- a/mini_claim/money.py\n+++ b/mini_claim/money.py\n@@ -23,7 +23,7 @@\n \n def round_vnd(amount: Decimal) -> Decimal:\n     \"\"\"Làm tròn đến đồng theo ROUND_HALF_UP: 12344.5 -> 12345.\"\"\"\n-    return Decimal(amount).quantize(Decimal(\"1\"))\n+    return Decimal(amount).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)\n \n-\n def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n```",
+    "attempt": 1,
+    "tokens": 204556,
+    "tool_calls": 33
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_round_half_up_repro ___________________________\n\n    def test_round_half_up_repro():\n        \"\"\"Bug: 12.344.5 should round to 12.345 (ROUND_HALF_UP), not 12.344.\"\"\"\n        amount = Decimal(\"12344.5\")\n        result = round_vnd(amount)\n>       assert result == Decimal(\"12345\"), f\"Expected 12345, got {result}\"\nE       AssertionError: Expected 12345, got 12344\nE       assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12345') = Decimal('12345')\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_round_half_up_repro - AssertionError: Ex...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 241.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_round_half_up_repro():\n    \"\"\"Bug: 12.344.5 should round to 12.345 (ROUND_HALF_UP), not 12.344.\"\"\"\n    amount = Decimal(\"12344.5\")\n    result = round_vnd(amount)\n    assert result == Decimal(\"12345\"), f\"Expected 12345, got {result}\"",
+      "rationale": "Reproduces the exact bug: 12344.5 should round to 12345 using ROUND_HALF_UP, but the original code uses default ROUND_HALF_EVEN which rounds to 12344.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_round_half_up_repro ___________________________\n\n    def test_round_half_up_repro():\n        \"\"\"Bug: 12.344.5 should round to 12.345 (ROUND_HALF_UP), not 12.344.\"\"\"\n        amount = Decimal(\"12344.5\")\n        result = round_vnd(amount)\n>       assert result == Decimal(\"12345\"), f\"Expected 12345, got {result}\"\nE       AssertionError: Expected 12345, got 12344\nE       assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12345') = Decimal('12345')\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_round_half_up_repro - AssertionError: Expecte...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_round_half_up_generalize():\n    \"\"\"Generalize: ROUND_HALF_UP should work for many inputs ending in .5.\"\"\"\n    # Test various amounts ending in .5 - all should round UP\n    test_cases = [\n        (Decimal(\"0.5\"), Decimal(\"1\")),\n        (Decimal(\"1.5\"), Decimal(\"2\")),\n        (Decimal(\"12344.5\"), Decimal(\"12345\")),\n        (Decimal(\"12345.5\"), Decimal(\"12346\")),\n        (Decimal(\"100.5\"), Decimal(\"101\")),\n        (Decimal(\"1234567890.5\"), Decimal(\"1234567891\")),\n    ]\n    \n    for amount, expected in test_cases:\n        result = round_vnd(amount)\n        assert result == expected, f\"round_vnd({amount}) = {result}, expected {expected}\"",
+      "rationale": "Generalize: Tests ROUND_HALF_UP behavior across many inputs ending in .5. This prevents an overfit patch that only fixes the specific example 12344.5 -> 12345.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.71,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_round_half_up_generalize _________________________\n\n    def test_round_half_up_generalize():\n        \"\"\"Generalize: ROUND_HALF_UP should work for many inputs ending in .5.\"\"\"\n        # Test various amounts ending in .5 - all should round UP\n        test_cases = [\n            (Decimal(\"0.5\"), Decimal(\"1\")),\n            (Decimal(\"1.5\"), Decimal(\"2\")),\n            (Decimal(\"12344.5\"), Decimal(\"12345\")),\n            (Decimal(\"12345.5\"), Decimal(\"12346\")),\n            (Decimal(\"100.5\"), Decimal(\"101\")),\n            (Decimal(\"1234567890.5\"), Decimal(\"1234567891\")),\n        ]\n    \n        for amount, expected in test_cases:\n            result = round_vnd(amount)\n>           assert result == expected, f\"round_vnd({amount}) = {result}, expected {expected}\"\nE           AssertionError: round_vnd(0.5) = 0, expected 1\nE           assert Decimal('0') == Decimal('1')\n\ntest_fa_check_1.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_round_half_up_generalize - AssertionError: ro...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd\n\ndef test_round_vnd_preserve_normal():\n    \"\"\"Preserve: Normal rounding (not .5) should work correctly.\"\"\"\n    # Test cases that should round down (less than .5)\n    assert round_vnd(Decimal(\"12344.4\")) == Decimal(\"12344\")\n    assert round_vnd(Decimal(\"12344.49\")) == Decimal(\"12344\")\n    assert round_vnd(Decimal(\"12344.0\")) == Decimal(\"12344\")\n    assert round_vnd(Decimal(\"0.0\")) == Decimal(\"0\")\n    assert round_vnd(Decimal(\"0.001\")) == Decimal(\"0\")\n    \n    # Test cases that should round up (more than .5)\n    assert round_vnd(Decimal(\"12344.6\")) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12344.9\")) == Decimal(\"12345\")\n    assert round_vnd(Decimal(\"12345.0\")) == Decimal(\"12345\")\n    # Note: 12345.1 should round to 12345, not 12346 (it's less than .5)\n    assert round_vnd(Decimal(\"12345.1\")) == Decimal(\"12345\")",
+      "rationale": "Preserve: Ensures normal rounding behavior (values less than .5 round down, values greater than .5 round up) is maintained after the fix.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.69,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd, apply_copay\n\ndef test_round_vnd_caller_line_total():\n    \"\"\"Caller: line_total in claims.py uses round_vnd correctly.\"\"\"\n    # Simulate line_total: round_vnd(item.amount * item.quantity)\n    item_amount = Decimal(\"12344.5\")\n    quantity = Decimal(\"1\")\n    result = round_vnd(item_amount * quantity)\n    assert result == Decimal(\"12345\"), f\"line_total should round 12344.5 to 12345, got {result}\"\n\ndef test_round_vnd_caller_eligibility():\n    \"\"\"Caller: eligibility.py uses round_vnd correctly.\"\"\"\n    # Simulate: round_vnd(min(after_copay, remaining))\n    after_copay = Decimal(\"12344.5\")\n    remaining = Decimal(\"20000\")\n    result = round_vnd(min(after_copay, remaining))\n    assert result == Decimal(\"12345\"), f\"eligibility should round 12344.5 to 12345, got {result}\"",
+      "rationale": "Caller: Ensures that callers of round_vnd (line_total in claims.py and eligibility in eligibility.py) work correctly after the fix.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "d correctly.\"\"\"\n        # Simulate line_total: round_vnd(item.amount * item.quantity)\n        item_amount = Decimal(\"12344.5\")\n        quantity = Decimal(\"1\")\n        result = round_vnd(item_amount * quantity)\n>       assert result == Decimal(\"12345\"), f\"line_total should round 12344.5 to 12345, got {result}\"\nE       AssertionError: line_total should round 12344.5 to 12345, got 12344\nE       assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12345') = Decimal('12345')\n\ntest_fa_check_3.py:11: AssertionError\n______________________ test_round_vnd_caller_eligibility _______________________\n\n    def test_round_vnd_caller_eligibility():\n        \"\"\"Caller: eligibility.py uses round_vnd correctly.\"\"\"\n        # Simulate: round_vnd(min(after_copay, remaining))\n        after_copay = Decimal(\"12344.5\")\n        remaining = Decimal(\"20000\")\n        result = round_vnd(min(after_copay, remaining))\n>       assert result == Decimal(\"12345\"), f\"eligibility should round 12344.5 to 12345, got {result}\"\nE       AssertionError: eligibility should round 12344.5 to 12345, got 12344\nE       assert Decimal('12344') == Decimal('12345')\nE        +  where Decimal('12345') = Decimal('12345')\n\ntest_fa_check_3.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_round_vnd_caller_line_total - AssertionError:...\nFAILED test_fa_check_3.py::test_round_vnd_caller_eligibility - AssertionError...\n2 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\ntest_fa_check_3.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_round_vnd_caller_line_total - AssertionError:...\nFAILED test_fa_check_3.py::test_round_vnd_caller_eligibility - AssertionError...\n2 failed in 0.04s\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom mini_claim.money import round_vnd, format_vnd\n\ndef test_round_vnd_format_vnd():\n    \"\"\"Format: format_vnd uses round_vnd internally, should display correctly.\"\"\"\n    # Test that format_vnd works with amounts that need rounding\n    amount = Decimal(\"12344.5\")\n    result = format_vnd(amount)\n    # After rounding, 12344.5 should become 12345\n    assert result == \"12.345 đ\", f\"format_vnd(12344.5) = {result}, expected 12.345 đ\"",
+      "rationale": "Preserve: Ensures format_vnd (which calls round_vnd internally) displays amounts correctly after the fix.",
+      "target": "round_vnd",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_round_vnd_format_vnd ___________________________\n\n    def test_round_vnd_format_vnd():\n        \"\"\"Format: format_vnd uses round_vnd internally, should display correctly.\"\"\"\n        # Test that format_vnd works with amounts that need rounding\n        amount = Decimal(\"12344.5\")\n        result = format_vnd(amount)\n        # After rounding, 12344.5 should become 12345\n>       assert result == \"12.345 đ\", f\"format_vnd(12344.5) = {result}, expected 12.345 đ\"\nE       AssertionError: format_vnd(12344.5) = 12.344 đ, expected 12.345 đ\nE       assert '12.344 đ' == '12.345 đ'\nE         \nE         - 12.345 đ\nE         ?      ^\nE         + 12.344 đ\nE         ?      ^\n\ntest_fa_check_4.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_round_vnd_format_vnd - AssertionError: format...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE         - 12.345 đ\nE         ?      ^\nE         + 12.344 đ\nE         ?      ^\n\ntest_fa_check_4.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_round_vnd_format_vnd - AssertionError: format...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

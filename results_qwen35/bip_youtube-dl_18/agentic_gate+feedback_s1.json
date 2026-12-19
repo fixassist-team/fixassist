@@ -1,0 +1,128 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "gate+feedback",
+  "seed": 1,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex 89c07be29..77b512ba3 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,7 @@ class YoutubeDL(object):\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n",
+    "test_code": "import os\nimport sys\nimport copy\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor import YoutubeIE\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n        self.msgs = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n    def to_screen(self, msg):\n        self.msgs.append(msg)\n\ndef _make_result(formats, **kwargs):\n    res = {\n        'formats': formats,\n        'id': 'testid',\n        'title': 'testttitle',\n        'extractor': 'testex',\n    }\n    res.update(**kwargs)\n    return res\n\ndef test_url_transparent_preserves_id_extractor_extractor_key():\n    \"\"\"\n    Bug: With url_transparent result, the fields id, extractor, extractor_key \n    of video are overwritten by values from the external page instead of \n    keeping the values returned by the real extractor.\n    \"\"\"\n    ydl = YDL()\n    \n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n        \n        def _real_extract(self, url):\n            # This is the outer page (embedding page)\n            # It provides some metadata but the real video info comes from inner extractor\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'id': 'outer_id',  # This should NOT be used\n                'extractor': 'outer_extractor',  # This should NOT be used\n                'extractor_key': 'outer_extractor_key',  # This should NOT be used\n                'title': 'outer title'\n            }\n    \n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n        \n        def _real_extract(self, url):\n            # This is the real extractor that provides the actual video info\n            return _make_result([{'url': TEST_URL}], \n                              id='inner_id',\n                              extractor='inner_extractor',\n                              extractor_key='inner_extractor_key',\n                              title='inner title')\n    \n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    result = ydl.extract_info('outer:')\n    \n    # The bug: id, extractor, extractor_key from outer page overwrite inner values\n    # Expected: they should keep the values from the real extractor (inner)\n    assert result['id'] == 'inner_id', f\"Expected 'inner_id' but got '{result['id']}'\"\n    assert result['extractor'] == 'inner_extractor', f\"Expected 'inner_extractor' but got '{result['extractor']}'\"\n    assert result['extractor_key'] == 'inner_extractor_key', f\"Expected 'inner_extractor_key' but got '{result['extractor_key']}'\"\n    assert result['title'] == 'outer title', f\"Expected 'outer title' but got '{result['title']}'\"",
+    "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,8 +860,9 @@ class YoutubeDL:\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n             new_result.update(force_properties)\n```",
+    "attempt": 1,
+    "tokens": 862970,
+    "tool_calls": 65
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.88,
+        "log_tail": "               # This is the real extractor that provides the actual video info\n                return _make_result([{'url': TEST_URL}],\n                                  id='inner_id',\n                                  extractor='inner_extractor',\n                                  extractor_key='inner_extractor_key',\n                                  title='inner title')\n    \n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        result = ydl.extract_info('outer:')\n    \n        # The bug: id, extractor, extractor_key from outer page overwrite inner values\n        # Expected: they should keep the values from the real extractor (inner)\n>       assert result['id'] == 'inner_id', f\"Expected 'inner_id' but got '{result['id']}'\"\nE       AssertionError: Expected 'inner_id' but got 'outer_id'\nE       assert 'outer_id' == 'inner_id'\nE         - inner_id\nE         + outer_id\n\ntest_fixassist_agent.py:75: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_4h3ksy2t/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_url_transparent_preserves_id_extractor_extractor_key\n1 failed, 1 warning in 0.70s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.77,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_007wpn02/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.61s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 731.5,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import os\nimport sys\nimport copy\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor import YoutubeIE\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n        self.msgs = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n    def to_screen(self, msg):\n        self.msgs.append(msg)\n\ndef _make_result(formats, **kwargs):\n    res = {\n        'formats': formats,\n        'id': 'testid',\n        'title': 'testttitle',\n        'extractor': 'testex',\n    }\n    res.update(**kwargs)\n    return res\n\ndef test_url_transparent_preserves_id_extractor_extractor_key():\n    \"\"\"\n    Bug: With url_transparent result, the fields id, extractor, extractor_key \n    of video are overwritten by values from the external page instead of \n    keeping the values returned by the real extractor.\n    \"\"\"\n    ydl = YDL()\n    \n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n        \n        def _real_extract(self, url):\n            # This is the outer page (embedding page)\n            # It provides some metadata but the real video info comes from inner extractor\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'id': 'outer_id',  # This should NOT be used\n                'extractor': 'outer_extractor',  # This should NOT be used\n                'extractor_key': 'outer_extractor_key',  # This should NOT be used\n                'title': 'outer title'\n            }\n    \n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n        \n        def _real_extract(self, url):\n            # This is the real extractor that provides the actual video info\n            return _make_result([{'url': TEST_URL}], \n                              id='inner_id',\n                              extractor='inner_extractor',\n                              extractor_key='inner_extractor_key',\n                              title='inner title')\n    \n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    result = ydl.extract_info('outer:')\n    \n    # The bug: id, extractor, extractor_key from outer page overwrite inner values\n    # Expected: they should keep the values from the real extractor (inner)\n    assert result['id'] == 'inner_id', f\"Expected 'inner_id' but got '{result['id']}'\"\n    assert result['extractor'] == 'inner_extractor', f\"Expected 'inner_extractor' but got '{result['extractor']}'\"\n    assert result['extractor_key'] == 'inner_extractor_key', f\"Expected 'inner_extractor_key' but got '{result['extractor_key']}'\"\n    assert result['title'] == 'outer title', f\"Expected 'outer title' but got '{result['title']}'\"",
+      "rationale": "This test reproduces the bug where id, extractor, extractor_key fields from the outer page (ie_result) overwrite the values from the real extractor (info) when processing url_transparent results. The bug description states that these fields should be kept from the real extractor, not overwritten.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.9,
+          "log_tail": "f, url):\n                # This is the real extractor that provides the actual video info\n                return _make_result([{'url': TEST_URL}],\n                                  id='inner_id',\n                                  extractor='inner_extractor',\n                                  extractor_key='inner_extractor_key',\n                                  title='inner title')\n    \n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        result = ydl.extract_info('outer:')\n    \n        # The bug: id, extractor, extractor_key from outer page overwrite inner values\n        # Expected: they should keep the values from the real extractor (inner)\n>       assert result['id'] == 'inner_id', f\"Expected 'inner_id' but got '{result['id']}'\"\nE       AssertionError: Expected 'inner_id' but got 'outer_id'\nE       assert 'outer_id' == 'inner_id'\nE         - inner_id\nE         + outer_id\n\ntest_fa_check_0.py:75: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_olxs86q8/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_url_transparent_preserves_id_extractor_extractor_key\n1 failed, 1 warning in 0.70s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.85,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_p2lpr8ju/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.66s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import os\nimport sys\nimport copy\nimport random\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor import YoutubeIE\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n        self.msgs = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n    def to_screen(self, msg):\n        self.msgs.append(msg)\n\ndef _make_result(formats, **kwargs):\n    res = {\n        'formats': formats,\n        'id': 'testid',\n        'title': 'testttitle',\n        'extractor': 'testex',\n    }\n    res.update(**kwargs)\n    return res\n\ndef test_url_transparent_preserves_inner_fields_property():\n    \"\"\"\n    Generalize check: For url_transparent results, the fields id, extractor, extractor_key\n    from the outer page (ie_result) should NOT overwrite the values from the inner extractor (info).\n    \n    This is a property-based test that checks the invariant over many distinct inputs.\n    \"\"\"\n    random.seed(0)  # Make it deterministic\n    \n    ydl = YDL()\n    \n    # Generate random field names and values\n    outer_id = f'outer_id_{random.randint(1000, 9999)}'\n    inner_id = f'inner_id_{random.randint(1000, 9999)}'\n    outer_extractor = f'outer_extractor_{random.randint(1000, 9999)}'\n    inner_extractor = f'inner_extractor_{random.randint(1000, 9999)}'\n    outer_extractor_key = f'outer_extractor_key_{random.randint(1000, 9999)}'\n    inner_extractor_key = f'inner_extractor_key_{random.randint(1000, 9999)}'\n    \n    class OuterIE(InfoExtractor):\n        _VALID_URL = r'outer:'\n        \n        def _real_extract(self, url):\n            return {\n                '_type': 'url_transparent',\n                'url': 'inner:',\n                'id': outer_id,\n                'extractor': outer_extractor,\n                'extractor_key': outer_extractor_key,\n                'title': f'outer title {random.randint(1, 100)}'\n            }\n    \n    class InnerIE(InfoExtractor):\n        _VALID_URL = r'inner:'\n        \n        def _real_extract(self, url):\n            return _make_result([{'url': TEST_URL}], \n                              id=inner_id,\n                              extractor=inner_extractor,\n                              extractor_key=inner_extractor_key,\n                              title=f'inner title {random.randint(1, 100)}')\n    \n    ydl.add_info_extractor(OuterIE(ydl))\n    ydl.add_info_extractor(InnerIE(ydl))\n    result = ydl.extract_info('outer:')\n    \n    # The invariant: inner values should be preserved, not overwritten by outer values\n    assert result['id'] == inner_id, f\"Expected inner_id '{inner_id}' but got '{result['id']}'\"\n    assert result['extractor'] == inner_extractor, f\"Expected inner_extractor '{inner_extractor}' but got '{result['extractor']}'\"\n    assert result['extractor_key'] == inner_extractor_key, f\"Expected inner_extractor_key '{inner_extractor_key}' but got '{result['extractor_key']}'\"\n    # title from outer should be preserved (it's not in the list of fields to protect)\n    assert result['title'] == f'outer title {random.randint(1, 100)}', f\"Expected outer title but got '{result['title']}'\"",
+      "rationale": "This is a property-based generalize check that verifies the invariant: for url_transparent results, the fields id, extractor, extractor_key from the outer page should NOT overwrite the values from the inner extractor. This check uses random values to ensure it's not overfitting to a specific example.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.38,
+          "log_tail": "turn {\n                    '_type': 'url_transparent',\n                    'url': 'inner:',\n                    'id': outer_id,\n                    'extractor': outer_extractor,\n                    'extractor_key': outer_extractor_key,\n                    'title': f'outer title {random.randint(1, 100)}'\n                }\n    \n        class InnerIE(InfoExtractor):\n            _VALID_URL = r'inner:'\n    \n            def _real_extract(self, url):\n                return _make_result([{'url': TEST_URL}],\n                                  id=inner_id,\n                                  extractor=inner_extractor,\n                                  extractor_key=inner_extractor_key,\n                                  title=f'inner title {random.randint(1, 100)}')\n    \n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        result = ydl.extract_info('outer:')\n    \n        # The invariant: inner values should be preserved, not overwritten by outer values\n>       assert result['id'] == inner_id, f\"Expected inner_id '{inner_id}' but got '{result['id']}'\"\nE       AssertionError: Expected inner_id 'inner_id_7890' but got 'outer_id_7311'\nE       assert 'outer_id_7311' == 'inner_id_7890'\nE         - inner_id_7890\nE         + outer_id_7311\n\ntest_fa_check_1.py:83: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_url_transparent_preserves_inner_fields_property\n1 failed in 0.20s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.38,
+          "log_tail": "                                  extractor=inner_extractor,\n                                  extractor_key=inner_extractor_key,\n                                  title=f'inner title {random.randint(1, 100)}')\n    \n        ydl.add_info_extractor(OuterIE(ydl))\n        ydl.add_info_extractor(InnerIE(ydl))\n        result = ydl.extract_info('outer:')\n    \n        # The invariant: inner values should be preserved, not overwritten by outer values\n        assert result['id'] == inner_id, f\"Expected inner_id '{inner_id}' but got '{result['id']}'\"\n        assert result['extractor'] == inner_extractor, f\"Expected inner_extractor '{inner_extractor}' but got '{result['extractor']}'\"\n        assert result['extractor_key'] == inner_extractor_key, f\"Expected inner_extractor_key '{inner_extractor_key}' but got '{result['extractor_key']}'\"\n        # title from outer should be preserved (it's not in the list of fields to protect)\n>       assert result['title'] == f'outer title {random.randint(1, 100)}', f\"Expected outer title but got '{result['title']}'\"\nE       AssertionError: Expected outer title but got 'outer title 52'\nE       assert 'outer title 52' == 'outer title 62'\nE         - outer title 62\nE         ?             ^\nE         + outer title 52\nE         ?             ^\n\ntest_fa_check_1.py:87: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_url_transparent_preserves_inner_fields_property\n1 failed in 0.20s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import os\nimport sys\nimport copy\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor import YoutubeIE\nfrom youtube_dl.extractor.common import InfoExtractor\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass YDL(FakeYDL):\n    def __init__(self, *args, **kwargs):\n        super(YDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n        self.msgs = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n    def to_screen(self, msg):\n        self.msgs.append(msg)\n\ndef _make_result(formats, **kwargs):\n    res = {\n        'formats': formats,\n        'id': 'testid',\n        'title': 'testttitle',\n        'extractor': 'testex',\n    }\n    res.update(**kwargs)\n    return res\n\ndef test_normal_video_result_still_works():\n    \"\"\"\n    Preserve check: Normal video results (not url_transparent) should still work correctly.\n    This verifies that the patch doesn't break normal video extraction.\n    \"\"\"\n    ydl = YDL()\n    \n    class TestIE(InfoExtractor):\n        _VALID_URL = r'test:'\n        \n        def _real_extract(self, url):\n            return _make_result([{'url': TEST_URL, 'ext': 'mp4', 'height': 720}], \n                              id='test_video_id',\n                              extractor='test_extractor',\n                              extractor_key='test_extractor_key',\n                              title='test video title')\n    \n    ydl.add_info_extractor(TestIE(ydl))\n    result = ydl.extract_info('test:')\n    \n    # Verify normal video result works correctly\n    assert result['id'] == 'test_video_id', f\"Expected 'test_video_id' but got '{result['id']}'\"\n    assert result['extractor'] == 'test_extractor', f\"Expected 'test_extractor' but got '{result['extractor']}'\"\n    assert result['extractor_key'] == 'test_extractor_key', f\"Expected 'test_extractor_key' but got '{result['extractor_key']}'\"\n    assert result['title'] == 'test video title', f\"Expected 'test video title' but got '{result['title']}'\"\n    assert result['formats'] is not None, \"Expected formats to be present\"\n    assert len(result['formats']) > 0, \"Expected at least one format\"",
+      "rationale": "This is a preserve check that verifies normal video results (not url_transparent) still work correctly after the patch. It ensures the patch doesn't break normal video extraction.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.35,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.17s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.15s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

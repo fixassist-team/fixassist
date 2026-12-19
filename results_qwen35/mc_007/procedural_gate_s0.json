@@ -1,0 +1,43 @@
+{
+  "bug_id": "mc_007",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_007",
+    "diff": "--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -48,7 +48,8 @@ def line_total(item: LineItem) -> Decimal:\n     \"\"\"Thành tiền một dòng: đơn giá x số lượng, làm tròn đến đồng.\"\"\"\n-    return round_vnd(item.amount)\n+    return round_vnd(item.amount * item.quantity)\n \n def total_cost(items: list[LineItem]) -> Decimal:\n     \"\"\"Tổng thành tiền các dòng.\"\"\"\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, load_claim, total_cost\n\ndef test_line_total_includes_quantity():\n    \"\"\"Tái hiện lỗi: 2 hộp × 150.000đ chỉ tính 150.000đ thay vì 300.000đ.\"\"\"\n    # Tạo item với đơn giá 150.000 và số lượng 2\n    item = LineItem(\n        code=\"MED001\",\n        description=\"Thuốc A\",\n        amount=Decimal(\"150000\"),\n        service_date=\"2023-01-01\",\n        quantity=2\n    )\n    \n    # Gọi hàm tính tiền dòng\n    result = LineItem._LineItem__line_total(item) if hasattr(LineItem, '_LineItem__line_total') else None\n    \n    # Nếu hàm line_total là module-level, gọi trực tiếp\n    from mini_claim.claims import line_total\n    result = line_total(item)\n    \n    # Kỳ vọng: 150.000 * 2 = 300.000\n    expected = Decimal(\"300000\")\n    \n    # Assert: Code lỗi sẽ trả về 150.000, gây ra AssertionError\n    assert result == expected, f\"Expected {expected} but got {result}. Quantity is ignored.\"\n\ndef test_total_cost_with_quantity():\n    \"\"\"Kiểm tra tổng chi phí của claim có nhiều dòng với số lượng > 1.\"\"\"\n    # Tạo claim với 2 dòng thuốc, mỗi dòng 2 hộp × 150.000đ\n    items = [\n        LineItem(\n            code=\"MED001\",\n            description=\"Thuốc A\",\n            amount=Decimal(\"150000\"),\n            service_date=\"2023-01-01\",\n            quantity=2\n        ),\n        LineItem(\n            code=\"MED002\",\n            description=\"Thuốc B\",\n            amount=Decimal(\"200000\"),\n            service_date=\"2023-01-01\",\n            quantity=1\n        )\n    ]\n    \n    # Gọi hàm tính tổng chi phí\n    from mini_claim.claims import total_cost\n    result = total_cost(items)\n    \n    # Kỳ vọng: (150.000 * 2) + (200.000 * 1) = 300.000 + 200.000 = 500.000\n    expected = Decimal(\"500000\")\n    \n    # Assert: Code lỗi sẽ trả về 150.000 + 200.000 = 350.000, gây ra AssertionError\n    assert result == expected, f\"Expected {expected} but got {result}. Quantity calculation is incorrect.\"\n",
+    "rationale": "### Phân tích ngắn\nCode hiện tại có hàm `line_total` chỉ lấy `item.amount` (đơn giá) và bỏ qua `item.quantity` (số lượng) khi tính tiền. Với input 2 hộp thuốc × 150.000đ, hàm trả về 150.000đ thay vì 300.000đ. Patch cần sửa `line_total` để nhân `amount` với `quantity`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom mini_claim.claims import LineItem, load_claim, total_cost\n\ndef test_line_total_includes_quantity():\n    \"\"\"Tái hiện lỗi: 2 hộp × 150.000đ chỉ tính 150.000đ thay vì 300.000đ.\"\"\"\n    # Tạo item với đơn giá 150.000 và số lượng 2\n    item = LineItem(\n        code=\"MED001\",\n        description=\"Thuốc A\",\n        amount=Decimal(\"150000\"),\n        service_date=\"2023-01-01\",\n        quantity=2\n    )\n    \n    # Gọi hàm tính tiền dòng\n    result = LineItem._LineItem__line_total(item) if hasattr(LineItem, '_LineItem__line_total') else None\n    \n    # Nếu hàm line_total là module-level, gọi trực tiếp\n    from mini_claim.claims import line_total\n    result = line_total(item)\n    \n    # Kỳ vọng: 150.000 * 2 = 300.000\n    expected = Decimal(\"300000\")\n    \n    # Assert: Code lỗi sẽ trả về 150.000, gây ra AssertionError\n    assert result == expected, f\"Expected {expected} but got {result}. Quantity is ignored.\"\n\ndef test_total_cost_with_quantity():\n    \"\"\"Kiểm tra tổng chi phí của claim có nhiều dòng với số lượng > 1.\"\"\"\n    # Tạo claim với 2 dòng thuốc, mỗi dòng 2 hộp × 150.000đ\n    items = [\n        LineItem(\n            code=\"MED001\",\n            description=\"Thuốc A\",\n            amount=Decimal(\"150000\"),\n            service_date=\"2023-01-01\",\n            quantity=2\n        ),\n        LineItem(\n            code=\"MED002\",\n            description=\"Thuốc B\",\n            amount=Decimal(\"200000\"),\n            service_date=\"2023-01-01\",\n            quantity=1\n        )\n    ]\n    \n    # Gọi hàm tính tổng chi phí\n    from mini_claim.claims import total_cost\n    result = total_cost(items)\n    \n    ",
+    "attempt": 1,
+    "tokens": 2412,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.7,
+        "log_tail": " \"\"\"Kiểm tra tổng chi phí của claim có nhiều dòng với số lượng > 1.\"\"\"\n        # Tạo claim với 2 dòng thuốc, mỗi dòng 2 hộp × 150.000đ\n        items = [\n            LineItem(\n                code=\"MED001\",\n                description=\"Thuốc A\",\n                amount=Decimal(\"150000\"),\n                service_date=\"2023-01-01\",\n                quantity=2\n            ),\n            LineItem(\n                code=\"MED002\",\n                description=\"Thuốc B\",\n                amount=Decimal(\"200000\"),\n                service_date=\"2023-01-01\",\n                quantity=1\n            )\n        ]\n    \n        # Gọi hàm tính tổng chi phí\n        from mini_claim.claims import total_cost\n        result = total_cost(items)\n    \n        # Kỳ vọng: (150.000 * 2) + (200.000 * 1) = 300.000 + 200.000 = 500.000\n        expected = Decimal(\"500000\")\n    \n        # Assert: Code lỗi sẽ trả về 150.000 + 200.000 = 350.000, gây ra AssertionError\n>       assert result == expected, f\"Expected {expected} but got {result}. Quantity calculation is incorrect.\"\nE       AssertionError: Expected 500000 but got 350000. Quantity calculation is incorrect.\nE       assert Decimal('350000') == Decimal('500000')\n\ntest_fixassist_agent.py:58: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_line_total_includes_quantity - Assertion...\nFAILED test_fixassist_agent.py::test_total_cost_with_quantity - AssertionErro...\n2 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 19.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

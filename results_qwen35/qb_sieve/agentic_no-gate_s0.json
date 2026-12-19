@@ -1,0 +1,67 @@
+{
+  "bug_id": "qb_sieve",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sieve",
+    "diff": "diff --git a/qbugs/sieve.py b/qbugs/sieve.py\nindex f267cc9..a25735b 100644\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if any(n % p == 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "test_code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_repro():\n    \"\"\"Test that sieve returns only primes (reproduces the bug).\"\"\"\n    # For max=10, primes should be [2, 3, 5, 7]\n    result = sieve(10)\n    assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7] but got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if any(n % p == 0 for p in primes):\n             primes.append(n)\n     return primes\n```",
+    "attempt": 1,
+    "tokens": 76235,
+    "tool_calls": 21
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 169.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_repro():\n    \"\"\"Test that sieve returns only primes (reproduces the bug).\"\"\"\n    # For max=10, primes should be [2, 3, 5, 7]\n    result = sieve(10)\n    assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7] but got {result}\"",
+      "rationale": "The sieve function should return all primes up to max. For max=10, the expected primes are [2, 3, 5, 7]. The original code fails to return these primes.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sieve_repro _______________________________\n\n    def test_sieve_repro():\n        \"\"\"Test that sieve returns only primes (reproduces the bug).\"\"\"\n        # For max=10, primes should be [2, 3, 5, 7]\n        result = sieve(10)\n>       assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7] but got {result}\"\nE       AssertionError: Expected [2, 3, 5, 7] but got []\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fa_check_0.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sieve_repro - AssertionError: Expected [2, 3,...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef is_prime(n):\n    \"\"\"Simple primality test.\"\"\"\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5) + 1, 2):\n        if n % i == 0:\n            return False\n    return True\n\ndef expected_primes(max):\n    \"\"\"Generate expected primes using a correct primality test.\"\"\"\n    return [n for n in range(2, max + 1) if is_prime(n)]\n\ndef test_sieve_generalize():\n    \"\"\"Test that sieve returns correct primes for many inputs (generalize check).\"\"\"\n    test_cases = [\n        (1, []),\n        (2, [2]),\n        (3, [2, 3]),\n        (4, [2, 3]),\n        (5, [2, 3, 5]),\n        (6, [2, 3, 5]),\n        (7, [2, 3, 5, 7]),\n        (8, [2, 3, 5, 7]),\n        (9, [2, 3, 5, 7]),\n        (10, [2, 3, 5, 7]),\n        (11, [2, 3, 5, 7, 11]),\n        (12, [2, 3, 5, 7, 11]),\n        (13, [2, 3, 5, 7, 11, 13]),\n        (14, [2, 3, 5, 7, 11, 13]),\n        (15, [2, 3, 5, 7, 11, 13]),\n        (16, [2, 3, 5, 7, 11, 13]),\n        (17, [2, 3, 5, 7, 11, 13, 17]),\n        (18, [2, 3, 5, 7, 11, 13, 17]),\n        (19, [2, 3, 5, 7, 11, 13, 17, 19]),\n        (20, [2, 3, 5, 7, 11, 13, 17, 19]),\n    ]\n    \n    for max_val, expected in test_cases:\n        result = sieve(max_val)\n        assert result == expected, f\"max={max_val}: expected {expected} but got {result}\"",
+      "rationale": "The sieve function should return all primes up to max for any positive integer max. This check uses a differential oracle (is_prime function) to verify the output is correct for many different inputs, ensuring the fix is general and not just a special case for one input.",
+      "target": "sieve",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "_______________ test_sieve_generalize _____________________________\n\n    def test_sieve_generalize():\n        \"\"\"Test that sieve returns correct primes for many inputs (generalize check).\"\"\"\n        test_cases = [\n            (1, []),\n            (2, [2]),\n            (3, [2, 3]),\n            (4, [2, 3]),\n            (5, [2, 3, 5]),\n            (6, [2, 3, 5]),\n            (7, [2, 3, 5, 7]),\n            (8, [2, 3, 5, 7]),\n            (9, [2, 3, 5, 7]),\n            (10, [2, 3, 5, 7]),\n            (11, [2, 3, 5, 7, 11]),\n            (12, [2, 3, 5, 7, 11]),\n            (13, [2, 3, 5, 7, 11, 13]),\n            (14, [2, 3, 5, 7, 11, 13]),\n            (15, [2, 3, 5, 7, 11, 13]),\n            (16, [2, 3, 5, 7, 11, 13]),\n            (17, [2, 3, 5, 7, 11, 13, 17]),\n            (18, [2, 3, 5, 7, 11, 13, 17]),\n            (19, [2, 3, 5, 7, 11, 13, 17, 19]),\n            (20, [2, 3, 5, 7, 11, 13, 17, 19]),\n        ]\n    \n        for max_val, expected in test_cases:\n            result = sieve(max_val)\n>           assert result == expected, f\"max={max_val}: expected {expected} but got {result}\"\nE           AssertionError: max=2: expected [2] but got []\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:48: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sieve_generalize - AssertionError: max=2: exp...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

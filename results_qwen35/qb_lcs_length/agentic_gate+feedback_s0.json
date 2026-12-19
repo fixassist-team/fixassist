@@ -1,0 +1,180 @@
+{
+  "bug_id": "qb_lcs_length",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_lcs_length",
+    "diff": "diff --git a/qbugs/lcs_length.py b/qbugs/lcs_length.py\nindex 681c964..226f1f3 100644\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -6,7 +6,9 @@ def lcs_length(s, t):\n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n+            else:\n+                dp[i, j] = 0\n \n     return max(dp.values()) if dp else 0\n \n",
+    "test_code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef test_repro_bug():\n    # Test case from the docstring - should return 2 (\"ch\" is the longest common substring)\n    assert lcs_length('witch', 'sandwich') == 2",
+    "rationale": "```diff\n--- a/qbugs/lcs_length.py\n+++ b/qbugs/lcs_length.py\n@@ -1,12 +1,12 @@\n def lcs_length(s, t):\n     from collections import Counter\n \n     dp = Counter()\n \n     for i in range(len(s)):\n         for j in range(len(t)):\n             if s[i] == t[j]:\n-                dp[i, j] = dp[i - 1, j] + 1\n+                dp[i, j] = dp[i - 1, j - 1] + 1\n+            else:\n+                dp[i, j] = 0\n \n     return max(dp.values()) if dp else 0\n```",
+    "attempt": 2,
+    "tokens": 251011,
+    "tool_calls": 48
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        # Test case from the docstring - should return 2 (\"ch\" is the longest common substring)\n>       assert lcs_length('witch', 'sandwich') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('witch', 'sandwich')\n\ntest_fixassist_agent.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_bug - AssertionError: assert 1 == 2\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 201.9,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef test_repro_bug():\n    # Test case from the docstring - should return 2 (\"ch\" is the longest common substring)\n    assert lcs_length('witch', 'sandwich') == 2",
+      "rationale": "Reproduces the bug where lcs_length returns incorrect result. Original code returns 1 instead of 2 for 'witch' and 'sandwich'.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_repro_bug ________________________________\n\n    def test_repro_bug():\n        # Test case from the docstring - should return 2 (\"ch\" is the longest common substring)\n>       assert lcs_length('witch', 'sandwich') == 2\nE       AssertionError: assert 1 == 2\nE        +  where 1 = lcs_length('witch', 'sandwich')\n\ntest_fa_check_0.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro_bug - AssertionError: assert 1 == 2\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef reference_lcs_length(s, t):\n    \"\"\"Reference implementation using dynamic programming for longest common substring.\"\"\"\n    if not s or not t:\n        return 0\n    \n    m, n = len(s), len(t)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    \n    max_len = 0\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if s[i-1] == t[j-1]:\n                dp[i][j] = dp[i-1][j-1] + 1\n                max_len = max(max_len, dp[i][j])\n    \n    return max_len\n\ndef test_generalize_lcs_correctness():\n    \"\"\"Verify lcs_length returns correct result for many inputs using differential oracle.\"\"\"\n    test_cases = [\n        # (s, t, expected)\n        ('witch', 'sandwich', 2),\n        ('meow', 'homeowner', 4),\n        ('', 'abc', 0),\n        ('abc', '', 0),\n        ('abc', 'abc', 3),\n        ('abc', 'def', 0),\n        ('aaaa', 'aa', 2),\n        ('abab', 'abab', 4),\n        ('abcde', 'cde', 3),\n        ('xyz', 'xyz', 3),\n        ('a', 'a', 1),\n        ('a', 'b', 0),\n        ('ab', 'ba', 1),\n        ('abc', 'bca', 1),\n        ('hello', 'world', 0),\n        ('test', 'testing', 3),\n        ('programming', 'programming', 10),\n        ('', '', 0),\n        ('a' * 100, 'a' * 100, 100),\n    ]\n    \n    for s, t, expected in test_cases:\n        result = lcs_length(s, t)\n        ref_result = reference_lcs_length(s, t)\n        assert result == ref_result, f\"For s={repr(s)}, t={repr(t)}: got {result}, expected {expected}, reference gave {ref_result}\"",
+      "rationale": "Generalize check that verifies lcs_length returns correct result for many inputs using a differential oracle (reference implementation). This prevents overfit patches that only work for specific cases.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "___ test_generalize_lcs_correctness ________________________\n\n    def test_generalize_lcs_correctness():\n        \"\"\"Verify lcs_length returns correct result for many inputs using differential oracle.\"\"\"\n        test_cases = [\n            # (s, t, expected)\n            ('witch', 'sandwich', 2),\n            ('meow', 'homeowner', 4),\n            ('', 'abc', 0),\n            ('abc', '', 0),\n            ('abc', 'abc', 3),\n            ('abc', 'def', 0),\n            ('aaaa', 'aa', 2),\n            ('abab', 'abab', 4),\n            ('abcde', 'cde', 3),\n            ('xyz', 'xyz', 3),\n            ('a', 'a', 1),\n            ('a', 'b', 0),\n            ('ab', 'ba', 1),\n            ('abc', 'bca', 1),\n            ('hello', 'world', 0),\n            ('test', 'testing', 3),\n            ('programming', 'programming', 10),\n            ('', '', 0),\n            ('a' * 100, 'a' * 100, 100),\n        ]\n    \n        for s, t, expected in test_cases:\n            result = lcs_length(s, t)\n            ref_result = reference_lcs_length(s, t)\n>           assert result == ref_result, f\"For s={repr(s)}, t={repr(t)}: got {result}, expected {expected}, reference gave {ref_result}\"\nE           AssertionError: For s='witch', t='sandwich': got 1, expected 2, reference gave 2\nE           assert 1 == 2\n\ntest_fa_check_1.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_lcs_correctness - AssertionError: ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef test_preserve_basic_cases():\n    \"\"\"Verify lcs_length handles basic edge cases correctly - these should PASS on original code.\"\"\"\n    # Empty strings\n    assert lcs_length('', '') == 0\n    assert lcs_length('', 'abc') == 0\n    assert lcs_length('abc', '') == 0\n    \n    # Single character same\n    assert lcs_length('a', 'a') == 1\n    \n    # Single character different\n    assert lcs_length('a', 'b') == 0\n    \n    # No common characters\n    assert lcs_length('abc', 'def') == 0\n    assert lcs_length('xyz', 'uvw') == 0",
+      "rationale": "Preserve check for basic edge cases that the original code handles correctly. The fix should not break these cases.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef test_caller_basic_usage():\n    \"\"\"Verify lcs_length can be called with basic inputs - callers should still work.\"\"\"\n    # Basic usage patterns\n    result1 = lcs_length('witch', 'sandwich')\n    result2 = lcs_length('meow', 'homeowner')\n    result3 = lcs_length('abc', 'def')\n    \n    # Just verify the function returns a number\n    assert isinstance(result1, int)\n    assert isinstance(result2, int)\n    assert isinstance(result3, int)",
+      "rationale": "Caller check to ensure the function can be called and returns a valid result. Since there are no external callers, this is a basic usage test.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.lcs_length import lcs_length\n\ndef test_caller_basic_usage():\n    \"\"\"Verify lcs_length can be called with basic inputs - callers should still work.\"\"\"\n    # Basic usage patterns\n    result1 = lcs_length('witch', 'sandwich')\n    result2 = lcs_length('meow', 'homeowner')\n    result3 = lcs_length('abc', 'def')\n    \n    # Just verify the function returns a number\n    assert isinstance(result1, int)\n    assert isinstance(result2, int)\n    assert isinstance(result3, int)",
+      "rationale": "Caller check to ensure the function can be called and returns a valid result. Since there are no external callers, this is a basic usage test.",
+      "target": "lcs_length",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

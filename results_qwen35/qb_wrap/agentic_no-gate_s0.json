@@ -1,0 +1,86 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "diff --git a/qbugs/wrap.py b/qbugs/wrap.py\nindex 468554c..60720e5 100644\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,7 +1,7 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n-        end = text.rfind(' ', 0, cols + 1)\n+        end = text.rfind(' ', 0, cols)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n",
+    "test_code": "import pytest\nfrom qbugs.wrap import wrap\n\ndef test_wrap_bug_repro():\n    \"\"\"\n    Bug: When text has a space exactly at position cols, the original code\n    includes that space in the line (because rfind with cols+1 finds it),\n    but the correct behavior should exclude it.\n    \n    Example: text=\"abc de f\", cols=4\n    - Space at position 3 and 5\n    - rfind(' ', 0, 5) finds space at 5 (includes it in line) -> line=\"abc de\" (length 6 > cols)\n    - rfind(' ', 0, 4) finds space at 3 (excludes space at 5) -> line=\"abc \" (length 4)\n    \"\"\"\n    # Test case: space exactly at position cols\n    text = \"abc de f\"  # positions: 0:a, 1:b, 2:c, 3: , 4:d, 5:e, 6: , 7:f\n    cols = 4\n    \n    result = wrap(text, cols)\n    \n    # Check that all lines are <= cols\n    for line in result:\n        assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n    \n    # Check that concatenation returns original text\n    assert \"\".join(result) == text, f\"Joined result '{''.join(result)}' != original '{text}'\"\n    \n    # The key test: with space at position cols, we should NOT include that space in the line\n    # Original buggy behavior: line would be \"abc de\" (length 6)\n    # Correct behavior: line should be \"abc \" (length 4)\n    assert result[0] == \"abc \", f\"Expected first line 'abc ' but got '{result[0]}'\"",
+    "rationale": "```diff\n--- a/qbugs/wrap.py\n+++ b/qbugs/wrap.py\n@@ -1,11 +1,11 @@\n def wrap(text, cols):\n     lines = []\n     while len(text) > cols:\n-        end = text.rfind(' ', 0, cols + 1)\n+        end = text.rfind(' ', 0, cols)\n         if end == -1:\n             end = cols\n         line, text = text[:end], text[end:]\n         lines.append(line)\n \n     return lines\n```",
+    "attempt": 1,
+    "tokens": 209682,
+    "tool_calls": 35
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 131.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.wrap import wrap\n\ndef test_wrap_bug_repro():\n    \"\"\"\n    Bug: When text has a space exactly at position cols, the original code\n    includes that space in the line (because rfind with cols+1 finds it),\n    but the correct behavior should exclude it.\n    \n    Example: text=\"abc de f\", cols=4\n    - Space at position 3 and 5\n    - rfind(' ', 0, 5) finds space at 5 (includes it in line) -> line=\"abc de\" (length 6 > cols)\n    - rfind(' ', 0, 4) finds space at 3 (excludes space at 5) -> line=\"abc \" (length 4)\n    \"\"\"\n    # Test case: space exactly at position cols\n    text = \"abc de f\"  # positions: 0:a, 1:b, 2:c, 3: , 4:d, 5:e, 6: , 7:f\n    cols = 4\n    \n    result = wrap(text, cols)\n    \n    # Check that all lines are <= cols\n    for line in result:\n        assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n    \n    # Check that concatenation returns original text\n    assert \"\".join(result) == text, f\"Joined result '{''.join(result)}' != original '{text}'\"\n    \n    # The key test: with space at position cols, we should NOT include that space in the line\n    # Original buggy behavior: line would be \"abc de\" (length 6)\n    # Correct behavior: line should be \"abc \" (length 4)\n    assert result[0] == \"abc \", f\"Expected first line 'abc ' but got '{result[0]}'\"",
+      "rationale": "Reproduces the bug where wrap() includes a space at position cols in the line, causing line length to exceed cols. The fix should exclude that space.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.69,
+          "log_tail": "wrap_bug_repro ______________________________\n\n    def test_wrap_bug_repro():\n        \"\"\"\n        Bug: When text has a space exactly at position cols, the original code\n        includes that space in the line (because rfind with cols+1 finds it),\n        but the correct behavior should exclude it.\n    \n        Example: text=\"abc de f\", cols=4\n        - Space at position 3 and 5\n        - rfind(' ', 0, 5) finds space at 5 (includes it in line) -> line=\"abc de\" (length 6 > cols)\n        - rfind(' ', 0, 4) finds space at 3 (excludes space at 5) -> line=\"abc \" (length 4)\n        \"\"\"\n        # Test case: space exactly at position cols\n        text = \"abc de f\"  # positions: 0:a, 1:b, 2:c, 3: , 4:d, 5:e, 6: , 7:f\n        cols = 4\n    \n        result = wrap(text, cols)\n    \n        # Check that all lines are <= cols\n        for line in result:\n            assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n    \n        # Check that concatenation returns original text\n>       assert \"\".join(result) == text, f\"Joined result '{''.join(result)}' != original '{text}'\"\nE       AssertionError: Joined result 'abc de' != original 'abc de f'\nE       assert 'abc de' == 'abc de f'\nE         \nE         - abc de f\nE         ?       --\nE         + abc de\n\ntest_fa_check_0.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_wrap_bug_repro - AssertionError: Joined resul...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport random\nfrom qbugs.wrap import wrap\n\ndef test_wrap_generalize_differential():\n    \"\"\"\n    Generalize check: verify wrap() produces correct output for many inputs.\n    \n    The invariant: \n    1. All lines must be <= cols\n    2. Concatenation of all lines must equal original text\n    3. No word should be broken (spaces preserved)\n    \n    We use a differential oracle: for each input, we verify the output satisfies\n    the core invariants that separate buggy from fixed behavior.\n    \"\"\"\n    random.seed(0)\n    \n    # Generate various test cases\n    test_cases = [\n        # (text, cols)\n        (\"abc de f\", 4),  # space at position 3 and 5, cols=4\n        (\"hello world\", 5),  # space at position 5, cols=5\n        (\"a b c d e f\", 3),  # multiple spaces, small cols\n        (\"no spaces\", 5),  # no spaces, should be one line\n        (\"\", 5),  # empty string\n        (\"a\", 5),  # single character\n        (\"a \" * 10, 5),  # repeated space\n        (\"word1 word2 word3 word4 word5\", 10),  # multiple words\n        (\"   leading spaces\", 10),  # leading spaces\n        (\"trailing spaces   \", 10),  # trailing spaces\n        (\"  multiple   spaces  \", 10),  # multiple spaces\n        (\"a\" * 20, 10),  # no spaces, long text\n        (\"a b c d e f g h i j k l m n o p q r s t\", 5),  # many words\n    ]\n    \n    for text, cols in test_cases:\n        result = wrap(text, cols)\n        \n        # Invariant 1: all lines <= cols\n        for line in result:\n            assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n        \n        # Invariant 2: concatenation equals original text\n        assert \"\".join(result) == text, f\"Joined '{''.join(result)}' != original '{text}'\"\n        \n        # Invariant 3: no word is broken (check that spaces are preserved)\n        # Count spaces in original and in result\n        orig_spaces = text.count(' ')\n        result_spaces = sum(line.count(' ') for line in result)\n        assert orig_spaces == result_spaces, f\"Space count mismatch: {orig_spaces} vs {result_spaces}\"",
+      "rationale": "Generalize check that verifies wrap() produces correct output for many inputs. Uses differential oracle to check core invariants: all lines <= cols, concatenation equals original text, and spaces are preserved. This prevents overfit patches that only fix the specific example.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": " space at position 5, cols=5\n            (\"a b c d e f\", 3),  # multiple spaces, small cols\n            (\"no spaces\", 5),  # no spaces, should be one line\n            (\"\", 5),  # empty string\n            (\"a\", 5),  # single character\n            (\"a \" * 10, 5),  # repeated space\n            (\"word1 word2 word3 word4 word5\", 10),  # multiple words\n            (\"   leading spaces\", 10),  # leading spaces\n            (\"trailing spaces   \", 10),  # trailing spaces\n            (\"  multiple   spaces  \", 10),  # multiple spaces\n            (\"a\" * 20, 10),  # no spaces, long text\n            (\"a b c d e f g h i j k l m n o p q r s t\", 5),  # many words\n        ]\n    \n        for text, cols in test_cases:\n            result = wrap(text, cols)\n    \n            # Invariant 1: all lines <= cols\n            for line in result:\n                assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n    \n            # Invariant 2: concatenation equals original text\n>           assert \"\".join(result) == text, f\"Joined '{''.join(result)}' != original '{text}'\"\nE           AssertionError: Joined 'abc de' != original 'abc de f'\nE           assert 'abc de' == 'abc de f'\nE             \nE             - abc de f\nE             ?       --\nE             + abc de\n\ntest_fa_check_1.py:45: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_wrap_generalize_differential - AssertionError...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.wrap import wrap\n\ndef test_wrap_preserve_normal_inputs():\n    \"\"\"\n    Preserve check: verify that normal inputs (without the bug condition)\n    still produce correct output. These should PASS on the original code.\n    \n    Core invariants:\n    1. All lines <= cols\n    2. Concatenation equals original text\n    \"\"\"\n    # Normal cases where space is not at position cols\n    test_cases = [\n        (\"hello world\", 10),\n        (\"a b c\", 5),\n        (\"no spaces\", 5),\n        (\"a b c d e\", 10),\n        (\"word1 word2\", 5),\n        (\"short\", 10),\n        (\"a b c d e f g h i j k l m n o p q r s t u v w x y z\", 10),\n    ]\n    \n    for text, cols in test_cases:\n        result = wrap(text, cols)\n        \n        # Check that all lines are <= cols\n        for line in result:\n            assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n        \n        # Check that concatenation equals original text\n        assert \"\".join(result) == text, f\"Joined '{''.join(result)}' != original '{text}'\"",
+      "rationale": "Preserve check that verifies normal inputs still produce correct output. All lines should be <= cols and concatenation should equal original text. This should PASS on the original code for these normal cases.",
+      "target": "wrap",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "_______\n\n    def test_wrap_preserve_normal_inputs():\n        \"\"\"\n        Preserve check: verify that normal inputs (without the bug condition)\n        still produce correct output. These should PASS on the original code.\n    \n        Core invariants:\n        1. All lines <= cols\n        2. Concatenation equals original text\n        \"\"\"\n        # Normal cases where space is not at position cols\n        test_cases = [\n            (\"hello world\", 10),\n            (\"a b c\", 5),\n            (\"no spaces\", 5),\n            (\"a b c d e\", 10),\n            (\"word1 word2\", 5),\n            (\"short\", 10),\n            (\"a b c d e f g h i j k l m n o p q r s t u v w x y z\", 10),\n        ]\n    \n        for text, cols in test_cases:\n            result = wrap(text, cols)\n    \n            # Check that all lines are <= cols\n            for line in result:\n                assert len(line) <= cols, f\"Line '{line}' has length {len(line)} > cols {cols}\"\n    \n            # Check that concatenation equals original text\n>           assert \"\".join(result) == text, f\"Joined '{''.join(result)}' != original '{text}'\"\nE           AssertionError: Joined 'hello' != original 'hello world'\nE           assert 'hello' == 'hello world'\nE             \nE             - hello world\nE             + hello\n\ntest_fa_check_2.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_wrap_preserve_normal_inputs - AssertionError:...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n= 'hello world'\nE             \nE             - hello world\nE             + hello\n\ntest_fa_check_2.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_wrap_preserve_normal_inputs - AssertionError:...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

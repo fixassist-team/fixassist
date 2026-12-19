@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_005",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_005",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 2dc3879..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,5 +46,5 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n",
+    "test_code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_load_policy_without_excluded_services():\n    \"\"\"Tải hợp đồng không có danh sách dịch vụ loại trừ thì không crash, mà trả về danh sách rỗng.\"\"\"\n    # Input mô tả lỗi: thiếu key \"excluded_services\"\n    d = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        # Thiếu key \"excluded_services\"\n    }\n    \n    # Code lỗi sẽ ném KeyError ở đây\n    policy = load_policy(d)\n    \n    # Kiểm tra kết quả mong đợi: Policy được tạo thành công và excluded_services là list rỗng\n    assert policy.excluded_services == []\n",
+    "rationale": "### Phân tích ngắn\nMã nguồn hiện tại trong hàm `load_policy` cố gắng truy cập `d[\"excluded_services\"]` trực tiếp mà không kiểm tra sự tồn tại của key này. Khi JSON hợp đồng không có trường `excluded_services`, Python sẽ ném ra `KeyError`. Hàm mong đợi nhận được một dict có đầy đủ các key hoặc có logic xử lý trường thiếu để trả về danh sách rỗng.\n\n```python\nimport pytest\nfrom mini_claim.policy import load_policy\n\ndef test_load_policy_without_excluded_services():\n    \"\"\"Tải hợp đồng không có danh sách dịch vụ loại trừ thì không crash, mà trả về danh sách rỗng.\"\"\"\n    # Input mô tả lỗi: thiếu key \"excluded_services\"\n    d = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        # Thiếu key \"excluded_services\"\n    }\n    \n    # Code lỗi sẽ ném KeyError ở đây\n    policy = load_policy(d)\n    \n    # Kiểm tra kết quả mong đợi: Policy được tạo thành công và excluded_services là list rỗng\n    assert policy.excluded_services == []\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -64,7 +64,7 @@ def load_policy(d: dict) -> Policy:\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n```",
+    "attempt": 3,
+    "tokens": 5391,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "ng không có danh sách dịch vụ loại trừ thì không crash, mà trả về danh sách rỗng.\"\"\"\n        # Input mô tả lỗi: thiếu key \"excluded_services\"\n        d = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"1000000\",\n            \"copay_percent\": \"10\",\n            # Thiếu key \"excluded_services\"\n        }\n    \n        # Code lỗi sẽ ném KeyError ở đây\n>       policy = load_policy(d)\n\ntest_fixassist_agent.py:18: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'POL-001', 'holder': 'John Doe', 'start': '2023-01-01', 'end': '2023-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_load_policy_without_excluded_services - ...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 31.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

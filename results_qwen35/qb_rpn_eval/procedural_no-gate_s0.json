@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "import pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_subtraction_order():\n    \"\"\"Test case from user description: [3.0, 5.0, '-'] should return -2.0, not 2.0.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0\n\ndef test_rpn_division_order():\n    \"\"\"Test case from user description: [3.0, 5.0, '/'] should return 0.6, not 0.6 (wait, 3/5=0.6, 5/3=1.66). \n    Let's use a clearer case: [5.0, 3.0, '/'] -> 5/3 = 1.666..., code does 3/5 = 0.6.\"\"\"\n    result = rpn_eval([5.0, 3.0, '/'])\n    assert result == 5.0 / 3.0\n\ndef test_rpn_multiplication_order():\n    \"\"\"Multiplication is commutative, so no specific order test needed here, but subtraction/division are not.\"\"\"\n    pass\n\ndef test_rpn_addition_order():\n    \"\"\"Addition is commutative.\"\"\"\n    pass\n",
+    "rationale": "### Phân tích ngắn\nHàm `rpn_eval` xử lý biểu thức RPN bằng cách đẩy số lên stack và khi gặp toán tử thì lấy 2 phần tử trên cùng stack. Lỗi nằm ở việc lấy toán hạng: code lấy `a = stack.pop()` (phần tử mới nhất) và `b = stack.pop()` (phần tử cũ hơn), sau đó gọi `op(token, a, b)`. Trong toán học và RPN chuẩn, toán tử hoạt động trên `(b, a)` (phần tử dưới cùng trước, phần tử trên cùng sau), tức là `b - a` cho phép trừ, nhưng code lại tính `a - b`. Ví dụ `[3.0, 5.0, '-']` nên trả về `3 - 5 = -2`, nhưng code trả về `5 - 3 = 2`.\n\n```python\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_subtraction_order():\n    \"\"\"Test case from user description: [3.0, 5.0, '-'] should return -2.0, not 2.0.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0\n\ndef test_rpn_division_order():\n    \"\"\"Test case from user description: [3.0, 5.0, '/'] should return 0.6, not 0.6 (wait, 3/5=0.6, 5/3=1.66). \n    Let's use a clearer case: [5.0, 3.0, '/'] -> 5/3 = 1.666..., code does 3/5 = 0.6.\"\"\"\n    result = rpn_eval([5.0, 3.0, '/'])\n    assert result == 5.0 / 3.0\n\ndef test_rpn_multiplication_order():\n    \"\"\"Multiplication is commutative, so no specific order test needed here, but subtraction/division are not.\"\"\"\n    pass\n\ndef test_rpn_addition_order():\n    \"\"\"Addition is commutative.\"\"\"\n    pass\n```\n\n```diff\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -14,8 +14,8 @@ def rpn_eval(tokens):\n         else:\n             a = stack.pop()\n             b = stack.pop()\n-            stack.append(\n-                op(token, a, b)\n-            )\n+            stack.append(\n+                op(token, b, a)\n+            )\n```",
+    "attempt": 1,
+    "tokens": 1757,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 5.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

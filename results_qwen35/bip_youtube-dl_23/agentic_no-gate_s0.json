@@ -1,0 +1,86 @@
+{
+  "bug_id": "bip_youtube-dl_23",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_23",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex cf46711b9..55152c6be 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2134,7 +2134,7 @@ def js_to_json(code):\n     return re.sub(r'''(?sx)\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n-        /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        /\\*.*?\\*/|,(?=\\s*[\\]}])|//.*?(?=\\n|$)|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n",
+    "test_code": "import pytest\nimport json\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_comment_line():\n    \"\"\"Test that js_to_json handles // line comments correctly.\"\"\"\n    # The bug: js_to_json does not handle // comments\n    inp = '{ 0: // comment\\n1 }'\n    result = js_to_json(inp)\n    # The result should be valid JSON that can be parsed\n    parsed = json.loads(result)\n    assert parsed == {'0': '1'}",
+    "rationale": "```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2134,7 +2134,8 @@ def js_to_json(code):\n     return re.sub(r'''(?sx)\n         \"(?:[^\"\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^\"\\\\]*\"|\n         '(?:[^'\\\\]*(?:\\\\\\\\|\\\\['\"nurtbfx/\\n]))*[^'\\\\]*'|\n-        /\\*.*?\\*/|,(?=\\s*[\\]}])|\n+        /\\*.*?\\*/|,(?=\\s*[\\]}])|//.*?(?=\\n|$)|\n         [a-zA-Z_][.a-zA-Z_0-9]*|\n         \\b(?:0[xX][0-9a-fA-F]+|0+[0-7]+)(?:\\s*:)?|\n         [0-9]+(?=\\s*:)\n```",
+    "attempt": 1,
+    "tokens": 327280,
+    "tool_calls": 35
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 385.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nimport json\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_comment_line():\n    \"\"\"Test that js_to_json handles // line comments correctly.\"\"\"\n    # The bug: js_to_json does not handle // comments\n    inp = '{ 0: // comment\\n1 }'\n    result = js_to_json(inp)\n    # The result should be valid JSON that can be parsed\n    parsed = json.loads(result)\n    assert parsed == {'0': '1'}",
+      "rationale": "Reproduces the bug described: js_to_json does not handle // line comments, causing JSONDecodeError when trying to parse the output. The fix should make the output valid JSON.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.76,
+          "log_tail": "ec70>\ns = '{ \"0\": // \"comment\"\\n1 }', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/douyutv.py:115\n  /tmp/fa_wt_qowmecvy/youtube_dl/extractor/douyutv.py:115: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/pandatv.py:36\n  /tmp/fa_wt_qowmecvy/youtube_dl/extractor/pandatv.py:36: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_js_to_json_comment_line - json.decoder.JSONDe...\n1 failed, 2 warnings in 0.59s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport json\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_comments_property():\n    \"\"\"Property check: js_to_json should handle various comment patterns and produce valid JSON.\"\"\"\n    # Test various comment patterns\n    test_cases = [\n        # Line comments\n        ('{ 0: // comment\\n1 }', {'0': '1'}),\n        ('{a: // comment\\nb: 1}', {'a': 'b', 'b': '1'}),\n        ('{ 0: // comment1\\n// comment2\\n1 }', {'0': '1'}),\n        \n        # Block comments\n        ('{ 0: /* comment */ 1 }', {'0': '1'}),\n        ('{a: /* comment */ b: 1}', {'a': 'b', 'b': '1'}),\n        ('{ 0: /* comment1\\ncomment2 */ 1 }', {'0': '1'}),\n        \n        # Mixed comments\n        ('{ 0: // line\\n/* block */ 1 }', {'0': '1'}),\n        ('{ 0: /* block */ // line\\n1 }', {'0': '1'}),\n        \n        # Empty comments\n        ('{ 0: //\\n1 }', {'0': '1'}),\n        ('{ 0: /* */ 1 }', {'0': '1'}),\n        \n        # Comments at different positions\n        ('// comment\\n{ 0: 1 }', {'0': '1'}),\n        ('{ 0: 1 }\\n// comment', {'0': '1'}),\n        ('{ 0: 1 // comment }', {'0': '1'}),\n    ]\n    \n    for inp, expected in test_cases:\n        result = js_to_json(inp)\n        parsed = json.loads(result)\n        assert parsed == expected, f\"Failed for input: {inp!r}, got {parsed}, expected {expected}\"",
+      "rationale": "Generalize check: verifies that js_to_json handles various comment patterns (// line comments and /* */ block comments) and produces valid JSON that parses correctly. This property must hold for any correct fix, preventing overfit patches that only handle the specific example.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.38,
+          "log_tail": "ck_1.py:35: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/__init__.py:357: in loads\n    return _default_decoder.decode(s)\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:337: in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <json.decoder.JSONDecoder object at 0x7f64248e1c70>\ns = '{ \"0\": // \"comment\"\\n1 }', idx = 0\n\n    def raw_decode(self, s, idx=0):\n        \"\"\"Decode a JSON document from ``s`` (a ``str`` beginning with\n        a JSON document) and return a 2-tuple of the Python\n        representation and the index in ``s`` where the document ended.\n    \n        This can be used to decode a JSON document from a string that may\n        have extraneous data at the end.\n    \n        \"\"\"\n        try:\n            obj, end = self.scan_once(s, idx)\n        except StopIteration as err:\n>           raise JSONDecodeError(\"Expecting value\", s, err.value) from None\nE           json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/json/decoder.py:355: JSONDecodeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_js_to_json_comments_property - json.decoder.J...\n1 failed in 0.20s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nimport json\nfrom youtube_dl.utils import js_to_json\n\ndef test_js_to_json_existing_behavior():\n    \"\"\"Preserve check: existing correct behavior should not be changed by the comment fix.\"\"\"\n    # Test cases from existing tests that should still work\n    test_cases = [\n        # Basic JSON conversion\n        ('{\"foo\":101}', {'foo': 101}),\n        ('{\"duration\": \"00:01:07\"}', {'duration': '00:01:07'}),\n        \n        # Edge cases\n        ('{\"abc\": true}', {'abc': True}),\n        ('[\"abc\", \"def\",]', ['abc', 'def']),\n        ('{\"abc\": \"def\",}', {'abc': 'def'}),\n        \n        # Block comments (already handled before)\n        ('{ 0: /* \" \\n */ \",]\" , }', {'0': ',]'}),\n        \n        # Hex/octal numbers\n        ('{0xff:0xff}', {'255': 255}),\n        ('{077:077}', {'63': 63}),\n        ('{42:42}', {'42': 42}),\n        \n        # Special characters\n        (r'[\"<p>x<\\/p>\"]', ['<p>x</p>']),\n        (r'[\"\\xaa\"]', ['\\u00aa']),\n        (\"['a\\\\\\nb']\", ['ab']),\n    ]\n    \n    for inp, expected in test_cases:\n        result = js_to_json(inp)\n        parsed = json.loads(result)\n        assert parsed == expected, f\"Failed for input: {inp!r}, got {parsed}, expected {expected}\"",
+      "rationale": "Preserve check: ensures that the comment fix does not break existing correct behavior. All these test cases should continue to work after the patch.",
+      "target": "js_to_json",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.31,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.14s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

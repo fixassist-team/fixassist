@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_rpn_eval",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_rpn_eval",
+    "diff": "diff --git a/qbugs/rpn_eval.py b/qbugs/rpn_eval.py\nindex b48db47..da82526 100644\n--- a/qbugs/rpn_eval.py\n+++ b/qbugs/rpn_eval.py\n@@ -17,7 +17,7 @@ def rpn_eval(tokens):\n             a = stack.pop()\n             b = stack.pop()\n             stack.append(\n-                op(token, a, b)\n+                op(token, b, a)\n             )\n \n     return stack.pop()\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test subtraction: '3 5 -' should be 3 - 5 = -2.\n    Current buggy code pops '5' as 'a' and '3' as 'b', computing 5 - 3 = 2.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.0, f\"Expected -2.0, got {result}\"\n\ndef test_rpn_eval_division_order():\n    \"\"\"Test division: '3.0 5.0 /' should be 3.0 / 5.0 = 0.6.\n    Current buggy code pops '5.0' as 'a' and '3.0' as 'b', computing 5.0 / 3.0 ≈ 1.666...\"\"\"\n    result = rpn_eval([3.0, 5.0, '/'])\n    assert result == 0.6, f\"Expected 0.6, got {result}\"\n\ndef test_rpn_eval_addition_still_works():\n    \"\"\"Ensure addition still works correctly after fixing subtraction/division.\"\"\"\n    result = rpn_eval([3.0, 5.0, '+'])\n    assert result == 8.0, f\"Expected 8.0, got {result}\"\n\ndef test_rpn_eval_multiplication_still_works():\n    \"\"\"Ensure multiplication still works correctly after fixing subtraction/division.\"\"\"\n    result = rpn_eval([3.0, 5.0, '*'])\n    assert result == 15.0, f\"Expected 15.0, got {result}\"\n\ndef test_rpn_eval_complex_expression():\n    \"\"\"Test complex expression: '3 5 + 2 /' -> (3+5)/2 = 4.0.\"\"\"\n    result = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n    assert result == 4.0, f\"Expected 4.0, got {result}\"\n",
+    "rationale": "### Phân tích ngắn\nHàm `rpn_eval` xử lý biểu thức RPN bằng cách đẩy số lên stack và khi gặp toán tử thì lấy 2 phần tử trên cùng stack. Lỗi nằm ở việc lấy toán hạng thứ nhất (`a`) và toán hạng thứ hai (`b`) theo thứ tự ngược lại so với toán học thông thường (ví dụ: `3 5 +` nên là `3 + 5 = 8`, nhưng code lấy `5` rồi `3` nên tính `5 + 3 = 8` - đúng cho cộng trừ nhân chia? Không, lỗi thực sự nằm ở việc lấy `a` và `b`. Code: `a = stack.pop()` (lấy phần tử trên cùng), `b = stack.pop()` (lấy phần tử dưới cùng). Với `3, 5, +`: stack ban đầu `[3, 5]`. Pop `a` -> 5, Pop `b` -> 3. Tính `5 + 3 = 8`. Kết quả đúng? Không, RPN `3 5 +` nghĩa là lấy 3, lấy 5, cộng chúng. Thứ tự cộng trừ nhân chia không đổi kết quả. Lỗi thực sự là ở việc lấy toán hạng. Trong RPN, khi gặp toán tử, phần tử đầu tiên được đẩy vào stack là toán hạng trái (left operand), phần tử sau là toán hạng phải (right operand). Stack: `[left, right]`. `pop()` lấy `right` ra trước, `pop()` lấy `left` ra sau. Code hiện tại: `a = pop()` (lấy right), `b = pop()` (lấy left). Sau đó gọi `op(token, a, b)`.\n- Với `+`, `-`, `*`, `/`: `a + b` hay `a - b` hay `a * b` hay `a / b`.\n- Nếu `a` là right, `b` là left:\n  - `+`: `right + left` = `left + right` (Đúng)\n  - `*`: `right * left` = `left * right` (Đúng)\n  - `-`: `right - left` (Sai, cần `left - right`)\n  - `/`: `right / left` (Sai, cần `left / right`)\nVậy lỗi là ở việc hoán đổi thứ tự của `a` và `b` khi thực hiện phép trừ và chia. Code hiện tại lấy `a` là phần tử trên cùng (right operand) và `b` là phần tử dưới cùng (left operand), rồi dùng `a` làm toán hạng trái. Cần đổi lại: `a` phải là left, `b` phải là right.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.rpn_eval import rpn_eval\n\ndef test_rpn_eval_subtraction_order():\n    \"\"\"Test subtraction: '3 5 -' should be 3 - 5 = -2.\n    Current buggy code pops '5' as 'a' and '3' as 'b', computing 5 - 3 = 2.\"\"\"\n    result = rpn_eval([3.0, 5.0, '-'])\n    assert result == -2.",
+    "attempt": 2,
+    "tokens": 4328,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": ".0, '-'])\n>       assert result == -2.0, f\"Expected -2.0, got {result}\"\nE       AssertionError: Expected -2.0, got 2.0\nE       assert 2.0 == -2.0\n\ntest_fixassist_agent.py:9: AssertionError\n_________________________ test_rpn_eval_division_order _________________________\n\n    def test_rpn_eval_division_order():\n        \"\"\"Test division: '3.0 5.0 /' should be 3.0 / 5.0 = 0.6.\n        Current buggy code pops '5.0' as 'a' and '3.0' as 'b', computing 5.0 / 3.0 ≈ 1.666...\"\"\"\n        result = rpn_eval([3.0, 5.0, '/'])\n>       assert result == 0.6, f\"Expected 0.6, got {result}\"\nE       AssertionError: Expected 0.6, got 1.6666666666666667\nE       assert 1.6666666666666667 == 0.6\n\ntest_fixassist_agent.py:15: AssertionError\n_______________________ test_rpn_eval_complex_expression _______________________\n\n    def test_rpn_eval_complex_expression():\n        \"\"\"Test complex expression: '3 5 + 2 /' -> (3+5)/2 = 4.0.\"\"\"\n        result = rpn_eval([3.0, 5.0, '+', 2.0, '/'])\n>       assert result == 4.0, f\"Expected 4.0, got {result}\"\nE       AssertionError: Expected 4.0, got 0.25\nE       assert 0.25 == 4.0\n\ntest_fixassist_agent.py:30: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_rpn_eval_subtraction_order - AssertionEr...\nFAILED test_fixassist_agent.py::test_rpn_eval_division_order - AssertionError...\nFAILED test_fixassist_agent.py::test_rpn_eval_complex_expression - AssertionE...\n3 failed, 2 passed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".....                                                                    [100%]\n5 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 33.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,105 @@
+{
+  "bug_id": "qb_pascal",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_pascal",
+    "diff": "diff --git a/qbugs/pascal.py b/qbugs/pascal.py\nindex caf2aea..672c178 100644\n--- a/qbugs/pascal.py\n+++ b/qbugs/pascal.py\n@@ -3,7 +3,7 @@ def pascal(n):\n     rows = [[1]]\n     for r in range(1, n):\n         row = []\n-        for c in range(0, r):\n+        for c in range(0, r + 1):\n             upleft = rows[r - 1][c - 1] if c > 0 else 0\n             upright = rows[r - 1][c] if c < r else 0\n             row.append(upleft + upright)\n",
+    "test_code": "import pytest\nfrom qbugs.pascal import pascal\n\ndef test_pascal_bug_repro():\n    \"\"\"Test that pascal returns correct Pascal's triangle rows.\n    The bug causes missing elements in rows > 0.\n    \"\"\"\n    # Test n=2 - the bug causes missing second element\n    result = pascal(2)\n    expected = [[1], [1, 1]]\n    assert result == expected, f\"Expected {expected}, got {result}\"\n    \n    # Test n=3 - the bug causes IndexError\n    # This test should fail with the original code due to IndexError\n    try:\n        result = pascal(3)\n        # If we get here, check the result\n        expected = [[1], [1, 1], [1, 2, 1]]\n        assert result == expected, f\"Expected {expected}, got {result}\"\n    except IndexError:\n        pytest.fail(\"pascal(3) raised IndexError - bug present\")",
+    "rationale": "```diff\n--- a/qbugs/pascal.py\n+++ b/qbugs/pascal.py\n@@ -1,13 +1,13 @@\n \n def pascal(n):\n     rows = [[1]]\n     for r in range(1, n):\n         row = []\n-        for c in range(0, r):\n+        for c in range(0, r + 1):\n             upleft = rows[r - 1][c - 1] if c > 0 else 0\n             upright = rows[r - 1][c] if c < r else 0\n             row.append(upleft + upright)\n         rows.append(row)\n \n     return rows\n```",
+    "attempt": 1,
+    "tokens": 211776,
+    "tool_calls": 35
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 118.8,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.pascal import pascal\n\ndef test_pascal_bug_repro():\n    \"\"\"Test that pascal returns correct Pascal's triangle rows.\n    The bug causes missing elements in rows > 0.\n    \"\"\"\n    # Test n=2 - the bug causes missing second element\n    result = pascal(2)\n    expected = [[1], [1, 1]]\n    assert result == expected, f\"Expected {expected}, got {result}\"\n    \n    # Test n=3 - the bug causes IndexError\n    # This test should fail with the original code due to IndexError\n    try:\n        result = pascal(3)\n        # If we get here, check the result\n        expected = [[1], [1, 1], [1, 2, 1]]\n        assert result == expected, f\"Expected {expected}, got {result}\"\n    except IndexError:\n        pytest.fail(\"pascal(3) raised IndexError - bug present\")",
+      "rationale": "This test reproduces the bug described: pascal returns incorrect results for certain inputs. The bug causes missing elements in rows (e.g., pascal(2) returns [[1], [1]] instead of [[1], [1, 1]]) and causes IndexError for n >= 3. The test must FAIL on the original code and PASS once the bug is fixed.",
+      "target": "pascal",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_pascal_bug_repro _____________________________\n\n    def test_pascal_bug_repro():\n        \"\"\"Test that pascal returns correct Pascal's triangle rows.\n        The bug causes missing elements in rows > 0.\n        \"\"\"\n        # Test n=2 - the bug causes missing second element\n        result = pascal(2)\n        expected = [[1], [1, 1]]\n>       assert result == expected, f\"Expected {expected}, got {result}\"\nE       AssertionError: Expected [[1], [1, 1]], got [[1], [1]]\nE       assert [[1], [1]] == [[1], [1, 1]]\nE         \nE         At index 1 diff: [1] != [1, 1]\nE         Use -v to get more diff\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_pascal_bug_repro - AssertionError: Expected [...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\n\ndef reference_pascal(n):\n    \"\"\"Reference implementation of Pascal's triangle.\"\"\"\n    if n <= 0:\n        return []\n    rows = [[1]]\n    for r in range(1, n):\n        prev_row = rows[-1]\n        new_row = [1]  # First element is always 1\n        for c in range(1, r):\n            new_row.append(prev_row[c - 1] + prev_row[c])\n        new_row.append(1)  # Last element is always 1\n        rows.append(new_row)\n    return rows\n\ndef test_pascal_generalize_differential():\n    \"\"\"Generalize check: pascal output must match reference implementation.\n    This ensures the fix is correct for all inputs, not just the described example.\n    \"\"\"\n    test_cases = [1, 2, 3, 4, 5, 10, 20, 100]\n    \n    for n in test_cases:\n        result = reference_pascal(n)\n        from qbugs.pascal import pascal\n        actual = pascal(n)\n        assert actual == result, f\"For n={n}: expected {result}, got {actual}\"",
+      "rationale": "This generalize check uses a differential oracle approach - it compares pascal's output against an independent reference implementation. This ensures the fix is correct for all inputs, not just the described example. It must FAIL on the original code and PASS on EVERY correct fix.",
+      "target": "pascal",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_pascal_generalize_differential ______________________\n\n    def test_pascal_generalize_differential():\n        \"\"\"Generalize check: pascal output must match reference implementation.\n        This ensures the fix is correct for all inputs, not just the described example.\n        \"\"\"\n        test_cases = [1, 2, 3, 4, 5, 10, 20, 100]\n    \n        for n in test_cases:\n            result = reference_pascal(n)\n            from qbugs.pascal import pascal\n            actual = pascal(n)\n>           assert actual == result, f\"For n={n}: expected {result}, got {actual}\"\nE           AssertionError: For n=2: expected [[1], [1, 1]], got [[1], [1]]\nE           assert [[1], [1]] == [[1], [1, 1]]\nE             \nE             At index 1 diff: [1] != [1, 1]\nE             Use -v to get more diff\n\ntest_fa_check_1.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_pascal_generalize_differential - AssertionErr...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.pascal import pascal\n\ndef test_pascal_preserve():\n    \"\"\"Preserve check: verify basic structure is maintained.\n    Tests n=1 which works in both original and patched code.\n    \"\"\"\n    # Test n=1 - works in both versions\n    result = pascal(1)\n    assert result == [[1]], f\"Expected [[1]], got {result}\"\n    \n    # Verify result structure\n    result = pascal(2)\n    assert len(result) == 2, \"Should have 2 rows\"\n    assert len(result[0]) == 1, \"Row 0 should have 1 element\"\n    assert len(result[1]) == 2, \"Row 1 should have 2 elements\"",
+      "rationale": "This preserve check verifies that the fix doesn't break the basic structure of the output. It tests n=1 which works in both original and patched code, and verifies that the result has the correct number of rows and elements. This ensures the fix maintains the expected output format.",
+      "target": "pascal",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________________ test_pascal_preserve _____________________________\n\n    def test_pascal_preserve():\n        \"\"\"Preserve check: verify basic structure is maintained.\n        Tests n=1 which works in both original and patched code.\n        \"\"\"\n        # Test n=1 - works in both versions\n        result = pascal(1)\n        assert result == [[1]], f\"Expected [[1]], got {result}\"\n    \n        # Verify result structure\n        result = pascal(2)\n        assert len(result) == 2, \"Should have 2 rows\"\n        assert len(result[0]) == 1, \"Row 0 should have 1 element\"\n>       assert len(result[1]) == 2, \"Row 1 should have 2 elements\"\nE       AssertionError: Row 1 should have 2 elements\nE       assert 1 == 2\nE        +  where 1 = len([1])\n\ntest_fa_check_2.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_pascal_preserve - AssertionError: Row 1 shoul...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\now 1 should have 2 elements\nE       assert 1 == 2\nE        +  where 1 = len([1])\n\ntest_fa_check_2.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_pascal_preserve - AssertionError: Row 1 shoul...\n1 failed in 0.03s\n",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.pascal import pascal\n\ndef test_pascal_caller():\n    \"\"\"Caller check: verify the function can be called and returns valid results.\n    This simulates how the function would be used by other code.\n    \"\"\"\n    # Simulate typical usage patterns\n    result = pascal(1)\n    assert result is not None, \"pascal should return a value\"\n    \n    result = pascal(2)\n    assert result is not None, \"pascal should return a value\"\n    \n    # Verify the result can be used in typical scenarios\n    result = pascal(2)\n    total_elements = sum(len(row) for row in result)\n    assert total_elements == 3, f\"Total elements should be 3, got {total_elements}\"",
+      "rationale": "This caller check verifies that the function can be called and returns valid results that can be used in typical scenarios. It tests that pascal returns non-None values and that the results have the expected structure. This ensures the fix doesn't break typical usage patterns.",
+      "target": "pascal",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_pascal_caller ______________________________\n\n    def test_pascal_caller():\n        \"\"\"Caller check: verify the function can be called and returns valid results.\n        This simulates how the function would be used by other code.\n        \"\"\"\n        # Simulate typical usage patterns\n        result = pascal(1)\n        assert result is not None, \"pascal should return a value\"\n    \n        result = pascal(2)\n        assert result is not None, \"pascal should return a value\"\n    \n        # Verify the result can be used in typical scenarios\n        result = pascal(2)\n        total_elements = sum(len(row) for row in result)\n>       assert total_elements == 3, f\"Total elements should be 3, got {total_elements}\"\nE       AssertionError: Total elements should be 3, got 2\nE       assert 2 == 3\n\ntest_fa_check_3.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_pascal_caller - AssertionError: Total element...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n\nE       AssertionError: Total elements should be 3, got 2\nE       assert 2 == 3\n\ntest_fa_check_3.py:18: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_pascal_caller - AssertionError: Total element...\n1 failed in 0.03s\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

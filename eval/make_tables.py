@@ -100,20 +100,20 @@ def pooled_table(rows):
     return "\n".join(out)
 
 
-def paired_table(rows, comparisons):
+def paired_table(rows, comparisons, group=bench_of):
     out = ["| benchmark | so sánh (A vs B) | A đúng/B sai | B đúng/A sai | p (McNemar) |",
            "|---|---|---|---|---|"]
     bykey = {}
     for r in rows:
         bykey[(r["bug_id"], r.get("seed", 0), r["mode"])] = bool(r["fixed"])
-    benches = sorted({bench_of(r["bug_id"]) for r in rows})
+    benches = sorted({group(r["bug_id"]) for r in rows})
     seeds = sorted({r.get("seed", 0) for r in rows})
     bugs = sorted({r["bug_id"] for r in rows})
     for bench in benches:
         for a, b in comparisons:
             pairs = []
             for bug in bugs:
-                if bench_of(bug) != bench:
+                if group(bug) != bench:
                     continue
                 for s in seeds:
                     ka, kb = (bug, s, a), (bug, s, b)
@@ -138,11 +138,14 @@ def main():
     print(summary_table(rows))
     print("\n## 2. So sánh ghép cặp fix% theo (bug, seed) — McNemar\n")
     print("Cột B/C là số cặp lệch; `*` = p < 0,05. Nếu B≈C và p lớn: chênh lệch chỉ là nhiễu lấy mẫu.\n")
-    print(paired_table(rows, [("no-gate", "gate"),
-                              ("gate", "gate+feedback"),
-                              ("gate+resample", "gate+feedback")]))
+    comparisons = [("no-gate", "gate"),
+                   ("gate", "gate+feedback"),
+                   ("gate+resample", "gate+feedback")]
+    print(paired_table(rows, comparisons))
     print("\n## 3. Gộp bốn benchmark theo lượt + chi phí mỗi lượt\n")
     print(pooled_table(rows))
+    print("\n## 4. McNemar gộp mọi benchmark (ghép cặp theo (bug, seed) trên toàn bộ lỗi; = cộng số cặp lệch của bảng 2)\n")
+    print(paired_table(rows, comparisons, group=lambda _bug: "gộp"))
 
 
 if __name__ == "__main__":

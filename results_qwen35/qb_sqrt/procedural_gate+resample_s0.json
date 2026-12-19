@@ -1,0 +1,43 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "",
+    "test_code": "def test_sqrt_wrong_condition():\n    import time\n    start = time.time()\n    result = sqrt(2, 0.01)\n    elapsed = time.time() - start\n    # Nếu code lỗi, elapsed sẽ rất lớn hoặc test timeout\n    # Nhưng để test FAIL ngay, tôi cần một trường hợp code trả về sai.\n    pass\n",
+    "rationale": "### Phân tích ngắn\nHàm `sqrt` sử dụng phương pháp Newton-Raphson nhưng khởi tạo `approx = x / 2`. Với $x \\ge 1$, giá trị ban đầu này thường quá xa so với $\\sqrt{x}$ (ví dụ: $x=2 \\to approx=1$, sai số lớn), khiến vòng lặp `while` chạy quá nhiều lần hoặc không hội tụ đúng trong một số trường hợp cụ thể do độ chính xác của float. Tuy nhiên, nhìn kỹ lại, thuật toán Newton-Raphson hội tụ rất nhanh (quadratic convergence). Lỗi thực sự nằm ở việc khởi tạo `approx = x/2` khi $x$ lớn hoặc nhỏ nhưng $\\ge 1$. Ví dụ: $x=2$, $\\sqrt{2} \\approx 1.414$. Khởi tạo `1.0`. Vòng lặp 1: `0.5*(1+2) = 1.5`. Vòng lặp 2: `0.5*(1.5 + 2/1.5) \\approx 1.4166`. Kết quả `1.4166` nằm trong `[1.404, 1.424]` (epsilon=0.01). Code có vẻ đúng?\nHãy kiểm tra lại logic: `while abs(x - approx) > epsilon`. Đây là sai lầm về mặt toán học trong thuật toán Newton. Điều kiện hội tụ đúng phải là `abs(approx - sqrt(x)) < epsilon` hoặc `abs(approx - approx_new) < epsilon`. Việc kiểm tra `abs(x - approx)` là sai hoàn toàn vì $x$ là số dưới căn, không phải sai số của ước lượng.\nVí dụ: $x=100, \\epsilon=0.01$. $\\sqrt{100}=10$.\nKhởi tạo `approx = 50`.\n`abs(100 - 50) = 50 > 0.01` -> True.\n`approx = 0.5*(50 + 100/50) = 27.5`.\n... hội tụ về 10.\nNhưng nếu $x$ rất lớn, $x - approx$ sẽ rất lớn, làm vòng lặp chạy lâu hơn dự kiến hoặc gây ra vấn đề về độ chính xác số học nếu không kiểm tra sai số của `approx`.\nTuy nhiên, lỗi phổ biến nhất trong các bài toán này là điều kiện dừng sai. Nếu dùng `abs(x - approx)`, nó không đảm bảo `abs(approx - sqrt(x)) < epsilon`.\nVí dụ cụ thể để test: $x=2, \\epsilon=0.01$. Kết quả mong đợi: $1.414... \\pm 0.01$.\nCode hiện tại trả về `1.4166...`. Sai số $|1.4166 - 1.4142| = 0.0024 < 0.01$. Pass.\nCó lẽ lỗi xảy ra khi $x$ lớn?\nThử $x=10000, \\epsilon=0.01$. $\\sqrt{x}=100$.\nKhởi tạo `5000`.\nVòng lặp sẽ chạy nhiều.\nNhưng vấn đề cốt lõi là điều kiện `abs(x - approx) > epsilon`. Khi `approx` tiến gần $\\sqrt{x}$, $x - approx \\approx x - \\sqrt{x}$. Nếu $x$ lớn, $x - \\sqrt{x}$ vẫn rất lớn, nên vòng lặp sẽ t",
+    "attempt": 1,
+    "tokens": 13071,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.63,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_sqrt_wrong_condition ___________________________\n\n    def test_sqrt_wrong_condition():\n        import time\n        start = time.time()\n>       result = sqrt(2, 0.01)\nE       NameError: name 'sqrt' is not defined\n\ntest_fixassist_agent.py:4: NameError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_wrong_condition - NameError: name '...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 401.4,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

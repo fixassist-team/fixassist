@@ -1,0 +1,151 @@
+{
+  "bug_id": "mc_015",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c0ffaef..0d94c76 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,7 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, n_items = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n",
+    "test_code": "",
+    "rationale": "```diff\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -31,7 +31,8 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\"))\n         if is_within_coverage(policy.start, policy.end, it.service_date)\n         and not policy.is_service_excluded(it.code)\n     ]\n-    covered = total_cost(items)\n+    covered, n_items = total_cost(items)\n     after_copay = apply_copay(covered, policy.copay_percent)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n     return round_vnd(min(after_copay, remaining))\n```",
+    "attempt": 1,
+    "tokens": 281195,
+    "tool_calls": 36
+  },
+  "gate1": {
+    "runs": [],
+    "role": "error",
+    "ok": false,
+    "feedback": "No valid reproduction test yet (it must FAIL on the buggy code), so there is no evidence.",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 354.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_repro_bug():\n    \"\"\"Reproduce the TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\"\"\"\n    # Create a simple claim with items\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FACILITY\",\n        items=[\n            LineItem(\n                code=\"CODE-001\",\n                description=\"Test service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    # Create a simple policy\n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"10\")\n    )\n    \n    # This should fail with TypeError on original code\n    with pytest.raises(TypeError, match=\"can't multiply sequence by non-int\"):\n        compute_payout(claim, policy)",
+      "rationale": "Reproduces the exact TypeError described in the bug: when total_cost returns a tuple but compute_payout tries to use it as a Decimal, apply_copay fails with \"can't multiply sequence by non-int of type 'decimal.Decimal'\".",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_generalize_payout_is_decimal():\n    \"\"\"Verify that compute_payout always returns a Decimal, not a tuple.\n    \n    This is the core invariant: the function must return a Decimal value\n    representing the payout amount. Any correct fix must ensure this.\n    \"\"\"\n    # Test with various inputs to ensure the function always returns Decimal\n    test_cases = [\n        # Basic case\n        {\n            \"claim\": Claim(\n                claim_id=\"TEST-001\",\n                policy_id=\"POL-001\",\n                facility_id=\"NORMAL-FACILITY\",\n                items=[\n                    LineItem(\n                        code=\"CODE-001\",\n                        description=\"Test service\",\n                        amount=Decimal(\"100000\"),\n                        service_date=date(2024, 1, 15),\n                        quantity=1\n                    )\n                ],\n                diagnoses=[\"DIAG-001\"]\n            ),\n            \"policy\": Policy(\n                policy_id=\"POL-001\",\n                holder=\"HOLDER-001\",\n                start=date(2024, 1, 1),\n                end=date(2024, 12, 31),\n                annual_limit=Decimal(\"10000000\"),\n                copay_percent=Decimal(\"10\")\n            ),\n            \"used\": Decimal(\"0\"),\n        },\n        # Empty items\n        {\n            \"claim\": Claim(\n                claim_id=\"TEST-002\",\n                policy_id=\"POL-001\",\n                facility_id=\"NORMAL-FACILITY\",\n                items=[],\n                diagnoses=[]\n            ),\n            \"policy\": Policy(\n                policy_id=\"POL-001\",\n                holder=\"HOLDER-001\",\n                start=date(2024, 1, 1),\n                end=date(2024, 12, 31),\n                annual_limit=Decimal(\"10000000\"),\n                copay_percent=Decimal(\"10\")\n            ),\n            \"used\": Decimal(\"0\"),\n        },\n        # Facility excluded\n        {\n            \"claim\": Claim(\n                claim_id=\"TEST-003\",\n                policy_id=\"POL-001\",\n                facility_id=\"BV-X01\",\n                items=[\n                    LineItem(\n                        code=\"CODE-001\",\n                        description=\"Test service\",\n                        amount=Decimal(\"100000\"),\n                        service_date=date(2024, 1, 15),\n                        quantity=1\n                    )\n                ],\n                diagnoses=[\"DIAG-001\"]\n            ),\n            \"policy\": Policy(\n                policy_id=\"POL-001\",\n                holder=\"HOLDER-001\",\n                start=date(2024, 1, 1),\n                end=date(2024, 12, 31),\n                annual_limit=Decimal(\"10000000\"),\n                copay_percent=Decimal(\"10\")\n            ),\n            \"used\": Decimal(\"0\"),\n        },\n        # Multiple items\n        {\n            \"claim\": Claim(\n                claim_id=\"TEST-004\",\n                policy_id=\"POL-001\",\n                facility_id=\"NORMAL-FACILITY\",\n                items=[\n                    LineItem(\n                        code=\"CODE-001\",\n                        description=\"Test service 1\",\n                        amount=Decimal(\"50000\"),\n                        service_date=date(2024, 1, 15),\n                        quantity=2\n                    ),\n                    LineItem(\n                        code=\"CODE-002\",\n                        description=\"Test service 2\",\n                        amount=Decimal(\"75000\"),\n                        service_date=date(2024, 1, 16),\n                        quantity=1\n                    )\n                ],\n                diagnoses=[\"DIAG-001\"]\n            ),\n            \"policy\": Policy(\n                policy_id=\"POL-001\",\n                holder=\"HOLDER-001\",\n                start=date(2024, 1, 1),\n                end=date(2024, 12, 31),\n                annual_limit=Decimal(\"10000000\"),\n                copay_percent=Decimal(\"10\")\n            ),\n            \"used\": Decimal(\"0\"),\n        },\n        # Large amount\n        {\n            \"claim\": Claim(\n                claim_id=\"TEST-005\",\n                policy_id=\"POL-001\",\n                facility_id=\"NORMAL-FACILITY\",\n                items=[\n                    LineItem(\n                        code=\"CODE-001\",\n                        description=\"Test service\",\n                        amount=Decimal(\"999999999\"),\n                        service_date=date(2024, 1, 15),\n                        quantity=1\n                    )\n                ],\n                diagnoses=[\"DIAG-001\"]\n            ),\n            \"policy\": Policy(\n                policy_id=\"POL-001\",\n                holder=\"HOLDER-001\",\n                start=date(2024, 1, 1),\n                end=date(2024, 12, 31),\n                annual_limit=Decimal(\"10000000\"),\n                copay_percent=Decimal(\"10\")\n            ),\n            \"used\": Decimal(\"0\"),\n        },\n    ]\n    \n    for i, tc in enumerate(test_cases):\n        result = compute_payout(tc[\"claim\"], tc[\"policy\"], tc[\"used\"])\n        # The result must be a Decimal, not a tuple or any other type\n        assert isinstance(result, Decimal), f\"Test case {i}: expected Decimal, got {type(result)}\"\n        # The result should be non-negative\n        assert result >= Decimal(\"0\"), f\"Test case {i}: payout should be non-negative, got {result}\"",
+      "rationale": "Generalize check that verifies compute_payout always returns a Decimal value (the core invariant). This check will fail on the original code (which returns a tuple) and pass on any correct fix that returns a Decimal. Uses property-based testing with multiple distinct inputs to prevent overfitting.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.7,
+          "log_tail": "         )\n                    ],\n                    diagnoses=[\"DIAG-001\"]\n                ),\n                \"policy\": Policy(\n                    policy_id=\"POL-001\",\n                    holder=\"HOLDER-001\",\n                    start=date(2024, 1, 1),\n                    end=date(2024, 12, 31),\n                    annual_limit=Decimal(\"10000000\"),\n                    copay_percent=Decimal(\"10\")\n                ),\n                \"used\": Decimal(\"0\"),\n            },\n        ]\n    \n        for i, tc in enumerate(test_cases):\n>           result = compute_payout(tc[\"claim\"], tc[\"policy\"], tc[\"used\"])\n\ntest_fa_check_1.py:153: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nmini_claim/eligibility.py:35: in compute_payout\n    after_copay = apply_copay(covered, policy.copay_percent)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\namount = (Decimal('100000'), 1), copay_percent = Decimal('10')\n\n    def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n        \"\"\"Phần bảo hiểm trả sau đồng chi trả: amount * (100 - copay_percent) / 100.\"\"\"\n>       return amount * (Decimal(\"100\") - copay_percent) / Decimal(\"100\")\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/money.py:31: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_payout_is_decimal - TypeError: can...\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_preserve_excluded_facility():\n    \"\"\"Verify that excluded facility case returns 0, which doesn't trigger the bug.\n    \n    This edge case returns early before the bug manifests, so it should pass\n    on the original code.\n    \"\"\"\n    # Create a claim with an excluded facility\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"BV-X01\",  # This is in EXCLUDED_FACILITIES\n        items=[\n            LineItem(\n                code=\"CODE-001\",\n                description=\"Test service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    # Create a policy\n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"10\")\n    )\n    \n    # Excluded facility should return 0 without triggering the bug\n    result = compute_payout(claim, policy, Decimal(\"0\"))\n    assert result == Decimal(\"0\"), f\"Expected 0 for excluded facility, got {result}\"",
+      "rationale": "Preserve check that verifies the excluded facility edge case still works correctly. This case returns early before the bug manifests, so it should pass on the original code. The fix must not change this behavior.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\nfrom mini_claim.money import format_vnd\n\ndef test_caller_report_summarize_excluded():\n    \"\"\"Verify that compute_payout works correctly in the context of report.summarize for excluded facilities.\n    \n    This simulates how compute_payout is called in report.py for excluded facilities.\n    The excluded facility case returns early, so it should pass on the original code.\n    \"\"\"\n    # Create a claim with an excluded facility\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"BV-X01\",  # This is in EXCLUDED_FACILITIES\n        items=[\n            LineItem(\n                code=\"CODE-001\",\n                description=\"Test service\",\n                amount=Decimal(\"100000\"),\n                service_date=date(2024, 1, 15),\n                quantity=1\n            )\n        ],\n        diagnoses=[\"DIAG-001\"]\n    )\n    \n    # Create a policy\n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"10\")\n    )\n    \n    # Simulate the call in report.py: format_vnd(compute_payout(claim, policy, used))\n    # For excluded facility, this should return 0 and format to \"0 đ\"\n    payout = compute_payout(claim, policy, Decimal(\"0\"))\n    formatted = format_vnd(payout)\n    \n    # Verify the formatted output is valid\n    assert formatted == \"0 đ\", f\"Expected '0 đ' for excluded facility, got {formatted}\"",
+      "rationale": "Caller check that verifies compute_payout works correctly in the context of report.summarize for excluded facilities. This case returns early before the bug manifests, so it should pass on the original code. The fix must not change this behavior.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom decimal import Decimal\nfrom datetime import date\nfrom mini_claim.claims import Claim, LineItem\nfrom mini_claim.policy import Policy\nfrom mini_claim.eligibility import compute_payout\n\ndef test_preserve_empty_items():\n    \"\"\"Verify that compute_payout handles empty items correctly.\n    \n    This edge case should return 0 without triggering the bug.\n    \"\"\"\n    # Create a claim with no items\n    claim = Claim(\n        claim_id=\"TEST-001\",\n        policy_id=\"POL-001\",\n        facility_id=\"NORMAL-FACILITY\",\n        items=[],\n        diagnoses=[]\n    )\n    \n    # Create a policy\n    policy = Policy(\n        policy_id=\"POL-001\",\n        holder=\"HOLDER-001\",\n        start=date(2024, 1, 1),\n        end=date(2024, 12, 31),\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"10\")\n    )\n    \n    # Empty items should return 0 without triggering the bug\n    result = compute_payout(claim, policy, Decimal(\"0\"))\n    assert result == Decimal(\"0\"), f\"Expected 0 for empty items, got {result}\"",
+      "rationale": "Preserve check that verifies compute_payout handles empty items correctly. This edge case should return 0 without triggering the bug.",
+      "target": "compute_payout",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.67,
+          "log_tail": "ems\n        claim = Claim(\n            claim_id=\"TEST-001\",\n            policy_id=\"POL-001\",\n            facility_id=\"NORMAL-FACILITY\",\n            items=[],\n            diagnoses=[]\n        )\n    \n        # Create a policy\n        policy = Policy(\n            policy_id=\"POL-001\",\n            holder=\"HOLDER-001\",\n            start=date(2024, 1, 1),\n            end=date(2024, 12, 31),\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"10\")\n        )\n    \n        # Empty items should return 0 without triggering the bug\n>       result = compute_payout(claim, policy, Decimal(\"0\"))\n\ntest_fa_check_4.py:33: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nmini_claim/eligibility.py:35: in compute_payout\n    after_copay = apply_copay(covered, policy.copay_percent)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\namount = (Decimal('0'), 0), copay_percent = Decimal('10')\n\n    def apply_copay(amount: Decimal, copay_percent: Decimal) -> Decimal:\n        \"\"\"Phần bảo hiểm trả sau đồng chi trả: amount * (100 - copay_percent) / 100.\"\"\"\n>       return amount * (Decimal(\"100\") - copay_percent) / Decimal(\"100\")\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/money.py:31: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_preserve_empty_items - TypeError: can't multi...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\n00\")\nE       TypeError: can't multiply sequence by non-int of type 'decimal.Decimal'\n\nmini_claim/money.py:31: TypeError\n=========================== short test summary info ============================\nFAILED test_fa_check_4.py::test_preserve_empty_items - TypeError: can't multi...\n1 failed in 0.04s\n",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

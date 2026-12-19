@@ -1,0 +1,124 @@
+{
+  "bug_id": "qb_quicksort",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_quicksort",
+    "diff": "diff --git a/qbugs/quicksort.py b/qbugs/quicksort.py\nindex be7a1a3..2265165 100644\n--- a/qbugs/quicksort.py\n+++ b/qbugs/quicksort.py\n@@ -3,7 +3,7 @@ def quicksort(arr):\n         return []\n \n     pivot = arr[0]\n-    lesser = quicksort([x for x in arr[1:] if x < pivot])\n+    lesser = quicksort([x for x in arr[1:] if x <= pivot])\n     greater = quicksort([x for x in arr[1:] if x > pivot])\n     return lesser + [pivot] + greater\n \n",
+    "test_code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_duplicates():\n    \"\"\"Test that quicksort handles duplicates correctly.\n    \n    Bug: quicksort uses x < pivot instead of x <= pivot, causing duplicates\n    to be lost in the lesser partition.\n    \"\"\"\n    # This is the key bug: duplicates should be grouped together\n    arr = [3, 1, 2, 1, 3]\n    result = quicksort(arr)\n    \n    # The result must be sorted and contain all elements\n    assert result == sorted(arr), f\"Result {result} is not sorted version of {arr}\"\n    \n    # Specifically test that duplicates are handled - all 1s together, all 3s together\n    assert result == [1, 1, 2, 3, 3], f\"Expected [1, 1, 2, 3, 3] but got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/quicksort.py\n+++ b/qbugs/quicksort.py\n@@ -1,9 +1,9 @@\n def quicksort(arr):\n     if not arr:\n         return []\n \n     pivot = arr[0]\n-    lesser = quicksort([x for x in arr[1:] if x < pivot])\n-    greater = quicksort([x for x in arr[1:] if x > pivot])\n+    lesser = quicksort([x for x in arr[1:] if x <= pivot])\n+    greater = quicksort([x for x in arr[1:] if x > pivot])\n     return lesser + [pivot] + greater\n \n \"\"\"\n@@ -10,9 +10,9 @@ QuickSort\n \n \n Input:\n-    arr: A list of ints\n+    arr: A list of ints\n@@ -17,9 +17,9 @@ QuickSort\n \n Output:\n-    The elements of arr in sorted order\n+    The elements of arr in sorted order\n \"\"\"\n```",
+    "attempt": 1,
+    "tokens": 118618,
+    "tool_calls": 29
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 81.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_duplicates():\n    \"\"\"Test that quicksort handles duplicates correctly.\n    \n    Bug: quicksort uses x < pivot instead of x <= pivot, causing duplicates\n    to be lost in the lesser partition.\n    \"\"\"\n    # This is the key bug: duplicates should be grouped together\n    arr = [3, 1, 2, 1, 3]\n    result = quicksort(arr)\n    \n    # The result must be sorted and contain all elements\n    assert result == sorted(arr), f\"Result {result} is not sorted version of {arr}\"\n    \n    # Specifically test that duplicates are handled - all 1s together, all 3s together\n    assert result == [1, 1, 2, 3, 3], f\"Expected [1, 1, 2, 3, 3] but got {result}\"",
+      "rationale": "Reproduces the bug where quicksort loses duplicate elements because it uses x < pivot instead of x <= pivot in the lesser partition. The test fails on original code (duplicates are lost) and should pass after the fix.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_quicksort_duplicates ___________________________\n\n    def test_quicksort_duplicates():\n        \"\"\"Test that quicksort handles duplicates correctly.\n    \n        Bug: quicksort uses x < pivot instead of x <= pivot, causing duplicates\n        to be lost in the lesser partition.\n        \"\"\"\n        # This is the key bug: duplicates should be grouped together\n        arr = [3, 1, 2, 1, 3]\n        result = quicksort(arr)\n    \n        # The result must be sorted and contain all elements\n>       assert result == sorted(arr), f\"Result {result} is not sorted version of {arr}\"\nE       AssertionError: Result [1, 2, 3] is not sorted version of [3, 1, 2, 1, 3]\nE       assert [1, 2, 3] == [1, 1, 2, 3, 3]\nE         \nE         At index 1 diff: 2 != 1\nE         Right contains 2 more items, first extra item: 3\nE         Use -v to get more diff\n\ntest_fa_check_0.py:16: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_quicksort_duplicates - AssertionError: Result...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import sys\nimport random\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_property():\n    \"\"\"Property check: quicksort output must be a sorted permutation of input.\n    \n    This ensures ANY correct fix maintains the invariant that:\n    1. Output is sorted\n    2. Output contains exactly the same elements as input (permutation)\n    \n    This prevents overfit patches that only handle specific examples.\n    \"\"\"\n    random.seed(0)\n    \n    # Test various input types\n    test_cases = [\n        # Empty and single element\n        [],\n        [5],\n        [-1],\n        \n        # All same elements (duplicates) - key bug case\n        [1, 1, 1, 1],\n        [3, 3, 3],\n        \n        # Two elements\n        [1, 2],\n        [2, 1],\n        [5, 5],\n        \n        # With duplicates\n        [3, 1, 2, 1, 3],\n        [1, 2, 2, 3, 3, 4, 4],\n        [5, 1, 5, 1, 5],\n        \n        # Negative numbers\n        [-1, -2, -3, -1],\n        [-5, -5, -3, -1, -1],\n        \n        # Zero\n        [0, 0, 0, 1, -1],\n        \n        # Large numbers\n        [1000000, 1, 1000000, 500000],\n        \n        # Already sorted\n        [1, 2, 3, 4, 5],\n        \n        # Reverse sorted\n        [5, 4, 3, 2, 1],\n        \n        # Mixed\n        [3, 1, 4, 1, 5, 9, 2, 6],\n    ]\n    \n    for arr in test_cases:\n        result = quicksort(arr)\n        \n        # Property 1: Output must be sorted\n        assert result == sorted(result), f\"Result {result} is not sorted for input {arr}\"\n        \n        # Property 2: Output must be a permutation of input (same length, same elements)\n        assert len(result) == len(arr), f\"Length mismatch: {len(result)} vs {len(arr)} for input {arr}\"\n        assert result == sorted(arr), f\"Result {result} is not a permutation of {arr} for input {arr}\"",
+      "rationale": "Generalize check using property-based testing. Verifies that quicksort output is always a sorted permutation of input. This invariant must hold for ANY correct fix, preventing overfit patches that only handle the specific example from the bug description.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "1],\n            [3, 3, 3],\n    \n            # Two elements\n            [1, 2],\n            [2, 1],\n            [5, 5],\n    \n            # With duplicates\n            [3, 1, 2, 1, 3],\n            [1, 2, 2, 3, 3, 4, 4],\n            [5, 1, 5, 1, 5],\n    \n            # Negative numbers\n            [-1, -2, -3, -1],\n            [-5, -5, -3, -1, -1],\n    \n            # Zero\n            [0, 0, 0, 1, -1],\n    \n            # Large numbers\n            [1000000, 1, 1000000, 500000],\n    \n            # Already sorted\n            [1, 2, 3, 4, 5],\n    \n            # Reverse sorted\n            [5, 4, 3, 2, 1],\n    \n            # Mixed\n            [3, 1, 4, 1, 5, 9, 2, 6],\n        ]\n    \n        for arr in test_cases:\n            result = quicksort(arr)\n    \n            # Property 1: Output must be sorted\n            assert result == sorted(result), f\"Result {result} is not sorted for input {arr}\"\n    \n            # Property 2: Output must be a permutation of input (same length, same elements)\n>           assert len(result) == len(arr), f\"Length mismatch: {len(result)} vs {len(arr)} for input {arr}\"\nE           AssertionError: Length mismatch: 1 vs 4 for input [1, 1, 1, 1]\nE           assert 1 == 4\nE            +  where 1 = len([1])\nE            +  and   4 = len([1, 1, 1, 1])\n\ntest_fa_check_1.py:65: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_quicksort_property - AssertionError: Length m...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_no_duplicates():\n    \"\"\"Preserve check: quicksort works correctly for inputs without duplicates.\n    \n    The fix should not change behavior for normal inputs where duplicates don't exist.\n    \"\"\"\n    # Normal inputs without duplicates\n    test_cases = [\n        [1, 2, 3, 4, 5],\n        [5, 4, 3, 2, 1],\n        [10, 20, 30],\n        [1, 100, 1000],\n        [-5, -2, 0, 3, 7],\n        [0, 1, 2],\n        [1000000, 500000, 1],\n    ]\n    \n    for arr in test_cases:\n        result = quicksort(arr)\n        # Result should be sorted and equal to sorted input\n        assert result == sorted(arr), f\"Failed for {arr}: got {result}\"",
+      "rationale": "Preserve check ensuring that the fix doesn't break normal inputs without duplicates. These inputs should work correctly both before and after the patch.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_recursive_calls():\n    \"\"\"Caller check: verify that recursive calls within quicksort work correctly.\n    \n    The quicksort function calls itself recursively on lesser and greater partitions.\n    This test ensures those internal calls work correctly.\n    \"\"\"\n    # Test that the function can handle various recursive scenarios\n    test_cases = [\n        [1, 2, 3],\n        [3, 2, 1],\n        [1, 3, 2],\n        [5, 1, 2, 3, 4],\n        [1, 5, 2, 3, 4],\n    ]\n    \n    for arr in test_cases:\n        result = quicksort(arr)\n        # The result should be valid sorted output\n        assert result == sorted(arr), f\"Failed for {arr}: got {result}\"",
+      "rationale": "Caller check ensuring that the recursive calls within quicksort (lesser and greater partitions) work correctly. These internal calls should work both before and after the patch.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.64,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import sys\nsys.path.insert(0, '.')\nfrom qbugs.quicksort import quicksort\n\ndef test_quicksort_edge_cases():\n    \"\"\"Preserve check: quicksort works correctly for edge cases.\n    \n    Edge cases like empty arrays and single elements should work correctly.\n    \"\"\"\n    # Edge cases\n    test_cases = [\n        [],           # Empty array\n        [42],         # Single element\n        [-100],       # Single negative\n        [0],          # Single zero\n    ]\n    \n    for arr in test_cases:\n        result = quicksort(arr)\n        # Result should be sorted and equal to sorted input\n        assert result == sorted(arr), f\"Failed for {arr}: got {result}\"",
+      "rationale": "Preserve check ensuring that edge cases (empty array, single element, negative numbers, zero) work correctly both before and after the patch.",
+      "target": "quicksort",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

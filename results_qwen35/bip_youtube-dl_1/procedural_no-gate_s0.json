@@ -1,0 +1,28 @@
+{
+  "bug_id": "bip_youtube-dl_1",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_1",
+    "diff": "diff --git a/youtube_dl/utils.py b/youtube_dl/utils.py\nindex 027d12785..3652fd870 100644\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -2572,6 +2572,9 @@ def _match_one(filter_part, dct):\n         if actual_value is None:\n             return m.group('none_inclusive')\n         return op(actual_value, comparison_value)\n+        # Handle boolean fields (e.g., 'is_live')\n+        if isinstance(actual_value, bool) and isinstance(comparison_value, bool):\n+            return op(actual_value, comparison_value)\n \n     UNARY_OPERATORS = {\n         '': lambda v: v is not None,\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport unittest\nfrom youtube_dl.utils import match_str\n\nclass TestMatchStrBooleanFilter(unittest.TestCase):\n    \"\"\"Test cases for match_str with boolean field 'is_live' based on user bug report.\n    Bug: 'is_live' matches when is_live=False, and '!is_live' does not match when is_live=False.\"\"\"\n\n    def test_match_is_live_true(self):\n        \"\"\"'is_live' should match when is_live=True.\"\"\"\n        info_dict = {'title': 'Live Stream', 'is_live': True}\n        self.assertTrue(match_str('is_live', info_dict))\n\n    def test_match_is_live_false(self):\n        \"\"\"'is_live' should NOT match when is_live=False (this is the bug).\"\"\"\n        info_dict = {'title': 'VOD', 'is_live': False}\n        # Expected: False. Current buggy behavior: True.\n        self.assertFalse(match_str('is_live', info_dict))\n\n    def test_match_not_is_live_true(self):\n        \"\"\"'!is_live' should match when is_live=True.\"\"\"\n        info_dict = {'title': 'Live Stream', 'is_live': True}\n        self.assertTrue(match_str('!is_live', info_dict))\n\n    def test_match_not_is_live_false(self):\n        \"\"\"'!is_live' should NOT match when is_live=False (this is the bug).\"\"\"\n        info_dict = {'title': 'VOD', 'is_live': False}\n        # Expected: False. Current buggy behavior: True.\n        self.assertFalse(match_str('!is_live', info_dict))\n\n    def test_match_combined_filters(self):\n        \"\"\"Test combined filters involving boolean fields.\"\"\"\n        # Case 1: is_live=True should pass 'is_live' but fail '!is_live'\n        info_dict = {'title': 'Live', 'is_live': True}\n        self.assertTrue(match_str('is_live', info_dict))\n        self.assertFalse(match_str('!is_live', info_dict))\n        \n        # Case 2: is_live=False should fail 'is_live' but pass '!is_live'\n        info_dict = {'title': 'VOD', 'is_live': False}\n        self.assertFalse(match_str('is_live', info_dict))\n        self.assertTrue(match_str('!is_live', info_dict))\n\nif __name__ == '__main__':\n    unittest.main()\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport unittest\nfrom youtube_dl.utils import match_str\n\nclass TestMatchStrBooleanFilter(unittest.TestCase):\n    \"\"\"Test cases for match_str with boolean field 'is_live' based on user bug report.\n    Bug: 'is_live' matches when is_live=False, and '!is_live' does not match when is_live=False.\"\"\"\n\n    def test_match_is_live_true(self):\n        \"\"\"'is_live' should match when is_live=True.\"\"\"\n        info_dict = {'title': 'Live Stream', 'is_live': True}\n        self.assertTrue(match_str('is_live', info_dict))\n\n    def test_match_is_live_false(self):\n        \"\"\"'is_live' should NOT match when is_live=False (this is the bug).\"\"\"\n        info_dict = {'title': 'VOD', 'is_live': False}\n        # Expected: False. Current buggy behavior: True.\n        self.assertFalse(match_str('is_live', info_dict))\n\n    def test_match_not_is_live_true(self):\n        \"\"\"'!is_live' should match when is_live=True.\"\"\"\n        info_dict = {'title': 'Live Stream', 'is_live': True}\n        self.assertTrue(match_str('!is_live', info_dict))\n\n    def test_match_not_is_live_false(self):\n        \"\"\"'!is_live' should NOT match when is_live=False (this is the bug).\"\"\"\n        info_dict = {'title': 'VOD', 'is_live': False}\n        # Expected: False. Current buggy behavior: True.\n        self.assertFalse(match_str('!is_live', info_dict))\n\n    def test_match_combined_filters(self):\n        \"\"\"Test combined filters involving boolean fields.\"\"\"\n        # Case 1: is_live=True should pass 'is_live' but fail '!is_live'\n        info_dict = {'title': 'Live', 'is_live': True}\n        self.assertTrue(match_str('is_live', info_dict))\n        self.assertFalse(match_str('!is_live', info_dict))\n        \n        # Case 2: is_live=False should fail 'is_live' but pass '!is_live'\n        info_dict = {'title': 'VOD', 'is_live': False}\n        self.assertFalse(match_str('is_live', info_dict))\n        self.assertTrue(match_str('!is_live', info_dict))",
+    "attempt": 1,
+    "tokens": 39290,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 18.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

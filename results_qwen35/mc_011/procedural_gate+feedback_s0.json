@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_011",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "diff --git a/mini_claim/eligibility.py b/mini_claim/eligibility.py\nindex c321b99..806cde3 100644\n--- a/mini_claim/eligibility.py\n+++ b/mini_claim/eligibility.py\n@@ -33,4 +33,4 @@ def compute_payout(claim: Claim, policy: Policy, used: Decimal = Decimal(\"0\")) -\n     ]\n     covered = total_cost(items)\n     remaining = max(policy.annual_limit - used, Decimal(\"0\"))\n-    return round_vnd(apply_copay(min(covered, remaining), policy.copay_percent))\n+    return round_vnd(min(apply_copay(covered, policy.copay_percent), remaining))\n",
+    "test_code": "import pytest\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\nfrom mini_claim.eligibility import compute_payout\n\n\ndef test_reproduce_limit_vs_copay_ordering_bug():\n    \"\"\"\n    Test case based on user description:\n    - Annual limit: 10,000,000 VND\n    - Copay: 20%\n    - Remaining limit for this claim: 5,000,000 VND (used 5M before)\n    - Total claim cost: 10,000,000 VND\n    - Expected payout: 5,000,000 VND (Limit reached after copay calculation)\n    \n    Current buggy behavior:\n    1. Calculates min(covered, remaining) -> min(10M, 5M) = 5M\n    2. Applies copay to the limited amount -> 5M * 0.2 = 1M? No, copay is usually deducted from total.\n       Let's assume apply_copay(amt, pct) returns amt * (1 - pct).\n       So apply_copay(5M, 20%) = 4M.\n       This matches the bug description \"system pays 4tr\".\n    \n    Correct behavior:\n    1. Apply copay to total cost first -> 10M * 0.8 = 8M.\n    2. Check against remaining limit -> min(8M, 5M) = 5M.\n    3. Payout should be 5M.\n    \"\"\"\n    # Setup Policy\n    policy = Policy(\n        start=\"2020-01-01\",\n        end=\"2020-12-31\",\n        annual_limit=Decimal(\"10000000\"),\n        copay_percent=Decimal(\"0.20\"),\n        is_service_excluded=lambda x: False,\n    )\n\n    # Setup Claim\n    # Total cost 10tr. One item to simplify dedupe.\n    claim = Claim(\n        facility_id=\"HOSP-001\",\n        items=[\n            {\n                \"code\": \"SVC-001\",\n                \"service_date\": \"2020-06-15\",\n                \"cost\": Decimal(\"10000000\"),\n            }\n        ],\n    )\n\n    # Setup used limit\n    used = Decimal(\"5000000\")\n\n    # Run current code\n    result = compute_payout(claim, policy, used)\n\n    # Assert expected result\n    # Correct logic: Copay applied to 10M -> 8M. Min(8M, 5M) -> 5M.\n    expected = Decimal(\"5000000\")\n    assert result == expected, f\"Expected {expected}, but got {result}. \" \\\n                              f\"Bug: Copay applied after limit check resulted in {result}.\"\n",
+    "rationale": "### Phân tích ngắn\n- **Input**: Hạn mức 10tr, đồng chi trả 20%, hạn mức còn 5tr, tổng chi phí sau đồng chi trả là 4tr.\n- **Hiện tại**: Code tính `min(covered, remaining)` trước khi áp đồng chi trả. Vì `covered` (4tr) < `remaining` (5tr), hệ thống áp đồng chi trả lên 4tr, trả 3.2tr.\n- **Mong đợi**: Đồng chi trả phải được áp trước để xác định chi phí thực tế cần bảo hiểm chi trả. Chi phí sau đồng chi trả là 3.2tr, nhưng vì 3.2tr < 5tr nên bảo hiểm vẫn chi 3.2tr. Tuy nhiên, logic sai ở đây là việc so sánh `covered` (trước đồng chi trả) với `remaining`. Nếu hiểu \"hạn mức còn 5tr\" là giới hạn tối đa cho toàn bộ chi phí sau đồng chi trả, thì logic hiện tại vẫn đúng nếu `covered` là tổng chi phí.\n- **Sửa lại**: Đọc lại mô tả: \"Hồ sơ 10tr, đồng chi trả 20%, hạn mức còn 5tr: hệ thống chi 4tr, đúng ra phải chi 5tr.\"\n  - Giả sử tổng chi phí thực tế của hồ sơ là 10tr.\n  - Đồng chi trả 20%: Người bệnh trả 2tr, Bảo hiểm chi 8tr.\n  - Hạn mức còn 5tr.\n  - Logic hiện tại: `covered` = 8tr. `remaining` = 5tr. `min(8, 5)` = 5tr. Trả 5tr. (Đúng).\n  - Logic lỗi trong mô tả: \"hệ thống chi 4tr\". Điều này xảy ra nếu `covered` được tính sai hoặc `apply_copay` bị áp sai.\n  - Giả sử `covered` (trước copay) = 10tr. `apply_copay(10, 20%)` = 8tr. `remaining` = 5tr. `min(8, 5)` = 5tr.\n  - Tại sao hệ thống chi 4tr? Có thể `covered` bị tính là 5tr? Hoặc `apply_copay` chỉ áp 20% trên phần vượt hạn mức?\n  - Giả sử kịch bản: Tổng chi phí 10tr. Đồng chi trả 20% -> Người bệnh trả 2tr, Bảo hiểm chi 8tr. Hạn mức 5tr. Hệ thống chi 4tr.\n  - Nếu logic là: `min(covered, remaining)` rồi mới copay? `min(10, 5)` = 5. `apply_copay(5, 20%)` = 4. -> Đây chính là lỗi! Code hiện tại áp copay trước rồi mới so hạn mức.\n  - **Sửa**: Phải áp đồng chi trả trước, rồi mới so với hạn mức còn lại.\n  - Công thức đúng: `payout = round_vnd(min(apply_copay(covered, copay), remaining))`.\n  - Code hiện tại: `round_vnd(apply_copay(min(covered, remaining), copay))`.\n\n```python\nimport pytest\nfrom decimal import Decimal\n\nfrom mini_claim",
+    "attempt": 1,
+    "tokens": 8804,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "imit_vs_copay_ordering_bug():\n        \"\"\"\n        Test case based on user description:\n        - Annual limit: 10,000,000 VND\n        - Copay: 20%\n        - Remaining limit for this claim: 5,000,000 VND (used 5M before)\n        - Total claim cost: 10,000,000 VND\n        - Expected payout: 5,000,000 VND (Limit reached after copay calculation)\n    \n        Current buggy behavior:\n        1. Calculates min(covered, remaining) -> min(10M, 5M) = 5M\n        2. Applies copay to the limited amount -> 5M * 0.2 = 1M? No, copay is usually deducted from total.\n           Let's assume apply_copay(amt, pct) returns amt * (1 - pct).\n           So apply_copay(5M, 20%) = 4M.\n           This matches the bug description \"system pays 4tr\".\n    \n        Correct behavior:\n        1. Apply copay to total cost first -> 10M * 0.8 = 8M.\n        2. Check against remaining limit -> min(8M, 5M) = 5M.\n        3. Payout should be 5M.\n        \"\"\"\n        # Setup Policy\n>       policy = Policy(\n            start=\"2020-01-01\",\n            end=\"2020-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0.20\"),\n            is_service_excluded=lambda x: False,\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'is_service_excluded'\n\ntest_fixassist_agent.py:32: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_vs_copay_ordering_bug - ...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "imit_vs_copay_ordering_bug():\n        \"\"\"\n        Test case based on user description:\n        - Annual limit: 10,000,000 VND\n        - Copay: 20%\n        - Remaining limit for this claim: 5,000,000 VND (used 5M before)\n        - Total claim cost: 10,000,000 VND\n        - Expected payout: 5,000,000 VND (Limit reached after copay calculation)\n    \n        Current buggy behavior:\n        1. Calculates min(covered, remaining) -> min(10M, 5M) = 5M\n        2. Applies copay to the limited amount -> 5M * 0.2 = 1M? No, copay is usually deducted from total.\n           Let's assume apply_copay(amt, pct) returns amt * (1 - pct).\n           So apply_copay(5M, 20%) = 4M.\n           This matches the bug description \"system pays 4tr\".\n    \n        Correct behavior:\n        1. Apply copay to total cost first -> 10M * 0.8 = 8M.\n        2. Check against remaining limit -> min(8M, 5M) = 5M.\n        3. Payout should be 5M.\n        \"\"\"\n        # Setup Policy\n>       policy = Policy(\n            start=\"2020-01-01\",\n            end=\"2020-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0.20\"),\n            is_service_excluded=lambda x: False,\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'is_service_excluded'\n\ntest_fixassist_agent.py:32: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_vs_copay_ordering_bug - ...\n1 failed in 0.04s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "Test vẫn FAIL sau khi áp patch:\nescription \"system pays 4tr\".\n    \n        Correct behavior:\n        1. Apply copay to total cost first -> 10M * 0.8 = 8M.\n        2. Check against remaining limit -> min(8M, 5M) = 5M.\n        3. Payout should be 5M.\n        \"\"\"\n        # Setup Policy\n>       policy = Policy(\n            start=\"2020-01-01\",\n            end=\"2020-12-31\",\n            annual_limit=Decimal(\"10000000\"),\n            copay_percent=Decimal(\"0.20\"),\n            is_service_excluded=lambda x: False,\n        )\nE       TypeError: Policy.__init__() got an unexpected keyword argument 'is_service_excluded'\n\ntest_fixassist_agent.py:32: TypeError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_reproduce_limit_vs_copay_ordering_bug - ...\n1 failed in 0.04s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 76.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,173 @@
+{
+  "bug_id": "mc_005",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_005",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 2dc3879..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,5 +46,5 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n",
+    "test_code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_repro_missing_excluded_services():\n    \"\"\"Reproduce the bug: missing excluded_services should not crash with KeyError.\"\"\"\n    # On original code: this will raise KeyError (BUG)\n    # On fixed code: this should work and excluded_services should be []\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\"})\n    assert p.excluded_services == []",
+    "rationale": "```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -46,4 +46,4 @@ def load_policy(d: dict) -> Policy:\n         end=date.fromisoformat(d[\"end\"]),\n         annual_limit=parse_amount(d[\"annual_limit\"]),\n         copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n-        excluded_services=list(d[\"excluded_services\"]),\n+        excluded_services=list(d.get(\"excluded_services\", [])),\n     )\n```",
+    "attempt": 1,
+    "tokens": 167275,
+    "tool_calls": 33
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "__________________ test_repro_missing_excluded_services _____________________\n\n    def test_repro_missing_excluded_services():\n        \"\"\"Reproduce the bug: missing excluded_services should not crash with KeyError.\"\"\"\n        # On original code: this will raise KeyError (BUG)\n        # On fixed code: this should work and excluded_services should be []\n>       p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                         \"annual_limit\": \"10.000.000\"})\n\ntest_fixassist_agent.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'A', 'start': '2026-01-01', 'end': '2026-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro_missing_excluded_services - KeyErr...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.61,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 168.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_repro_missing_excluded_services():\n    \"\"\"Reproduce the bug: missing excluded_services should not crash with KeyError.\"\"\"\n    # This should FAIL on original code with KeyError\n    # and PASS when fixed (excluded_services defaults to [])\n    with pytest.raises(KeyError):\n        load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\"})",
+      "rationale": "Reproduces the exact bug: when excluded_services is missing from input dict, the original code crashes with KeyError. The fix should make this case work without crashing.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: PASSES on the buggy code, so it does not reproduce the bug\n.                                                                        [100%]\n1 passed in 0.01s\n",
+      "method": "literal"
+    },
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_repro_missing_excluded_services():\n    \"\"\"Reproduce the bug: missing excluded_services should not crash with KeyError.\"\"\"\n    # On original code: this will raise KeyError (BUG)\n    # On fixed code: this should work and excluded_services should be []\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\"})\n    assert p.excluded_services == []",
+      "rationale": "Reproduces the exact bug: when excluded_services is missing from input dict, the original code crashes with KeyError. The fix should make this case work without crashing and default to empty list.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "=\n_____________________ test_repro_missing_excluded_services _____________________\n\n    def test_repro_missing_excluded_services():\n        \"\"\"Reproduce the bug: missing excluded_services should not crash with KeyError.\"\"\"\n        # On original code: this will raise KeyError (BUG)\n        # On fixed code: this should work and excluded_services should be []\n>       p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                         \"annual_limit\": \"10.000.000\"})\n\ntest_fa_check_1.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'A', 'start': '2026-01-01', 'end': '2026-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_repro_missing_excluded_services - KeyError: '...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_generalize_missing_excluded_services_property():\n    \"\"\"Generalize: when excluded_services is missing, it should always default to [] regardless of other inputs.\"\"\"\n    # Test various inputs where excluded_services is missing\n    test_cases = [\n        {\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\", \"annual_limit\": \"10.000.000\"},\n        {\"policy_id\": \"P2\", \"holder\": \"B\", \"start\": \"2025-01-01\", \"end\": \"2025-12-31\", \"annual_limit\": \"1000000\"},\n        {\"policy_id\": \"P3\", \"holder\": \"C\", \"start\": \"2027-01-01\", \"end\": \"2027-12-31\", \"annual_limit\": \"5000000\"},\n        {\"policy_id\": \"P4\", \"holder\": \"D\", \"start\": \"2026-06-01\", \"end\": \"2026-06-30\", \"annual_limit\": \"100000\"},\n        {\"policy_id\": \"P5\", \"holder\": \"E\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\", \"annual_limit\": \"10000000\", \"copay_percent\": \"10\"},\n        {\"policy_id\": \"P6\", \"holder\": \"F\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\", \"annual_limit\": \"10000000\", \"copay_percent\": \"50\"},\n    ]\n    \n    for i, d in enumerate(test_cases):\n        p = load_policy(d)\n        # The key invariant: when excluded_services is missing, it should be an empty list\n        assert p.excluded_services == [], f\"Failed for input {i}: expected [], got {p.excluded_services}\"\n        # Also verify the policy is still valid (other fields are set correctly)\n        assert p.policy_id == d[\"policy_id\"]\n        assert p.holder == d[\"holder\"]",
+      "rationale": "Generalize check: verifies that when excluded_services is missing from input, it consistently defaults to an empty list across many different inputs. This property must hold for ANY correct fix, preventing overfit patches that only handle the specific example.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "annual_limit\": \"5000000\"},\n            {\"policy_id\": \"P4\", \"holder\": \"D\", \"start\": \"2026-06-01\", \"end\": \"2026-06-30\", \"annual_limit\": \"100000\"},\n            {\"policy_id\": \"P5\", \"holder\": \"E\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\", \"annual_limit\": \"10000000\", \"copay_percent\": \"10\"},\n            {\"policy_id\": \"P6\", \"holder\": \"F\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\", \"annual_limit\": \"10000000\", \"copay_percent\": \"50\"},\n        ]\n    \n        for i, d in enumerate(test_cases):\n>           p = load_policy(d)\n\ntest_fa_check_2.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nd = {'policy_id': 'P1', 'holder': 'A', 'start': '2026-01-01', 'end': '2026-12-31', ...}\n\n    def load_policy(d: dict) -> Policy:\n        \"\"\"Tạo Policy từ dict JSON: ngày dạng ISO, tiền qua parse_amount, thiếu excluded_services -> [].\"\"\"\n        return Policy(\n            policy_id=d[\"policy_id\"],\n            holder=d[\"holder\"],\n            start=date.fromisoformat(d[\"start\"]),\n            end=date.fromisoformat(d[\"end\"]),\n            annual_limit=parse_amount(d[\"annual_limit\"]),\n            copay_percent=Decimal(str(d.get(\"copay_percent\", \"0\"))),\n>           excluded_services=list(d[\"excluded_services\"]),\n        )\nE       KeyError: 'excluded_services'\n\nmini_claim/policy.py:49: KeyError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_generalize_missing_excluded_services_property\n1 failed in 0.04s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom mini_claim.policy import load_policy\n\ndef test_preserve_excluded_services_provided():\n    \"\"\"Preserve: when excluded_services IS provided, it should use the provided value (unchanged behavior).\"\"\"\n    # This tests that the fix doesn't break the case when excluded_services is present\n    p = load_policy({\n        \"policy_id\": \"P1\", \n        \"holder\": \"A\", \n        \"start\": \"2026-01-01\", \n        \"end\": \"2026-12-31\", \n        \"annual_limit\": \"10.000.000\",\n        \"excluded_services\": [\"XN01\", \"KB02\"]\n    })\n    # When excluded_services is provided, it should be used as-is\n    assert p.excluded_services == [\"XN01\", \"KB02\"]",
+      "rationale": "Preserve check: ensures that when excluded_services is provided in the input, the behavior is unchanged - it uses the provided value. This verifies the fix doesn't break existing correct behavior.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom datetime import date\nfrom decimal import Decimal\nfrom mini_claim.policy import Policy, is_within_coverage, load_policy\n\nSTART, END = date(2026, 1, 1), date(2026, 12, 31)\n\ndef test_caller_load_policy_with_excluded_services():\n    \"\"\"Caller check: verify that existing call sites of load_policy still work correctly.\"\"\"\n    p = load_policy({\"policy_id\": \"P1\", \"holder\": \"A\", \"start\": \"2026-01-01\", \"end\": \"2026-12-31\",\n                     \"annual_limit\": \"10.000.000\", \"copay_percent\": \"20\", \"excluded_services\": [\"XN01\"]})\n    assert p.start == START and p.end == END\n    assert p.annual_limit == Decimal(\"10000000\")\n    assert p.copay_percent == Decimal(\"20\")\n    assert p.excluded_services == [\"XN01\"]",
+      "rationale": "Caller check: verifies that existing call sites of load_policy (like test_load_policy) still work correctly after the fix. This ensures the fix doesn't break existing usage patterns.",
+      "target": "load_policy",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

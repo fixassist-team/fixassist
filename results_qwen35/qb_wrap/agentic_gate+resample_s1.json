@@ -1,0 +1,22 @@
+{
+  "bug_id": "qb_wrap",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_wrap",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Let me analyze the bug. The `wrap` function is supposed to break text into lines of maximum length `cols`, but it has a bug.\n\nLooking at line 4: `end = text.rfind(' ', 0, cols + 1)`\n\nThe issue is that `rfind` with `cols + 1` as the upper bound will search up to and including position `cols + 1`, which means it could find a space at position `cols + 1`. But we want to ensure the line is at most `cols` characters long.\n\nFor example, if `text = \"hello world\"` and `cols = 5`:\n- `text.rfind(' ', 0, 6)` would find the space at position 5 (between \"hello\" and \"world\")\n- `text[:5]` = \"hello\" (length 5, correct)\n- `text[5:]` = \" world\" (correct)\n\nBut if `text = \"helloworld\"` and `cols = 5`:\n- `text.rfind(' ', 0, 6)` returns -1 (no space found)\n- `end = cols = 5`\n- `text[:5]` = \"hello\" (length 5, correct)\n- `text[5:]` = \"world\" (correct)\n\nWait, let me think of another case. What if the text starts with a space?\n\nIf `text = \" hello\"` and `cols = 5`:\n- `text.rfind(' ', 0, 6)` would find the space at position 0\n- `text[:0]` = \"\" (empty string, length 0)\n- `text[0:]` = \" hello\" (still has the space)\n\nThis seems problematic. Let me trace through more carefully.\n\nActually, I think the bug is that when we find a space at position `end`, we're including that space in the line (`text[:end]`), but then we're also including it in the remaining text (`text[end:]`). So the space gets duplicated!\n\nLet me verify:\n- `text = \"hello world\"`, `cols = 5`\n- `end = 5` (space at position 5)\n- `line = text[:5]` = \"hello\"\n- `text = text[5:]` = \" world\"\n\nHmm, that's correct. The space is in the remaining text, not duplicated.\n\nWait, let me re-read the code. Line 4: `end = text.rfind(' ', 0, cols + 1)`\n\nThe issue is that `rfind` with `cols + 1` as the upper bound means it will search in the range `[0, cols + 1)`, i.e., positions 0 to `cols`. So if there's a space at position `cols`, it will find it.\n\nBut then `text[:end]` would be `text[:cols]`, which has length `cols`. That's correct.\n\nLet me think of",
+    "attempt": 1,
+    "tokens": 46328,
+    "tool_calls": 4
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 284.1,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

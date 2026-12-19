@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_006",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_006",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex ad35b32..4fc1d5b 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -33,7 +33,8 @@ class Policy:\n \n     def is_service_excluded(self, code: str) -> bool:\n         \"\"\"Mã dịch vụ có bị loại trừ không (không phân biệt hoa/thường, bỏ khoảng trắng).\"\"\"\n-        return code in self.excluded_services\n+        normalized_code = _norm_code(code)\n+        return normalized_code in self.excluded_services\n \n \n def load_policy(d: dict) -> Policy:\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\n\ndef test_policy_xn01_not_excluded_when_input_is_lower_case():\n    \"\"\"\n    Mô tả lỗi: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Test kiểm tra hàm is_service_excluded không phân biệt hoa/thường.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ \"XN01\" (đã chuẩn hóa)\n    policy_data = {\n        \"policy_id\": \"POL001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_data)\n    \n    # Kiểm tra ngày nằm trong thời hạn hợp đồng\n    service_date = date(2023, 6, 15)\n    assert policy.covers(service_date) is True, \"Hợp đồng phải có hiệu lực vào ngày này\"\n    \n    # Kiểm tra dịch vụ \"xn01\" (viết thường) có bị loại trừ không\n    # Code hiện tại sẽ trả về False vì so sánh \"xn01\" != \"XN01\"\n    # Code sau khi sửa phải trả về True\n    is_excluded = policy.is_service_excluded(\"xn01\")\n    \n    assert is_excluded is True, f\"Dịch vụ 'xn01' phải bị loại trừ bởi hợp đồng loại trừ 'XN01', nhưng kết quả là {is_excluded}\"\n\ndef test_policy_xn01_not_excluded_when_input_has_spaces():\n    \"\"\"\n    Kiểm tra thêm trường hợp có khoảng trắng: \" XN01 \" so với \"XN01\".\n    \"\"\"\n    policy_data = {\n        \"policy_id\": \"POL002\",\n        \"holder\": \"Jane Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_data)\n    \n    service_date = date(2023, 6, 15)\n    assert policy.covers(service_date) is True\n    \n    # Kiểm tra dịch vụ có khoảng trắng và viết thường\n    is_excluded = policy.is_service_excluded(\" XN01 \")\n    \n    assert is_excluded is True, f\"Dịch vụ ' XN01 ' phải bị loại trừ bởi hợp đồng loại trừ 'XN01', nhưng kết quả là {is_excluded}\"\n",
+    "rationale": "### Phân tích lỗi\nHàm `is_service_excluded` hiện tại so sánh trực tiếp `code` (có hoa/thường, có khoảng trắng) với danh sách `excluded_services` (đã được chuẩn hóa bởi `_norm_code` nhưng không được áp dụng cho `code` khi gọi). Do đó, nếu hợp đồng loại trừ \"XN01\" (đã chuẩn hóa) nhưng dịch vụ được kiểm tra là \"xn01\" (không chuẩn hóa), hàm sẽ trả về `False` và hợp đồng vẫn được chi trả.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\n\ndef test_policy_xn01_not_excluded_when_input_is_lower_case():\n    \"\"\"\n    Mô tả lỗi: Dịch vụ 'xn01' vẫn được chi trả dù hợp đồng loại trừ 'XN01'.\n    Test kiểm tra hàm is_service_excluded không phân biệt hoa/thường.\n    \"\"\"\n    # Tạo policy với dịch vụ loại trừ \"XN01\" (đã chuẩn hóa)\n    policy_data = {\n        \"policy_id\": \"POL001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n        \"copay_percent\": \"10\",\n        \"excluded_services\": [\"XN01\"]\n    }\n    policy = load_policy(policy_data)\n    \n    # Kiểm tra ngày nằm trong thời hạn hợp đồng\n    service_date = date(2023, 6, 15)\n    assert policy.covers(service_date) is True, \"Hợp đồng phải có hiệu lực vào ngày này\"\n    \n    # Kiểm tra dịch vụ \"xn01\" (viết thường) có bị loại trừ không\n    # Code hiện tại sẽ trả về False vì so sánh \"xn01\" != \"XN01\"\n    # Code sau khi sửa phải trả về True\n    is_excluded = policy.is_service_excluded(\"xn01\")\n    \n    assert is_excluded is True, f\"Dịch vụ 'xn01' phải bị loại trừ bởi hợp đồng loại trừ 'XN01', nhưng kết quả là {is_excluded}\"\n\ndef test_policy_xn01_not_excluded_when_input_has_spaces():\n    \"\"\"\n    Kiểm tra thêm trường hợp có khoảng trắng: \" XN01 \" so với \"XN01\".\n    \"\"\"\n    policy_data = {\n        \"policy_id\": \"POL002\",\n        \"holder\": \"Jane Doe\",\n        \"start\": \"2023-01-01\",\n        \"end\": \"2023-12-31\",\n        \"annual_limit\": \"1000000\",\n       ",
+    "attempt": 1,
+    "tokens": 2273,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "ng loại trừ 'XN01', nhưng kết quả là False\nE       assert False is True\n\ntest_fixassist_agent.py:32: AssertionError\n_____________ test_policy_xn01_not_excluded_when_input_has_spaces ______________\n\n    def test_policy_xn01_not_excluded_when_input_has_spaces():\n        \"\"\"\n        Kiểm tra thêm trường hợp có khoảng trắng: \" XN01 \" so với \"XN01\".\n        \"\"\"\n        policy_data = {\n            \"policy_id\": \"POL002\",\n            \"holder\": \"Jane Doe\",\n            \"start\": \"2023-01-01\",\n            \"end\": \"2023-12-31\",\n            \"annual_limit\": \"1000000\",\n            \"copay_percent\": \"10\",\n            \"excluded_services\": [\"XN01\"]\n        }\n        policy = load_policy(policy_data)\n    \n        service_date = date(2023, 6, 15)\n        assert policy.covers(service_date) is True\n    \n        # Kiểm tra dịch vụ có khoảng trắng và viết thường\n        is_excluded = policy.is_service_excluded(\" XN01 \")\n    \n>       assert is_excluded is True, f\"Dịch vụ ' XN01 ' phải bị loại trừ bởi hợp đồng loại trừ 'XN01', nhưng kết quả là {is_excluded}\"\nE       AssertionError: Dịch vụ ' XN01 ' phải bị loại trừ bởi hợp đồng loại trừ 'XN01', nhưng kết quả là False\nE       assert False is True\n\ntest_fixassist_agent.py:55: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_policy_xn01_not_excluded_when_input_is_lower_case\nFAILED test_fixassist_agent.py::test_policy_xn01_not_excluded_when_input_has_spaces\n2 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 21.2,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

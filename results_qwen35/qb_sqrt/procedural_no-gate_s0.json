@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..35d62a6 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n \n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = 1.0\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_reproduce_bug():\n    \"\"\"Test case based on the bug description: sqrt returns incorrect results for some inputs.\"\"\"\n    # Test case: x=2, epsilon=0.01\n    # Expected: approx 1.41421356... (within [1.404..., 1.424...])\n    # Bug behavior: Returns a value far from sqrt(2) due to initialization x/2\n    result = sqrt(2, 0.01)\n    expected_min = 1.40421356\n    expected_max = 1.42421356\n    \n    # Assert that the result is within the expected interval [sqrt(x) - epsilon, sqrt(x) + epsilon]\n    # If the bug exists, result will be outside this range (likely much larger than 1.414)\n    assert expected_min <= result <= expected_max, f\"Expected sqrt(2) approx {expected_min:.6f} to {expected_max:.6f}, got {result}\"\n\ndef test_sqrt_reproduce_bug_large_x():\n    \"\"\"Test case with larger x to ensure the bug is not just a float precision issue.\"\"\"\n    x = 100\n    epsilon = 0.01\n    result = sqrt(x, epsilon)\n    expected_min = 10.0 - epsilon\n    expected_max = 10.0 + epsilon\n    \n    assert expected_min <= result <= expected_max, f\"Expected sqrt({x}) approx {expected_min:.6f} to {expected_max:.6f}, got {result}\"\n",
+    "rationale": "### Phân tích ngắn\nHàm `sqrt` sử dụng phương pháp Newton-Raphson nhưng khởi tạo `approx = x / 2`. Với `x >= 1`, giá trị ban đầu này thường quá lớn, khiến vòng lặp `while` chạy không bao giờ hội tụ về `sqrt(x)` vì điều kiện `abs(x - approx) > epsilon` luôn đúng khi `approx` quá xa so với `sqrt(x)`. Kết quả trả về là một số ngẫu nhiên trong quá trình lặp thay vì căn bậc hai chính xác.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom qbugs.sqrt import sqrt\n\ndef test_sqrt_reproduce_bug():\n    \"\"\"Test case based on the bug description: sqrt returns incorrect results for some inputs.\"\"\"\n    # Test case: x=2, epsilon=0.01\n    # Expected: approx 1.41421356... (within [1.404..., 1.424...])\n    # Bug behavior: Returns a value far from sqrt(2) due to initialization x/2\n    result = sqrt(2, 0.01)\n    expected_min = 1.40421356\n    expected_max = 1.42421356\n    \n    # Assert that the result is within the expected interval [sqrt(x) - epsilon, sqrt(x) + epsilon]\n    # If the bug exists, result will be outside this range (likely much larger than 1.414)\n    assert expected_min <= result <= expected_max, f\"Expected sqrt(2) approx {expected_min:.6f} to {expected_max:.6f}, got {result}\"\n\ndef test_sqrt_reproduce_bug_large_x():\n    \"\"\"Test case with larger x to ensure the bug is not just a float precision issue.\"\"\"\n    x = 100\n    epsilon = 0.01\n    result = sqrt(x, epsilon)\n    expected_min = 10.0 - epsilon\n    expected_max = 10.0 + epsilon\n    \n    assert expected_min <= result <= expected_max, f\"Expected sqrt({x}) approx {expected_min:.6f} to {expected_max:.6f}, got {result}\"\n```\n\n```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,5 +1,5 @@\n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = 1.0\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n```",
+    "attempt": 1,
+    "tokens": 1703,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 74.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_5",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_5",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see. The `unified_strdate` function also has the same issue - it removes AM/PM but leaves the space. Let me look at the DATE_FORMATS again:\n\nLooking at line 1110-1115 in `unified_timestamp`:\n```python\nfor expression in date_formats(day_first):\n    try:\n        dt = datetime.datetime.strptime(date_str, expression) - timezone + pm_delta\n        return calendar.timegm(dt.timetuple())\n    except ValueError:\n        pass\n```\n\nThe issue is that after removing AM/PM, the date string becomes \"May 16 2016 11:15\" (with a space before 11:15), but the format strings in DATE_FORMATS don't have a space before the time.\n\nLet me check what happens when we try to parse \"May 16 2016 11:15\":\n\nThe format `%b %d %Y` would match \"May 16 2016\" but then there's still \"11:15\" left over, which would cause a ValueError.\n\nThe fix should be to also remove the space before the time. Let me look at the regex more carefully:\n\n```python\ndate_str = re.sub(r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?', '', date_str)\n```\n\nThis regex removes AM/PM and any month name after it, but it doesn't remove the space before the time. We need to also remove the space before the time.\n\nLet me test this theory by looking at what the date string looks like after the regex:\n\nInput: \"May 16, 2016 11:15 PM\"\nAfter line 1102: \"May 16 2016 11:15 PM\"\nAfter line 1108: \"May 16 2016 11:15\" (the space before 11:15 is still there)\n\nThe fix should be to also remove the space before the time. Let me update the regex to handle this:\n\n```python\ndate_str = re.sub(r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?\\s*', '', date_str)\n```\n\nThis would remove AM/PM, any month name after it, and any trailing whitespace.\n\nWait, but that might not be correct. Let me think about this more carefully.\n\nActually, looking at the regex again:\n```python\nr'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?'\n```\n\nThis matches:\n- `(?i)` - case insensitive\n- `\\s*` - zero or more whitespace characters\n- `(?:AM|PM)` - AM or PM (non-capturing group)\n- `(?:\\s+[A-Z]+)?` - optional: one or more whitespac",
+    "attempt": 1,
+    "tokens": 89834,
+    "tool_calls": 8
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 170.9,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

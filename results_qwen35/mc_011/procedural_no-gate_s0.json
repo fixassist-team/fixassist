@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_011",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_011",
+    "diff": "",
+    "test_code": "",
+    "rationale": "### Phân tích ngắn\nInput: Hạn mức 10tr, đồng chi trả 20%, hạn mức còn 5tr, tổng chi phí sau đồng chi trả là 5tr. Code hiện tại tính `min(covered, remaining)` trước khi áp đồng chi trả, khiến nó cắt giảm 5tr xuống còn 4tr rồi mới tính 20% đồng chi trả, trả về 3.2tr. Mong đợi: Áp đồng chi trả lên toàn bộ 5tr trước khi so sánh với hạn mức còn lại, trả về 4tr. Lỗi nằm ở việc hoán đổi thứ tự của `min(covered, remaining)` và `apply_copay`.\n\n```python\nimport pytest\nfrom decimal import Decimal\n\nfrom mini_claim.claims import Claim, dedupe_items, total_cost\nfrom mini_claim.money import apply_copay, round_vnd\nfrom mini_claim.policy import Policy, is_within_coverage\nfrom mini_claim.eligibility import compute_payout\n\n# Giả lập các hàm phụ để test độc lập\ndef mock_dedupe_items(items):\n    return items\n\ndef mock_total_cost(items):\n    return sum(item.cost for item in items)\n\ndef mock_is_within_coverage(start, end, date_str):\n    return True\n\ndef mock_is_service_excluded(code):\n    return False\n\ndef mock_apply_copay(amount, percent):\n    return amount * (Decimal(\"1\") - Decimal(str(percent)) / Decimal(\"100\"))\n\ndef mock_round_vnd(amount):\n    return amount\n\n# Mock các hàm cần thiết cho test\noriginal_dedupe_items = dedupe_items\noriginal_total_cost = total_cost\noriginal_is_within_coverage = is_within_coverage\noriginal_is_service_excluded = Policy().is_service_excluded if hasattr(Policy, 'is_service_excluded') else lambda x: False\noriginal_apply_copay = apply_copay\noriginal_round_vnd = round_vnd\n\ndef setup_module():\n    global mock_dedupe_items, mock_total_cost, mock_is_within_coverage, mock_is_service_excluded, mock_apply_copay, mock_round_vnd\n    # Thay thế các hàm trong scope module để test chạy được với logic mock\n    # Tuy nhiên, để test FAIL đúng lỗi logic, ta cần đảm bảo hàm compute_payout được gọi với các tham số cụ thể\n    # và kiểm tra kết quả. Ta sẽ tạo một Claim và Policy cụ thể.\n    \n    # Tạo Policy\n    policy = Policy(\n        annual_limit=Decimal(\"10000000\"),\n        cop",
+    "attempt": 1,
+    "tokens": 9593,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 140.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

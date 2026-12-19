@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_get_factors",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_get_factors",
+    "diff": "diff --git a/qbugs/get_factors.py b/qbugs/get_factors.py\nindex 882bacb..fd2beea 100644\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -7,7 +7,7 @@ def get_factors(n):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.get_factors import get_factors\n\ndef test_repro():\n    \"\"\"Test that get_factors returns [n] for prime numbers, not []\"\"\"\n    # 101 is prime, so get_factors(101) should return [101]\n    # The bug causes it to return []\n    result = get_factors(101)\n    assert result == [101], f\"Expected [101] for prime 101, got {result}\"",
+    "rationale": "```diff\n--- a/qbugs/get_factors.py\n+++ b/qbugs/get_factors.py\n@@ -1,11 +1,11 @@\n \n def get_factors(n):\n     if n == 1:\n         return []\n \n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n \n-    return []\n+    return [n]\n \n \"\"\"\n Prime Factorization\n```",
+    "attempt": 1,
+    "tokens": 130623,
+    "tool_calls": 29
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.68,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test that get_factors returns [n] for prime numbers, not []\"\"\"\n        # 101 is prime, so get_factors(101) should return [101]\n        # The bug causes it to return []\n        result = get_factors(101)\n>       assert result == [101], f\"Expected [101] for prime 101, got {result}\"\nE       AssertionError: Expected [101] for prime 101, got []\nE       assert [] == [101]\nE         \nE         Right contains one more item: 101\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Expected [101] f...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.57,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 279.7,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.get_factors import get_factors\n\ndef test_repro():\n    \"\"\"Test that get_factors returns [n] for prime numbers, not []\"\"\"\n    # 101 is prime, so get_factors(101) should return [101]\n    # The bug causes it to return []\n    result = get_factors(101)\n    assert result == [101], f\"Expected [101] for prime 101, got {result}\"",
+      "rationale": "The bug causes get_factors to return [] for prime numbers instead of [n]. This test verifies that prime numbers are correctly returned as their own factor list.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        \"\"\"Test that get_factors returns [n] for prime numbers, not []\"\"\"\n        # 101 is prime, so get_factors(101) should return [101]\n        # The bug causes it to return []\n        result = get_factors(101)\n>       assert result == [101], f\"Expected [101] for prime 101, got {result}\"\nE       AssertionError: Expected [101] for prime 101, got []\nE       assert [] == [101]\nE         \nE         Right contains one more item: 101\nE         Use -v to get more diff\n\ntest_fa_check_0.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Expected [101] for pr...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.57,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.get_factors import get_factors\n\ndef test_generalize_primes():\n    \"\"\"Test that get_factors returns [n] for all prime numbers\"\"\"\n    # Test multiple prime numbers to ensure the fix is general, not overfitted\n    primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113]\n    \n    for p in primes:\n        result = get_factors(p)\n        assert result == [p], f\"Expected [{p}] for prime {p}, got {result}\"",
+      "rationale": "Tests multiple prime numbers to ensure the fix is general and not overfitted to a single case. All primes should return themselves as their only factor.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_generalize_primes ____________________________\n\n    def test_generalize_primes():\n        \"\"\"Test that get_factors returns [n] for all prime numbers\"\"\"\n        # Test multiple prime numbers to ensure the fix is general, not overfitted\n        primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113]\n    \n        for p in primes:\n            result = get_factors(p)\n>           assert result == [p], f\"Expected [{p}] for prime {p}, got {result}\"\nE           AssertionError: Expected [2] for prime 2, got []\nE           assert [] == [2]\nE             \nE             Right contains one more item: 2\nE             Use -v to get more diff\n\ntest_fa_check_1.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_primes - AssertionError: Expected ...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.get_factors import get_factors\n\ndef test_preserve():\n    \"\"\"Test cases that work correctly in the original buggy code\"\"\"\n    # n=1: returns []\n    assert get_factors(1) == []\n    # n=8: i=2, returns [2] + get_factors(4) = [2] + [2] = [2, 2]\n    assert get_factors(8) == [2, 2]\n    # n=16: i=2, returns [2] + get_factors(8) = [2] + [2, 2] = [2, 2, 2]\n    assert get_factors(16) == [2, 2, 2]\n    # n=32: i=2, returns [2] + get_factors(16) = [2] + [2, 2, 2] = [2, 2, 2, 2]\n    assert get_factors(32) == [2, 2, 2, 2]",
+      "rationale": "Tests cases that work correctly in the original buggy code. The fix should not change these behaviors.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________________ test_preserve _________________________________\n\n    def test_preserve():\n        \"\"\"Test cases that work correctly in the original buggy code\"\"\"\n        # n=1: returns []\n        assert get_factors(1) == []\n        # n=8: i=2, returns [2] + get_factors(4) = [2] + [2] = [2, 2]\n>       assert get_factors(8) == [2, 2]\nE       assert [2, 2, 2] == [2, 2]\nE         \nE         Left contains one more item: 2\nE         Use -v to get more diff\n\ntest_fa_check_2.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_preserve - assert [2, 2, 2] == [2, 2]\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom qbugs.get_factors import get_factors\n\ndef test_caller_recursive():\n    \"\"\"Test that the recursive call still works correctly\"\"\"\n    # Test that the function can handle recursive calls\n    # This is a caller check - the recursive call sites should still work\n    assert get_factors(8) == [2, 2]\n    assert get_factors(16) == [2, 2, 2]\n    assert get_factors(32) == [2, 2, 2, 2]",
+      "rationale": "Tests that the recursive call sites of get_factors still work correctly after the fix.",
+      "target": "get_factors",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.62,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.6,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_caller_recursive _____________________________\n\n    def test_caller_recursive():\n        \"\"\"Test that the recursive call still works correctly\"\"\"\n        # Test that the function can handle recursive calls\n        # This is a caller check - the recursive call sites should still work\n>       assert get_factors(8) == [2, 2]\nE       assert [2, 2, 2] == [2, 2]\nE         \nE         Left contains one more item: 2\nE         Use -v to get more diff\n\ntest_fa_check_3.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_caller_recursive - assert [2, 2, 2] == [2, 2]\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "regressed",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

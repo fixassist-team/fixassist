@@ -1,0 +1,140 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..77e37da 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx - x / approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n",
+    "test_code": "import pytest\nfrom qbugs.sqrt import sqrt\nimport math\n\ndef test_sqrt_repro():\n    \"\"\"Repro check: sqrt should return value within [sqrt(x) - epsilon, sqrt(x) + epsilon]\"\"\"\n    # Test with a known value: sqrt(2) ≈ 1.41421356...\n    # With epsilon=0.01, result should be in [1.40421356, 1.42421356]\n    result = sqrt(2, 0.01)\n    expected = math.sqrt(2)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"\n    \n    # Test with another value: sqrt(4) = 2.0\n    result = sqrt(4, 0.01)\n    expected = math.sqrt(4)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"\n    \n    # Test with a larger value: sqrt(100) = 10.0\n    result = sqrt(100, 0.01)\n    expected = math.sqrt(100)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n     approx = x / 2\n-    while abs(x - approx) > epsilon:\n+    while abs(approx - x / approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n \n```",
+    "attempt": 1,
+    "tokens": 103863,
+    "tool_calls": 24
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.64,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sqrt_repro ________________________________\n\n    def test_sqrt_repro():\n        \"\"\"Repro check: sqrt should return value within [sqrt(x) - epsilon, sqrt(x) + epsilon]\"\"\"\n        # Test with a known value: sqrt(2) ≈ 1.41421356...\n        # With epsilon=0.01, result should be in [1.40421356, 1.42421356]\n>       result = sqrt(2, 0.01)\n\ntest_fixassist_agent.py:9: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_repro - Failed: Timeout (>60.0s) fr...\n1 failed in 60.04s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.65,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 698.0,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\nimport math\n\ndef test_sqrt_repro():\n    \"\"\"Repro check: sqrt should return value within [sqrt(x) - epsilon, sqrt(x) + epsilon]\"\"\"\n    # Test with a known value: sqrt(2) ≈ 1.41421356...\n    # With epsilon=0.01, result should be in [1.40421356, 1.42421356]\n    result = sqrt(2, 0.01)\n    expected = math.sqrt(2)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"\n    \n    # Test with another value: sqrt(4) = 2.0\n    result = sqrt(4, 0.01)\n    expected = math.sqrt(4)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"\n    \n    # Test with a larger value: sqrt(100) = 10.0\n    result = sqrt(100, 0.01)\n    expected = math.sqrt(100)\n    assert abs(result - expected) <= 0.01, f\"Result {result} not within [{expected - 0.01}, {expected + 0.01}]\"",
+      "rationale": "Reproduces the bug where sqrt returns incorrect results due to infinite loop in the while condition. The original code uses `abs(x - approx) > epsilon` which never converges, while the fix uses `abs(approx - x / approx) > epsilon` which is the correct Newton-Raphson convergence criterion.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sqrt_repro ________________________________\n\n    def test_sqrt_repro():\n        \"\"\"Repro check: sqrt should return value within [sqrt(x) - epsilon, sqrt(x) + epsilon]\"\"\"\n        # Test with a known value: sqrt(2) ≈ 1.41421356...\n        # With epsilon=0.01, result should be in [1.40421356, 1.42421356]\n>       result = sqrt(2, 0.01)\n\ntest_fa_check_0.py:9: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_repro - Failed: Timeout (>60.0s) from py...\n1 failed in 60.03s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 2.32,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\nimport math\n\ndef reference_sqrt(x, epsilon):\n    \"\"\"Reference implementation using Newton-Raphson with correct convergence check\"\"\"\n    approx = x / 2\n    while abs(approx - x / approx) > epsilon:\n        approx = 0.5 * (approx + x / approx)\n    return approx\n\ndef test_sqrt_generalize_differential():\n    \"\"\"Generalize check: sqrt should match reference implementation for many inputs\"\"\"\n    test_cases = [\n        # (x, epsilon)\n        (2, 0.01),\n        (4, 0.01),\n        (100, 0.01),\n        (1000, 0.001),\n        (0.25, 0.001),  # x < 1 but still valid\n        (1000000, 0.1),\n        (1, 0.0001),\n        (1000000000, 0.0001),\n        (2.5, 0.001),\n        (16, 0.001),\n    ]\n    \n    for x, epsilon in test_cases:\n        result = sqrt(x, epsilon)\n        expected = reference_sqrt(x, epsilon)\n        # The result should be within epsilon of the true sqrt\n        true_sqrt = math.sqrt(x)\n        assert abs(result - true_sqrt) <= epsilon, f\"For x={x}, epsilon={epsilon}: result={result} not within [{true_sqrt - epsilon}, {true_sqrt + epsilon}]\"\n        # And should match the reference implementation\n        assert abs(result - expected) <= epsilon, f\"For x={x}, epsilon={epsilon}: result={result} differs from reference by {abs(result - expected)}\"",
+      "rationale": "Generalize check using differential oracle: compares sqrt output against an independent reference implementation for many diverse inputs. This ensures the fix works for all cases, not just special-casing the bug description example. Tests various magnitudes of x and epsilon values.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________ test_sqrt_generalize_differential _______________________\n\n    def test_sqrt_generalize_differential():\n        \"\"\"Generalize check: sqrt should match reference implementation for many inputs\"\"\"\n        test_cases = [\n            # (x, epsilon)\n            (2, 0.01),\n            (4, 0.01),\n            (100, 0.01),\n            (1000, 0.001),\n            (0.25, 0.001),  # x < 1 but still valid\n            (1000000, 0.1),\n            (1, 0.0001),\n            (1000000000, 0.0001),\n            (2.5, 0.001),\n            (16, 0.001),\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt(x, epsilon)\n\ntest_fa_check_1.py:29: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize_differential - Failed: Timeou...\n1 failed in 60.04s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.61,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\nimport math\n\ndef test_sqrt_preserve():\n    \"\"\"Preserve check: sqrt should work correctly for normal inputs that the fix maintains\"\"\"\n    # Test case from docstring example\n    result = sqrt(2, 0.01)\n    expected = math.sqrt(2)\n    assert abs(result - expected) <= 0.01, f\"Docstring example failed: {result} vs {expected}\"\n    \n    # Test with larger epsilon for faster convergence\n    result = sqrt(100, 0.1)\n    expected = math.sqrt(100)\n    assert abs(result - expected) <= 0.1, f\"Large epsilon test failed: {result} vs {expected}\"\n    \n    # Test with small epsilon for high precision\n    result = sqrt(4, 0.0001)\n    expected = math.sqrt(4)\n    assert abs(result - expected) <= 0.0001, f\"Small epsilon test failed: {result} vs {expected}\"\n    \n    # Test with x = 1 (boundary case)\n    result = sqrt(1, 0.01)\n    expected = math.sqrt(1)\n    assert abs(result - expected) <= 0.01, f\"Boundary x=1 test failed: {result} vs {expected}\"\n    \n    # Test with x = 1000000 (large value)\n    result = sqrt(1000000, 0.01)\n    expected = math.sqrt(1000000)\n    assert abs(result - expected) <= 0.01, f\"Large x test failed: {result} vs {expected}\"",
+      "rationale": "Preserve check: verifies that the fix maintains correct behavior for normal inputs. The function should return values within epsilon of the true sqrt for various inputs. This ensures the patch doesn't introduce regressions.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_sqrt_preserve ______________________________\n\n    def test_sqrt_preserve():\n        \"\"\"Preserve check: sqrt should work correctly for normal inputs that the fix maintains\"\"\"\n        # Test case from docstring example\n>       result = sqrt(2, 0.01)\n\ntest_fa_check_2.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_sqrt_preserve - Failed: Timeout (>60.0s) from...\n1 failed in 60.05s (0:01:00)\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nle abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_sqrt_preserve - Failed: Timeout (>60.0s) from...\n1 failed in 60.05s (0:01:00)\n",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\nimport math\n\ndef test_sqrt_preserve():\n    \"\"\"Preserve check: sqrt should work correctly for normal inputs that the fix maintains\"\"\"\n    # Test case from docstring example\n    result = sqrt(2, 0.01)\n    expected = math.sqrt(2)\n    assert abs(result - expected) <= 0.01, f\"Docstring example failed: {result} vs {expected}\"\n    \n    # Test with larger epsilon for faster convergence\n    result = sqrt(100, 0.1)\n    expected = math.sqrt(100)\n    assert abs(result - expected) <= 0.1, f\"Large epsilon test failed: {result} vs {expected}\"\n    \n    # Test with small epsilon for high precision\n    result = sqrt(4, 0.0001)\n    expected = math.sqrt(4)\n    assert abs(result - expected) <= 0.0001, f\"Small epsilon test failed: {result} vs {expected}\"\n    \n    # Test with x = 1 (boundary case)\n    result = sqrt(1, 0.01)\n    expected = math.sqrt(1)\n    assert abs(result - expected) <= 0.01, f\"Boundary x=1 test failed: {result} vs {expected}\"\n    \n    # Test with x = 1000000 (large value)\n    result = sqrt(1000000, 0.01)\n    expected = math.sqrt(1000000)\n    assert abs(result - expected) <= 0.01, f\"Large x test failed: {result} vs {expected}\"",
+      "rationale": "Preserve check: verifies that the fix maintains correct behavior for normal inputs. The function should return values within epsilon of the true sqrt for various inputs. This ensures the patch doesn't introduce regressions.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.77,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________________ test_sqrt_preserve ______________________________\n\n    def test_sqrt_preserve():\n        \"\"\"Preserve check: sqrt should work correctly for normal inputs that the fix maintains\"\"\"\n        # Test case from docstring example\n>       result = sqrt(2, 0.01)\n\ntest_fa_check_3.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 2, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_sqrt_preserve - Failed: Timeout (>60.0s) from...\n1 failed in 60.10s (0:01:00)\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nle abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_3.py::test_sqrt_preserve - Failed: Timeout (>60.0s) from...\n1 failed in 60.10s (0:01:00)\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

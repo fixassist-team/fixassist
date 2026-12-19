@@ -11,7 +11,7 @@
 Chương này trả lời bốn câu hỏi nghiên cứu, mỗi câu gắn với một thành phần của hệ thống: \textbf{RQ1} -- Cổng 1 (bằng chứng kiểm thử) có cải thiện độ chính xác của đề xuất so với agent không cổng không; \textbf{RQ2} -- vòng phản hồi có nâng tỉ lệ sửa đúng so với chỉ thử lại không có phản hồi không, và chi phí ra sao; \textbf{RQ3} -- Cổng 2 phát hiện bản vá làm vỡ nơi gọi chính xác đến đâu; \textbf{RQ4} -- khi đưa vào quy trình thật tại GreenNode (replay, shadow, pilot), hệ thống cung cấp được bằng chứng ở mức nào và người rà soát hưởng lợi ra sao.
 
 \subsubsection{Môi trường và cấu hình}
-Hệ thống hiện thực bằng Python; engine agentic dùng LangGraph/LangChain \cite{langgraph}. Mô hình sinh bản vá là \code{z-ai/glm-5.3} gọi qua hạ tầng nội bộ GreenNode (giao thức tương thích Anthropic), với \code{reasoning\_effort} đặt mức thấp, \code{max\_tokens}~$=16384$ và số lượt tối đa \code{max\_attempts}~$=3$. Cả hai engine dùng chung một client LLM, một mô hình, cùng hai cổng và cùng cách chấm ẩn. Ma trận thực nghiệm chạy ngày 08--09/12/2026. Mỗi cấu hình chạy \textbf{hai lượt lặp} trên cả hai engine.
+Hệ thống hiện thực bằng Python; engine agentic dùng LangGraph/LangChain \cite{langgraph}. Mô hình sinh bản vá là \code{z-ai/glm-5.3} gọi qua hạ tầng nội bộ GreenNode (giao thức tương thích Anthropic), với \code{reasoning\_effort} đặt mức thấp, \code{max\_tokens}~$=16384$ và số lượt tối đa \code{max\_attempts}~$=3$. Cả hai engine dùng chung một client LLM, một mô hình, cùng hai cổng và cùng cách chấm ẩn. Ma trận thực nghiệm chạy ngày 08--09/12/2026. Mỗi cấu hình chạy \textbf{hai lượt lặp} trên cả hai engine. Mục~\ref{sec:llm2} lặp lại ma trận với một mô hình thứ hai, \code{Qwen3.5-4B}.
 
 \subsubsection{Dữ liệu}
 Thực nghiệm dùng \textbf{74 lỗi hợp lệ} thuộc bốn tập: mini-claim (15 lỗi nghiệp vụ bảo hiểm do nhóm xây), QuixBugs (29 hàm kinh điển sai một dòng \cite{quixbugs2017}), BugsInPy (16 lỗi thật của \code{youtube-dl} \cite{bugsinpy2020}) và GreenNode (14 lỗi thật của dự án Agent Bảo hiểm -- dịch vụ nội bộ của đơn vị triển khai). Mỗi lỗi đều qua kiểm tra hợp lệ: kiểm thử ẩn FAIL trên bản lỗi B và PASS trên bản sửa chuẩn G, ổn định qua nhiều lần chạy.
@@ -190,6 +190,57 @@ Trong pilot với ba người thật, mức hữu ích tự báo cáo (Likert 1-
 \subsubsection{Số liệu hiện trạng}
 Để làm mốc, nhóm đếm trực tiếp từ lịch sử git của kho \code{demo-service} trong ba tháng 01/09--30/11/2026 bằng \code{tools/asis\_gitstats.py} (chỉ đọc git, kết quả trong \code{docs/asis\_gitstats.\{md,csv\}}; MR nhận diện qua dòng \code{See merge request} của GitLab, commit sửa lỗi nhận diện theo tiền tố \code{fix}). Kết quả: \textbf{80 MR} đã merge (51/18/11 theo tháng), trong đó 41 MR có commit sửa lỗi; \textbf{189 commit sửa lỗi} trên tổng 502 commit (60/80/49 theo tháng); chỉ \textbf{1/189 (0,5\%)} commit sửa lỗi có đụng tới tệp kiểm thử; trung vị từ commit đầu tiên của MR tới lúc merge chỉ \textbf{0,6 giờ}, tức MR thường được hợp nhất gần như ngay, ít qua rà soát; có 3 commit revert. Ba chỉ số trong bản ước lượng trước (số vòng review mỗi MR, số lỗi regression ở staging, tỉ lệ bản vá do AI sinh) không đếm được từ git nên nhóm bỏ khỏi bảng mốc; riêng dấu \code{Co-Authored-By} của trợ lý AI xuất hiện ở 52 commit, chỉ là cận dưới. Con số 0,5\% là nguồn cho mốc ``gần như không commit sửa lỗi nào kèm kiểm thử'' ở Bảng~\ref{tab:replay}.
 
+\subsection{Mô hình thứ hai: Qwen3.5-4B}
+\label{sec:llm2}
+Đánh giá lần 2 đề nghị thêm một LLM thứ hai để xem các kết luận có phụ thuộc mô hình hay không. Ngày 17/12/2026 nhóm chạy lại toàn bộ ma trận trên cùng 74 lỗi với \code{Qwen3.5-4B}, một mô hình mở cỡ nhỏ phục vụ cục bộ bằng vLLM, tắt chế độ suy nghĩ (\textit{thinking}), nhiệt độ 0,2, tối đa 8192 token mỗi lần gọi và tối đa ba lượt (\code{max\_attempts}). Mã, prompt, hai cổng và cách chấm ẩn giữ nguyên như lần chạy lại với GLM. Agentic chạy hai lượt lặp (592 lượt), procedural một lượt (296 lượt). Bảng~\ref{tab:llm2} sinh bằng \code{eval/make\_tables.py}; dữ liệu thô của ba benchmark công khai nằm trong \code{results\_qwen35/}, riêng GreenNode chỉ công bố số tổng hợp.
+
+\textit{Mức sửa đúng phụ thuộc mạnh vào mô hình.} Gộp bốn benchmark, fix\% của agentic chỉ còn 36--54\% tùy chế độ, so với 88--96\% của GLM ở lần chạy lại (Bảng~\ref{tab:rerun}); procedural đạt 31--43\%, so với 80--92\% của GLM (Bảng~\ref{tab:engine-cmp}). Thấp nhất là hai tập lỗi thật BugsInPy và GreenNode (9--43\% tùy engine và chế độ).
+
+\textit{Cổng vẫn có giá trị lọc (RQ1).} Ở no-gate chỉ 36\% (agentic) và 35\% (procedural) bản vá được đề xuất là đúng. Bật gate đẩy độ chính xác đề xuất lên 92\% (33/36) và 100\% (16/16), và tỉ lệ bản vá sai lọt qua giảm từ 100\% xuống 3\% (3/94) và 0\% (0/51). Cái giá là từ chối sai cao hơn hẳn GLM: 39\% (21/54) bản vá đúng của agentic và 30\% (7/23) của procedural không được đề xuất (GLM: 12--19\%), có thể vì mô hình nhỏ cũng viết kiểm thử tái hiện kém hơn. Giống GLM, no-gate và gate không khác nhau về fix\% (McNemar gộp: agentic 21 so với 22 cặp lệch, $p=1$; procedural 11 so với 8, $p=0{,}65$). Vì số bản vá đúng được đề xuất nhỏ (33 và 16 lượt), với mô hình yếu cổng chủ yếu giúp người rà soát khỏi phải đọc các bản vá sai, chứ không tạo thêm bản vá dùng được.
+
+\textit{Vòng phản hồi (RQ2).} Gộp bốn benchmark, gate+feedback hơn gate ở agentic (17 so với 33 cặp lệch, $p=0{,}033$), là phép so gộp duy nhất đạt $p<0{,}05$; ở procedural cùng chiều nhưng chưa đạt (5 so với 14, $p=0{,}064$). Xét từng benchmark, chỉ procedural trên mini-claim đạt $p<0{,}05$ (0 so với 6 cặp lệch, $p=0{,}031$); các chênh lệch khác chỉ là xu hướng. Khác với GLM, nhánh đối chứng gate+resample có fix\% agentic cao hơn gate+feedback (54\% so với 47\%; 23 so với 13 cặp lệch, $p=0{,}13$, không có ý nghĩa) và bằng gate+feedback ở procedural (43\%; 6 so với 6 cặp lệch). Vì vậy với mô hình nhỏ, không thể quy phần tăng so với gate cho \textit{nội dung} phản hồi; có thể phần lớn đến từ việc được thử thêm lượt. Phản hồi cũng làm tăng số bản vá sai lọt qua của agentic (3/94 lên 6/78), tập trung ở GreenNode (5/18; độ chính xác đề xuất 38\%). Các giá trị $p$ chưa hiệu chỉnh cho nhiều phép so (sáu phép so gộp), nên kết quả $p=0{,}033$ cần đọc thận trọng.
+
+\textit{Tóm lại}, trên một mô hình khác hẳn về cỡ và nhà phát triển, giá trị lọc của Cổng~1 lặp lại (độ chính xác đề xuất 35--36\% $\to$ 92--100\%), còn fix\% tuyệt đối, tỉ lệ từ chối nhầm và lợi ích riêng của nội dung phản hồi phụ thuộc mô hình. Đây mới là một mô hình nhỏ chạy cục bộ; nhóm chưa thử một mô hình lớn nào khác ngoài GLM.
+
+\begin{table}[tbp]\centering
+\caption[Mô hình thứ hai Qwen3.5-4B theo benchmark và chế độ]{Mô hình thứ hai \texttt{Qwen3.5-4B} theo benchmark và chế độ (agentic hai lượt lặp, procedural một lượt; số trong ngoặc ở cột đầu là số lỗi). fix\% kèm Wilson 95\%; Đ.c.x., CNS, TCS như Bảng~\ref{tab:bench}; CNS và TCS ghi dạng số ca/mẫu số. Nguồn: \texttt{results\_qwen35/tables\_\{agentic,procedural\}.md}.}\label{tab:llm2}
+\renewcommand{\arraystretch}{1.1}\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcrrrcrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{\textbf{Agentic}} & \multicolumn{4}{c}{\textbf{Procedural}} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+\textbf{Benchmark} & \textbf{Chế độ} & fix\% [KTC] & Đ.c.x. & CNS & TCS & fix\% [KTC] & Đ.c.x. & CNS & TCS \\
+\midrule
+mini-claim (15) & no-gate & 57 [39;73] & 57 & 13/13 & 0/17 & 47 [25;70] & 47 & 8/8 & 0/7 \\
+ & gate & 60 [42;75] & 100 & 0/12 & 8/18 & 40 [20;64] & 100 & 0/9 & 1/6 \\
+ & gate+feedback & 77 [59;88] & 100 & 0/7 & 4/23 & 80 [55;93] & 100 & 0/3 & 4/12 \\
+ & gate+resample & 93 [79;98] & 100 & 0/2 & 8/28 & 67 [42;85] & 100 & 0/5 & 3/10 \\
+\midrule
+QuixBugs (29) & no-gate & 48 [36;61] & 48 & 30/30 & 0/28 & 45 [28;62] & 45 & 16/16 & 0/13 \\
+ & gate & 41 [30;54] & 94 & 1/34 & 9/24 & 38 [23;56] & 100 & 0/18 & 4/11 \\
+ & gate+feedback & 48 [36;61] & 96 & 1/30 & 6/28 & 52 [34;69] & 100 & 0/14 & 5/15 \\
+ & gate+resample & 57 [44;69] & 92 & 2/25 & 9/33 & 45 [28;62] & 85 & 2/16 & 2/13 \\
+\midrule
+BugsInPy (16) & no-gate & 9 [3;24] & 9 & 29/29 & 0/3 & 12 [3;36] & 12 & 14/14 & 0/2 \\
+ & gate & 16 [7;32] & 80 & 1/27 & 1/5 & 19 [7;43] & 100 & 0/13 & 1/3 \\
+ & gate+feedback & 28 [16;45] & 100 & 0/23 & 2/9 & 12 [3;36] & 100 & 0/14 & 0/2 \\
+ & gate+resample & 28 [16;45] & 100 & 0/23 & 2/9 & 19 [7;43] & 100 & 0/13 & 0/3 \\
+\midrule
+\rowcolor{black!6}GreenNode (14) & no-gate & 18 [8;36] & 18 & 23/23 & 0/5 & 29 [12;55] & 29 & 10/10 & 0/4 \\
+\rowcolor{black!6} & gate & 25 [13;43] & 80 & 1/21 & 3/7 & 21 [8;48] & 100 & 0/11 & 1/3 \\
+\rowcolor{black!6} & gate+feedback & 36 [21;54] & 38 & 5/18 & 7/10 & 21 [8;48] & 75 & 1/11 & 0/3 \\
+\rowcolor{black!6} & gate+resample & 36 [21;54] & 88 & 1/18 & 3/10 & 43 [21;67] & 71 & 2/8 & 1/6 \\
+\midrule
+\textbf{Gộp (74)} & no-gate & 36 [29;44] & 36 & 95/95 & 0/53 & 35 [25;46] & 35 & 48/48 & 0/26 \\
+ & gate & 36 [29;44] & 92 & 3/94 & 21/54 & 31 [22;42] & 100 & 0/51 & 7/23 \\
+ & gate+feedback & 47 [39;55] & 89 & 6/78 & 19/70 & 43 [33;55] & 96 & 1/42 & 9/32 \\
+ & gate+resample & 54 [46;62] & 95 & 3/68 & 22/80 & 43 [33;55] & 87 & 4/42 & 6/32 \\
+\bottomrule
+\end{tabular}\\[2pt]
+\parbox{0.95\textwidth}{\small McNemar gộp bốn benchmark, ghép cặp theo (lỗi, lượt), số cặp ``A hơn''/``B hơn'': no-gate vs gate: agentic 21/22 ($p=1{,}000$), procedural 11/8 ($p=0{,}648$); gate vs gate+feedback: agentic 17/33 ($p=0{,}033$*), procedural 5/14 ($p=0{,}064$); gate+resample vs gate+feedback: agentic 23/13 ($p=0{,}132$), procedural 6/6 ($p=1{,}000$).}
+\end{table}
+
 % [Phụ trách: Trương Thanh Hùng]
 \subsection{Mối đe dọa tới tính hợp lệ và giới hạn}
 \label{sec:threats}
@@ -231,5 +282,5 @@ gate+resample & 93 & 94 [89;97] & 98 / 95 & 13 / 11 \\
 \end{table}
 
 
-\textit{Hợp lệ nội tại}: mỗi chế độ là một lượt chạy độc lập, nhóm giảm rủi ro bằng so cặp McNemar thay vì lấy hiệu hai tỉ lệ. \textit{Hợp lệ cấu trúc}: ``đúng'' định nghĩa bằng kiểm thử ẩn, nên fix\% là cận trên của tính đúng thật. \textit{Hợp lệ ngoại tại và bốn mối đe dọa}: (1) \code{youtube-dl} là kho công khai, có thể nằm trong dữ liệu huấn luyện của mô hình, và mô tả issue của 16 lỗi BugsInPy có nêu tên hàm lỗi (ví dụ \code{match\_str}, \code{str\_to\_int}, \code{urljoin}, \code{js\_to\_json}), nên fix\% BugsInPy có thể lạc quan so với báo lỗi chỉ có triệu chứng; (2) 15 lỗi mini-claim do nhóm cài sẵn, dễ hơn lỗi sản xuất tự nhiên; (3) mọi kết quả dùng một mô hình, chưa kiểm tra mức phụ thuộc mô hình; (4) người tham gia phỏng vấn/pilot là đồng nghiệp tại GreenNode, có nguy cơ tự báo cáo. \textit{Phạm vi áp dụng}: Cổng 1 chạy kiểm thử offline nên FixAssist chỉ kiểm chứng được lỗi logic tất định; lỗi phụ thuộc môi trường chạy thật (prompt, mô hình thị giác) nằm ngoài tầm. Về fix\%, trên số liệu chính (các lượt đã chấm lại) kết luận duy nhất đạt $p<0{,}05$ là phản hồi hơn gate ở procedural trên BugsInPy ($p=0{,}016$); lần chạy lại agentic thêm một kết quả gộp ($p=0{,}003$, Bảng~\ref{tab:rerun}); các chênh lệch fix\% khác chỉ nên đọc là xu hướng. Giá trị lọc của cổng được báo cáo qua độ chính xác đề xuất, tỉ lệ chấp nhận sai và từ chối sai; với agentic, mẫu số của tỉ lệ chấp nhận sai rất nhỏ (4--10 lượt sai), nên các tỉ lệ này cần đọc kèm số ca tuyệt đối.
+\textit{Hợp lệ nội tại}: mỗi chế độ là một lượt chạy độc lập, nhóm giảm rủi ro bằng so cặp McNemar thay vì lấy hiệu hai tỉ lệ. \textit{Hợp lệ cấu trúc}: ``đúng'' định nghĩa bằng kiểm thử ẩn, nên fix\% là cận trên của tính đúng thật. \textit{Hợp lệ ngoại tại và bốn mối đe dọa}: (1) \code{youtube-dl} là kho công khai, có thể nằm trong dữ liệu huấn luyện của mô hình, và mô tả issue của 16 lỗi BugsInPy có nêu tên hàm lỗi (ví dụ \code{match\_str}, \code{str\_to\_int}, \code{urljoin}, \code{js\_to\_json}), nên fix\% BugsInPy có thể lạc quan so với báo lỗi chỉ có triệu chứng; (2) 15 lỗi mini-claim do nhóm cài sẵn, dễ hơn lỗi sản xuất tự nhiên; (3) kết quả chính dùng một mô hình (GLM); mô hình thứ hai \code{Qwen3.5-4B} (Mục~\ref{sec:llm2}) lặp lại được giá trị lọc của cổng nhưng chỉ là một mô hình nhỏ, nhóm chưa thử mô hình lớn nào khác; (4) người tham gia phỏng vấn/pilot là đồng nghiệp tại GreenNode, có nguy cơ tự báo cáo. \textit{Phạm vi áp dụng}: Cổng 1 chạy kiểm thử offline nên FixAssist chỉ kiểm chứng được lỗi logic tất định; lỗi phụ thuộc môi trường chạy thật (prompt, mô hình thị giác) nằm ngoài tầm. Về fix\%, trên số liệu chính (các lượt đã chấm lại) kết luận duy nhất đạt $p<0{,}05$ là phản hồi hơn gate ở procedural trên BugsInPy ($p=0{,}016$); lần chạy lại agentic thêm một kết quả gộp ($p=0{,}003$, Bảng~\ref{tab:rerun}); với \code{Qwen3.5-4B} có thêm hai kết quả (gộp agentic $p=0{,}033$, procedural trên mini-claim $p=0{,}031$; Mục~\ref{sec:llm2}); các chênh lệch fix\% khác chỉ nên đọc là xu hướng. Giá trị lọc của cổng được báo cáo qua độ chính xác đề xuất, tỉ lệ chấp nhận sai và từ chối sai; với agentic, mẫu số của tỉ lệ chấp nhận sai rất nhỏ (4--10 lượt sai), nên các tỉ lệ này cần đọc kèm số ca tuyệt đối.
 \newpage

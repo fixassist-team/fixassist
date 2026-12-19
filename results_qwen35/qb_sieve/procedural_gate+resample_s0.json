@@ -1,0 +1,49 @@
+{
+  "bug_id": "qb_sieve",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_sieve",
+    "diff": "diff --git a/qbugs/sieve.py b/qbugs/sieve.py\nindex f267cc9..26cd2b2 100644\n--- a/qbugs/sieve.py\n+++ b/qbugs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if not any(n % p == 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "test_code": "import pytest\nfrom qbugs.sieve import sieve\n\ndef test_sieve_basic():\n    # Test case 1: max=10, expected [2, 3, 5, 7]\n    result = sieve(10)\n    assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7] for max=10, got {result}\"\n\n    # Test case 2: max=25, expected [2, 3, 5, 7, 11, 13, 17, 19, 23]\n    # The bug causes 9 to be included because 9 % 2 != 0, triggering 'any' immediately.\n    result = sieve(25)\n    expected = [2, 3, 5, 7, 11, 13, 17, 19, 23]\n    assert result == expected, f\"Expected {expected} for max=25, got {result}\"\n\n    # Test case 3: max=20\n    result = sieve(20)\n    expected = [2, 3, 5, 7, 11, 13, 17, 19]\n    assert result == expected, f\"Expected {expected} for max=20, got {result}\"\n\n    # Test case 4: max=1\n    result = sieve(1)\n    assert result == [], f\"Expected [] for max=1, got {result}\"\n\n    # Test case 5: max=2\n    result = sieve(2)\n    assert result == [2], f\"Expected [2] for max=2, got {result}\"\n",
+    "rationale": "### Phân tích ngắn\nHàm `sieve` hiện tại kiểm tra điều kiện `any(n % p > 0 for p in primes)`. Vì `n % p` luôn nhỏ hơn hoặc bằng `p` (và `p >= 2`), nên `n % p > 0` chỉ đúng khi `n` không chia hết cho `p`. Tuy nhiên, logic này bị sai vì nó chỉ kiểm tra xem `n` có chia hết cho *bất kỳ* số nguyên tố nào trong danh sách chưa, mà không đảm bảo rằng `p` phải nhỏ hơn hoặc bằng `sqrt(n)` hoặc xử lý đúng thuật toán Sieve. Thực tế, logic này hoạt động như một kiểm tra \"không chia hết cho bất kỳ số nào đã tìm thấy\", nhưng do thứ tự duyệt và cách kiểm tra, nó sẽ bỏ sót các số nguyên tố lớn hơn các số nguyên tố nhỏ hơn trong danh sách (ví dụ: khi xét số 5, danh sách chỉ có [2, 3], 5 không chia hết cho 2 hay 3 nên được thêm vào, nhưng khi xét số 7, danh sách là [2, 3, 5], 7 không chia hết cho 2, 3, 5 nên được thêm vào... chờ đã, logic này thực ra lại đúng cho việc tìm nguyên tố nếu danh sách chứa đủ các số nguyên tố nhỏ hơn n? Không, lỗi nằm ở chỗ: thuật toán Sieve chuẩn cần loại bỏ bội số. Code này chỉ kiểm tra tính nguyên tố bằng cách chia hết cho các số nguyên tố *đã tìm thấy*. Vấn đề là khi duyệt đến `n`, nếu `n` là số nguyên tố, nó sẽ được thêm vào. Nhưng nếu `n` là hợp số, nó sẽ chia hết cho một số nguyên tố nhỏ hơn đã nằm trong `primes`. Vậy tại sao lại sai?\nHãy thử với `max=10`.\nn=2: primes=[], any([]) -> False. Append 2. primes=[2].\nn=3: primes=[2], 3%2=1>0 -> True. Append 3. primes=[2,3].\nn=4: primes=[2,3], 4%2=0 -> False. Skip.\nn=5: primes=[2,3], 5%2=1, 5%3=2 -> True. Append 5. primes=[2,3,5].\nn=6: Skip.\nn=7: primes=[2,3,5], 7%2=1, 7%3=1, 7%5=2 -> True. Append 7.\nn=8: Skip.\nn=9: Skip (9%3=0).\nn=10: Skip.\nKết quả: [2, 3, 5, 7]. Đúng.\nThử `max=25`.\n...\nn=11: primes=[2,3,5,7]. 11%2,3,5,7 đều >0. Append 11.\nn=13: Append 13.\nn=17: Append 17.\nn=19: Append 19.\nn=23: Append 23.\nn=25: Skip (25%5=0).\nKết quả vẫn đúng?\nChờ đã, có lỗi ở đâu?\nAh, logic `any(n % p > 0 for p in primes)` là đúng để kiểm tra tính nguyên tố nếu `primes` chứa tất cả các số nguyên tố nhỏ hơn `n`.\nNhưng code",
+    "attempt": 1,
+    "tokens": 3304,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.59,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________________ test_sieve_basic _______________________________\n\n    def test_sieve_basic():\n        # Test case 1: max=10, expected [2, 3, 5, 7]\n        result = sieve(10)\n>       assert result == [2, 3, 5, 7], f\"Expected [2, 3, 5, 7] for max=10, got {result}\"\nE       AssertionError: Expected [2, 3, 5, 7] for max=10, got []\nE       assert [] == [2, 3, 5, 7]\nE         \nE         Right contains 4 more items, first extra item: 2\nE         Use -v to get more diff\n\ntest_fixassist_agent.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sieve_basic - AssertionError: Expected [...\n1 failed in 0.03s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.63,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 50.1,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

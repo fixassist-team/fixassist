@@ -1,0 +1,180 @@
+{
+  "bug_id": "bip_youtube-dl_18",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_18",
+    "diff": "diff --git a/youtube_dl/YoutubeDL.py b/youtube_dl/YoutubeDL.py\nindex 89c07be29..d34ac79a5 100755\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,7 @@ class YoutubeDL(object):\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n",
+    "test_code": "import pytest\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\ndef test_url_transparent_preserves_extractor_fields():\n    \"\"\"\n    Bug: With url_transparent result, the fields id, extractor, extractor_key \n    of video are overwritten by values from the external page instead of \n    keeping the values returned by the real extractor.\n    \n    This test verifies that when processing a url_transparent result,\n    the id, extractor, and extractor_key fields from the original ie_result\n    should NOT overwrite the values from the extracted info.\n    \"\"\"\n    ie_result = {\n        '_type': 'url_transparent',\n        'url': 'http://example.com/embed',\n        'id': 'external_page_id',  # This should NOT overwrite the real extractor's id\n        'extractor': 'external_extractor',  # This should NOT overwrite the real extractor's extractor\n        'extractor_key': 'external_extractor_key',  # This should NOT overwrite the real extractor's extractor_key\n        'title': 'External title',\n    }\n    \n    ydl = YoutubeDL({'ignoreerrors': True})\n    ydl.params['extract_flat'] = False\n    \n    # Mock extract_info to return a result with different id, extractor, extractor_key\n    def mock_extract_info(url, *args, **kwargs):\n        return {\n            'id': 'real_extractor_id',\n            'extractor': 'real_extractor',\n            'extractor_key': 'real_extractor_key',\n            'title': 'Real title',\n            'formats': [{'url': 'http://example.com/real_url'}],\n            '_type': 'video',\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    result = ydl.process_ie_result(ie_result)\n    \n    # The bug: id, extractor, extractor_key from ie_result overwrite the values from info\n    # The fix: these fields should be preserved from the real extractor\n    assert result.get('id') == 'real_extractor_id', f\"Expected 'real_extractor_id', got '{result.get('id')}'\"\n    assert result.get('extractor') == 'real_extractor', f\"Expected 'real_extractor', got '{result.get('extractor')}'\"\n    assert result.get('extractor_key') == 'real_extractor_key', f\"Expected 'real_extractor_key', got '{result.get('extractor_key')}'\"",
+    "rationale": "```diff\n--- a/youtube_dl/YoutubeDL.py\n+++ b/youtube_dl/YoutubeDL.py\n@@ -860,7 +860,8 @@ class YoutubeDL:\n \n             force_properties = dict(\n                 (k, v) for k, v in ie_result.items() if v is not None)\n-            for f in ('_type', 'url', 'ie_key'):\n+            for f in ('_type', 'url', 'ie_key', 'id', 'extractor', 'extractor_key'):\n                 if f in force_properties:\n                     del force_properties[f]\n             new_result = info.copy()\n```",
+    "attempt": 1,
+    "tokens": 302003,
+    "tool_calls": 33
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 1.01,
+        "log_tail": "     'extractor_key': 'real_extractor_key',\n                'title': 'Real title',\n                'formats': [{'url': 'http://example.com/real_url'}],\n                '_type': 'video',\n            }\n    \n        ydl.extract_info = mock_extract_info\n    \n        result = ydl.process_ie_result(ie_result)\n    \n        # The bug: id, extractor, extractor_key from ie_result overwrite the values from info\n        # The fix: these fields should be preserved from the real extractor\n>       assert result.get('id') == 'real_extractor_id', f\"Expected 'real_extractor_id', got '{result.get('id')}'\"\nE       AssertionError: Expected 'real_extractor_id', got 'external_page_id'\nE       assert 'external_page_id' == 'real_extractor_id'\nE         - real_extractor_id\nE         + external_page_id\n\ntest_fixassist_agent.py:44: AssertionError\n----------------------------- Captured stderr call -----------------------------\nERROR: unable to download video data: HTTP Error 404: Not Found\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_t8sag7p3/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_url_transparent_preserves_extractor_fields\n1 failed, 1 warning in 0.82s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 1.02,
+        "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_l9ustxv2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.83s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": false,
+  "seconds": 475.1,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\ndef test_url_transparent_preserves_extractor_fields():\n    \"\"\"\n    Bug: With url_transparent result, the fields id, extractor, extractor_key \n    of video are overwritten by values from the external page instead of \n    keeping the values returned by the real extractor.\n    \n    This test verifies that when processing a url_transparent result,\n    the id, extractor, and extractor_key fields from the original ie_result\n    should NOT overwrite the values from the extracted info.\n    \"\"\"\n    ie_result = {\n        '_type': 'url_transparent',\n        'url': 'http://example.com/embed',\n        'id': 'external_page_id',  # This should NOT overwrite the real extractor's id\n        'extractor': 'external_extractor',  # This should NOT overwrite the real extractor's extractor\n        'extractor_key': 'external_extractor_key',  # This should NOT overwrite the real extractor's extractor_key\n        'title': 'External title',\n    }\n    \n    ydl = YoutubeDL({'ignoreerrors': True})\n    ydl.params['extract_flat'] = False\n    \n    # Mock extract_info to return a result with different id, extractor, extractor_key\n    def mock_extract_info(url, *args, **kwargs):\n        return {\n            'id': 'real_extractor_id',\n            'extractor': 'real_extractor',\n            'extractor_key': 'real_extractor_key',\n            'title': 'Real title',\n            'formats': [{'url': 'http://example.com/real_url'}],\n            '_type': 'video',\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    result = ydl.process_ie_result(ie_result)\n    \n    # The bug: id, extractor, extractor_key from ie_result overwrite the values from info\n    # The fix: these fields should be preserved from the real extractor\n    assert result.get('id') == 'real_extractor_id', f\"Expected 'real_extractor_id', got '{result.get('id')}'\"\n    assert result.get('extractor') == 'real_extractor', f\"Expected 'real_extractor', got '{result.get('extractor')}'\"\n    assert result.get('extractor_key') == 'real_extractor_key', f\"Expected 'real_extractor_key', got '{result.get('extractor_key')}'\"",
+      "rationale": "This test reproduces the bug where url_transparent results cause id, extractor, and extractor_key fields from the external page (ie_result) to overwrite the values from the real extractor (info). The test creates a url_transparent result with external values and mocks extract_info to return different values. The assertion verifies that the result preserves the values from the real extractor, not the external page.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.96,
+          "log_tail": "         'extractor_key': 'real_extractor_key',\n                'title': 'Real title',\n                'formats': [{'url': 'http://example.com/real_url'}],\n                '_type': 'video',\n            }\n    \n        ydl.extract_info = mock_extract_info\n    \n        result = ydl.process_ie_result(ie_result)\n    \n        # The bug: id, extractor, extractor_key from ie_result overwrite the values from info\n        # The fix: these fields should be preserved from the real extractor\n>       assert result.get('id') == 'real_extractor_id', f\"Expected 'real_extractor_id', got '{result.get('id')}'\"\nE       AssertionError: Expected 'real_extractor_id', got 'external_page_id'\nE       assert 'external_page_id' == 'real_extractor_id'\nE         - real_extractor_id\nE         + external_page_id\n\ntest_fa_check_0.py:44: AssertionError\n----------------------------- Captured stderr call -----------------------------\nERROR: unable to download video data: HTTP Error 404: Not Found\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_rj10cjw7/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_url_transparent_preserves_extractor_fields - ...\n1 failed, 1 warning in 0.79s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.94,
+          "log_tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_5i17f32y/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.76s\n"
+        }
+      ],
+      "valid": true,
+      "role": "bug_discriminating",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom youtube_dl import YoutubeDL\n\ndef test_url_transparent_preserves_extractor_fields_property():\n    \"\"\"\n    Generalize check: For any url_transparent result, when extract_info returns\n    a video result with id, extractor, extractor_key fields, these fields should\n    be preserved in the final result and NOT overwritten by the corresponding\n    fields from the original ie_result.\n    \n    This is a property check that verifies the invariant holds for many different\n    input combinations.\n    \"\"\"\n    ydl = YoutubeDL({'ignoreerrors': True})\n    ydl.params['extract_flat'] = False\n    \n    # Track all test cases\n    test_cases = []\n    \n    def mock_extract_info(url, *args, **kwargs):\n        # Return a video result with id, extractor, extractor_key\n        return {\n            'id': f'real_id_{len(test_cases)}',\n            'extractor': f'real_extractor_{len(test_cases)}',\n            'extractor_key': f'real_extractor_key_{len(test_cases)}',\n            'title': f'Real title {len(test_cases)}',\n            'formats': [{'url': 'http://example.com/real_url'}],\n            '_type': 'video',\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    # Test with various combinations of external page values\n    for i in range(10):\n        ie_result = {\n            '_type': 'url_transparent',\n            'url': f'http://example.com/embed_{i}',\n            'id': f'external_id_{i}',\n            'extractor': f'external_extractor_{i}',\n            'extractor_key': f'external_extractor_key_{i}',\n            'title': f'External title {i}',\n        }\n        \n        result = ydl.process_ie_result(ie_result)\n        \n        # The invariant: id, extractor, extractor_key from ie_result should NOT\n        # overwrite the values from the real extractor\n        assert result.get('id') == f'real_id_{i}', \\\n            f\"Test {i}: Expected 'real_id_{i}', got '{result.get('id')}'\"\n        assert result.get('extractor') == f'real_extractor_{i}', \\\n            f\"Test {i}: Expected 'real_extractor_{i}', got '{result.get('extractor')}'\"\n        assert result.get('extractor_key') == f'real_extractor_key_{i}', \\\n            f\"Test {i}: Expected 'real_extractor_key_{i}', got '{result.get('extractor_key')}'\"",
+      "rationale": "This is a property-based generalize check that verifies the invariant: for any url_transparent result, when extract_info returns a video result with id, extractor, extractor_key fields, these fields should be preserved in the final result and NOT overwritten by the corresponding fields from the original ie_result. The test runs 10 different input combinations to ensure the fix works for the general case, not just a specific example.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.57,
+          "log_tail": "        'formats': [{'url': 'http://example.com/real_url'}],\n                '_type': 'video',\n            }\n    \n        ydl.extract_info = mock_extract_info\n    \n        # Test with various combinations of external page values\n        for i in range(10):\n            ie_result = {\n                '_type': 'url_transparent',\n                'url': f'http://example.com/embed_{i}',\n                'id': f'external_id_{i}',\n                'extractor': f'external_extractor_{i}',\n                'extractor_key': f'external_extractor_key_{i}',\n                'title': f'External title {i}',\n            }\n    \n            result = ydl.process_ie_result(ie_result)\n    \n            # The invariant: id, extractor, extractor_key from ie_result should NOT\n            # overwrite the values from the real extractor\n>           assert result.get('id') == f'real_id_{i}', \\\n                f\"Test {i}: Expected 'real_id_{i}', got '{result.get('id')}'\"\nE           AssertionError: Test 0: Expected 'real_id_0', got 'external_id_0'\nE           assert 'external_id_0' == 'real_id_0'\nE             - real_id_0\nE             + external_id_0\n\ntest_fa_check_1.py:48: AssertionError\n----------------------------- Captured stderr call -----------------------------\nERROR: unable to download video data: HTTP Error 404: Not Found\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_url_transparent_preserves_extractor_fields_property\n1 failed in 0.38s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.66,
+          "log_tail": "   }\n    \n        ydl.extract_info = mock_extract_info\n    \n        # Test with various combinations of external page values\n        for i in range(10):\n            ie_result = {\n                '_type': 'url_transparent',\n                'url': f'http://example.com/embed_{i}',\n                'id': f'external_id_{i}',\n                'extractor': f'external_extractor_{i}',\n                'extractor_key': f'external_extractor_key_{i}',\n                'title': f'External title {i}',\n            }\n    \n            result = ydl.process_ie_result(ie_result)\n    \n            # The invariant: id, extractor, extractor_key from ie_result should NOT\n            # overwrite the values from the real extractor\n>           assert result.get('id') == f'real_id_{i}', \\\n                f\"Test {i}: Expected 'real_id_{i}', got '{result.get('id')}'\"\nE           AssertionError: Test 1: Expected 'real_id_1', got 'real_id_0'\nE           assert 'real_id_0' == 'real_id_1'\nE             - real_id_1\nE             ?         ^\nE             + real_id_0\nE             ?         ^\n\ntest_fa_check_1.py:48: AssertionError\n----------------------------- Captured stderr call -----------------------------\nERROR: unable to download video data: HTTP Error 404: Not Found\nERROR: unable to download video data: HTTP Error 404: Not Found\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_url_transparent_preserves_extractor_fields_property\n1 failed in 0.48s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "property"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom youtube_dl import YoutubeDL\n\ndef test_normal_video_result_unchanged():\n    \"\"\"\n    Preserve check: Normal video results (not url_transparent) should work\n    correctly and the patch should not change this behavior.\n    \n    This verifies that the fix doesn't break normal video extraction.\n    \"\"\"\n    ie_result = {\n        '_type': 'video',\n        'id': 'normal_video_id',\n        'extractor': 'normal_extractor',\n        'extractor_key': 'normal_extractor_key',\n        'title': 'Normal video title',\n        'formats': [{'url': 'http://example.com/video_url'}],\n    }\n    \n    ydl = YoutubeDL({'ignoreerrors': True})\n    ydl.params['extract_flat'] = False\n    \n    def mock_extract_info(url, *args, **kwargs):\n        return {\n            'id': 'normal_video_id',\n            'extractor': 'normal_extractor',\n            'extractor_key': 'normal_extractor_key',\n            'title': 'Normal video title',\n            'formats': [{'url': 'http://example.com/video_url'}],\n            '_type': 'video',\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    result = ydl.process_ie_result(ie_result)\n    \n    # Normal video results should work as before\n    assert result.get('id') == 'normal_video_id'\n    assert result.get('extractor') == 'normal_extractor'\n    assert result.get('extractor_key') == 'normal_extractor_key'\n    assert result.get('title') == 'Normal video title'",
+      "rationale": "This preserve check verifies that normal video results (not url_transparent) continue to work correctly after the patch. The patch should not change the behavior for regular video extraction, only fix the url_transparent case.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.5,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.31s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.49,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.30s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "caller",
+      "code": "import pytest\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor import YoutubeIE\n\nTEST_URL = 'http://localhost/sample.mp4'\n\nclass FakeYDL(YoutubeDL):\n    def __init__(self, *args, **kwargs):\n        super(FakeYDL, self).__init__(*args, **kwargs)\n        self.downloaded_info_dicts = []\n        self.msgs = []\n\n    def process_info(self, info_dict):\n        self.downloaded_info_dicts.append(info_dict)\n\n    def to_screen(self, msg):\n        self.msgs.append(msg)\n\ndef _make_result(formats, **kwargs):\n    res = {\n        'formats': formats,\n        'id': 'testid',\n        'title': 'testttitle',\n        'extractor': 'testex',\n    }\n    res.update(**kwargs)\n    return res\n\ndef test_caller_format_selection():\n    \"\"\"\n    Caller check: Verify that the existing test pattern from test_YoutubeDL.py\n    still works correctly after the patch. This tests the format selection logic\n    which calls process_ie_result.\n    \"\"\"\n    ydl = FakeYDL(params={'prefer_free_formats': True})\n    formats = [\n        {'ext': 'webm', 'height': 460, 'url': TEST_URL},\n        {'ext': 'mp4', 'height': 460, 'url': TEST_URL},\n    ]\n    info_dict = _make_result(formats)\n    yie = YoutubeIE(ydl)\n    yie._sort_formats(info_dict['formats'])\n    ydl.process_ie_result(info_dict)\n    downloaded = ydl.downloaded_info_dicts[0]\n    assert downloaded['ext'] == 'webm'",
+      "rationale": "This caller check verifies that the existing test pattern from test_YoutubeDL.py still works correctly after the patch. It tests the format selection logic which calls process_ie_result, ensuring the patch doesn't break existing functionality.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.36,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.18s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.33,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.16s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom youtube_dl import YoutubeDL\n\ndef test_url_transparent_without_external_fields():\n    \"\"\"\n    Preserve check: When url_transparent result doesn't have id, extractor, \n    extractor_key fields in the external page, the values from the real \n    extractor should still be preserved.\n    \n    This verifies that the fix handles edge cases correctly.\n    \"\"\"\n    ie_result = {\n        '_type': 'url_transparent',\n        'url': 'http://example.com/embed',\n        # No id, extractor, extractor_key in external page\n        'title': 'External title',\n    }\n    \n    ydl = YoutubeDL({'ignoreerrors': True})\n    ydl.params['extract_flat'] = False\n    \n    def mock_extract_info(url, *args, **kwargs):\n        return {\n            'id': 'real_extractor_id',\n            'extractor': 'real_extractor',\n            'extractor_key': 'real_extractor_key',\n            'title': 'Real title',\n            'formats': [{'url': 'http://example.com/real_url'}],\n            '_type': 'video',\n        }\n    \n    ydl.extract_info = mock_extract_info\n    \n    result = ydl.process_ie_result(ie_result)\n    \n    # The values from the real extractor should be preserved\n    assert result.get('id') == 'real_extractor_id'\n    assert result.get('extractor') == 'real_extractor'\n    assert result.get('extractor_key') == 'real_extractor_key'",
+      "rationale": "This preserve check verifies that when url_transparent result doesn't have id, extractor, extractor_key fields in the external page, the values from the real extractor are still preserved. This ensures the fix handles edge cases correctly.",
+      "target": "YoutubeDL.process_ie_result",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.48,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.29s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.48,
+          "log_tail": ".                                                                        [100%]\n1 passed in 0.29s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": "literal"
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

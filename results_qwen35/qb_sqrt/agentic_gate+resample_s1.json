@@ -1,0 +1,121 @@
+{
+  "bug_id": "qb_sqrt",
+  "mode": "gate+resample",
+  "seed": 1,
+  "patch": {
+    "bug_id": "qb_sqrt",
+    "diff": "diff --git a/qbugs/sqrt.py b/qbugs/sqrt.py\nindex c79dfa8..63d7bfd 100644\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,6 +1,6 @@\n \n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = max(1, x / 2)\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n",
+    "test_code": "import pytest\nfrom qbugs.sqrt import sqrt\n\n# Test case that triggers the bug: x < 2\n# When x is small (e.g., 1.5), x/2 = 0.75, which is less than 1\n# This can cause the Newton-Raphson iteration to diverge or produce wrong results\ndef test_sqrt_small_x_bug():\n    x = 1.5\n    epsilon = 0.01\n    result = sqrt(x, epsilon)\n    \n    # The result should be within epsilon of the true sqrt(x)\n    true_sqrt = x ** 0.5\n    assert abs(result - true_sqrt) <= epsilon, f\"Result {result} is not within epsilon {epsilon} of true sqrt({x}) = {true_sqrt}\"",
+    "rationale": "```diff\n--- a/qbugs/sqrt.py\n+++ b/qbugs/sqrt.py\n@@ -1,7 +1,7 @@\n \n def sqrt(x, epsilon):\n-    approx = x / 2\n+    approx = max(1, x / 2)\n     while abs(x - approx) > epsilon:\n         approx = 0.5 * (approx + x / approx)\n     return approx\n```",
+    "attempt": 1,
+    "tokens": 215932,
+    "tool_calls": 35
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.75,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sqrt_small_x_bug _____________________________\n\n    def test_sqrt_small_x_bug():\n        x = 1.5\n        epsilon = 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fixassist_agent.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_small_x_bug - Failed: Timeout (>60....\n1 failed in 60.05s (0:01:00)\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 60.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sqrt_small_x_bug _____________________________\n\n    def test_sqrt_small_x_bug():\n        x = 1.5\n        epsilon = 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fixassist_agent.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = max(1, x / 2)\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_small_x_bug - Failed: Timeout (>60....\n1 failed in 60.04s (0:01:00)\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport pytest\nfrom qbugs.sqrt import sqrt\n\n# Test case that triggers the bug: x < 2\n# When x is small (e.g., 1.5), x/2 = 0.75, which is less than 1\n# This can cause the Newton-Raphson iteration to diverge or produce wrong results\ndef test_sqrt_small_x_bug():\n    x = 1.5\n    epsilon = 0.01\n    result = sqrt(x, epsilon)\n    \n    # The result should be within epsilon of the true sqrt(x)\n    true_sqrt = x ** 0.5\n    assert abs(result - true_sqrt) <= epsilon, f\"Result {result} is not within epsilon {epsilon} of true sqrt({x}) = {true_sqrt}\"\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sqrt_small_x_bug _____________________________\n\n    def test_sqrt_small_x_bug():\n        x = 1.5\n        epsilon = 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fixassist_agent.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = max(1, x / 2)\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_sqrt_small_x_bug - Failed: Timeout (>60....\n1 failed in 60.04s (0:01:00)\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 1416.3,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.sqrt import sqrt\n\n# Test case that triggers the bug: x < 2\n# When x is small (e.g., 1.5), x/2 = 0.75, which is less than 1\n# This can cause the Newton-Raphson iteration to diverge or produce wrong results\ndef test_sqrt_small_x_bug():\n    x = 1.5\n    epsilon = 0.01\n    result = sqrt(x, epsilon)\n    \n    # The result should be within epsilon of the true sqrt(x)\n    true_sqrt = x ** 0.5\n    assert abs(result - true_sqrt) <= epsilon, f\"Result {result} is not within epsilon {epsilon} of true sqrt({x}) = {true_sqrt}\"",
+      "rationale": "Reproduces the bug where sqrt() diverges for x < 2 because approx starts below 1, causing the Newton-Raphson iteration to fail. The patch fixes this by using max(1, x/2).",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.67,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sqrt_small_x_bug _____________________________\n\n    def test_sqrt_small_x_bug():\n        x = 1.5\n        epsilon = 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fa_check_0.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_small_x_bug - Failed: Timeout (>60.0s) f...\n1 failed in 60.04s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.66,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________________ test_sqrt_small_x_bug _____________________________\n\n    def test_sqrt_small_x_bug():\n        x = 1.5\n        epsilon = 0.01\n>       result = sqrt(x, epsilon)\n\ntest_fa_check_0.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = max(1, x / 2)\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_sqrt_small_x_bug - Failed: Timeout (>60.0s) f...\n1 failed in 60.04s (0:01:00)\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nimport math\nfrom qbugs.sqrt import sqrt\n\n# Generalize check: test many inputs to ensure sqrt works correctly for all valid inputs\n# This prevents overfitting to just the x < 2 case\ndef test_sqrt_generalize_many_inputs():\n    # Test various inputs: small, medium, large, boundary values\n    test_cases = [\n        (1.5, 0.01),   # Small x < 2 (bug case)\n        (2.0, 0.01),   # Boundary x = 2\n        (1.0, 0.01),   # Boundary x = 1\n        (10.0, 0.01),  # Medium x\n        (100.0, 0.01), # Large x\n        (1000.0, 0.01),# Very large x\n        (1.1, 0.001),  # Very small x\n        (1.01, 0.001), # Near boundary\n    ]\n    \n    for x, epsilon in test_cases:\n        result = sqrt(x, epsilon)\n        true_sqrt = math.sqrt(x)\n        # The result should be within epsilon of the true sqrt(x)\n        assert abs(result - true_sqrt) <= epsilon, f\"For x={x}, epsilon={epsilon}: result {result} is not within epsilon of true sqrt({x}) = {true_sqrt}\"",
+      "rationale": "Generalize check that tests many inputs (small, medium, large, boundary) to ensure the fix works for all valid inputs, not just the specific x < 2 bug case. Uses differential oracle comparing against math.sqrt.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.61,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_sqrt_generalize_many_inputs _______________________\n\n    def test_sqrt_generalize_many_inputs():\n        # Test various inputs: small, medium, large, boundary values\n        test_cases = [\n            (1.5, 0.01),   # Small x < 2 (bug case)\n            (2.0, 0.01),   # Boundary x = 2\n            (1.0, 0.01),   # Boundary x = 1\n            (10.0, 0.01),  # Medium x\n            (100.0, 0.01), # Large x\n            (1000.0, 0.01),# Very large x\n            (1.1, 0.001),  # Very small x\n            (1.01, 0.001), # Near boundary\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt(x, epsilon)\n\ntest_fa_check_1.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize_many_inputs - Failed: Timeout...\n1 failed in 60.04s (0:01:00)\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.71,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_sqrt_generalize_many_inputs _______________________\n\n    def test_sqrt_generalize_many_inputs():\n        # Test various inputs: small, medium, large, boundary values\n        test_cases = [\n            (1.5, 0.01),   # Small x < 2 (bug case)\n            (2.0, 0.01),   # Boundary x = 2\n            (1.0, 0.01),   # Boundary x = 1\n            (10.0, 0.01),  # Medium x\n            (100.0, 0.01), # Large x\n            (1000.0, 0.01),# Very large x\n            (1.1, 0.001),  # Very small x\n            (1.01, 0.001), # Near boundary\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt(x, epsilon)\n\ntest_fa_check_1.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 1.5, epsilon = 0.01\n\n    def sqrt(x, epsilon):\n        approx = max(1, x / 2)\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_sqrt_generalize_many_inputs - Failed: Timeout...\n1 failed in 60.05s (0:01:00)\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nimport math\nfrom qbugs.sqrt import sqrt\n\n# Preserve check: ensure normal inputs (x >= 2) still work correctly\n# Using larger epsilon to ensure convergence and avoid timeout issues\ndef test_sqrt_preserve_normal_inputs():\n    # Test inputs where x >= 2 (the fix shouldn't affect these)\n    # Using larger epsilon to ensure convergence\n    test_cases = [\n        (2.0, 1.0),\n        (4.0, 1.0),\n        (9.0, 1.0),\n        (16.0, 1.0),\n        (25.0, 1.0),\n        (100.0, 1.0),\n        (1000.0, 1.0),\n    ]\n    \n    for x, epsilon in test_cases:\n        result = sqrt(x, epsilon)\n        true_sqrt = math.sqrt(x)\n        # The result should be within epsilon of the true sqrt(x)\n        assert abs(result - true_sqrt) <= epsilon, f\"For x={x}, epsilon={epsilon}: result {result} is not within epsilon of true sqrt({x}) = {true_sqrt}\"",
+      "rationale": "Preserve check that tests normal inputs (x >= 2) to ensure the fix doesn't change behavior for inputs where x/2 >= 1. Uses larger epsilon to ensure convergence.",
+      "target": "sqrt",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 60.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________________ test_sqrt_preserve_normal_inputs _______________________\n\n    def test_sqrt_preserve_normal_inputs():\n        # Test inputs where x >= 2 (the fix shouldn't affect these)\n        # Using larger epsilon to ensure convergence\n        test_cases = [\n            (2.0, 1.0),\n            (4.0, 1.0),\n            (9.0, 1.0),\n            (16.0, 1.0),\n            (25.0, 1.0),\n            (100.0, 1.0),\n            (1000.0, 1.0),\n        ]\n    \n        for x, epsilon in test_cases:\n>           result = sqrt(x, epsilon)\n\ntest_fa_check_2.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nx = 4.0, epsilon = 1.0\n\n    def sqrt(x, epsilon):\n        approx = x / 2\n>       while abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_sqrt_preserve_normal_inputs - Failed: Timeout...\n1 failed in 60.04s (0:01:00)\n"
+        }
+      ],
+      "valid": false,
+      "role": "",
+      "reject_reason": "B contract: FAILS on the original code (rc=1), so it is not behavior to preserve\nle abs(x - approx) > epsilon:\nE       Failed: Timeout (>60.0s) from pytest-timeout.\n\nqbugs/sqrt.py:4: Failed\n=========================== short test summary info ============================\nFAILED test_fa_check_2.py::test_sqrt_preserve_normal_inputs - Failed: Timeout...\n1 failed in 60.04s (0:01:00)\n",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

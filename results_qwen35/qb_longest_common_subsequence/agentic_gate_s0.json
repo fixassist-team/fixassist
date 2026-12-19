@@ -1,0 +1,154 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..eaf30d6 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -3,7 +3,11 @@ def longest_common_subsequence(a, b):\n         return ''\n \n     elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+        return max(\n+            a[0] + longest_common_subsequence(a[1:], b),\n+            longest_common_subsequence(a, b[1:]),\n+            key=len\n+        )\n \n     else:\n         return max(\n",
+    "test_code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro():\n    # Bug: when first chars match, the code only considers including them\n    # but doesn't consider skipping to find a longer subsequence\n    # Example: a=\"aa\", b=\"a\"\n    # Correct LCS: \"a\" (can't be longer than b which has length 1)\n    # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n    result = longest_common_subsequence(\"aa\", \"a\")\n    assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\n    assert result in [\"a\"], f\"Expected 'a' but got '{result}'\"",
+    "rationale": "```diff\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -1,15 +1,16 @@\n def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n+    elif a[0] == b[0]:\n+        return max(\n+            a[0] + longest_common_subsequence(a[1:], b),\n+            longest_common_subsequence(a, b[1:]),\n+            key=len\n+        )\n \n     else:\n         return max(\n             longest_common_subsequence(a, b[1:]),\n             longest_common_subsequence(a[1:], b),\n             key=len\n         )\n```",
+    "attempt": 1,
+    "tokens": 207870,
+    "tool_calls": 33
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.67,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: when first chars match, the code only considers including them\n        # but doesn't consider skipping to find a longer subsequence\n        # Example: a=\"aa\", b=\"a\"\n        # Correct LCS: \"a\" (can't be longer than b which has length 1)\n        # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n        result = longest_common_subsequence(\"aa\", \"a\")\n>       assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\nE       AssertionError: Result length 2 exceeds input length 1\nE       assert 2 <= 1\nE        +  where 2 = len('aa')\nE        +  and   1 = len('a')\n\ntest_fixassist_agent.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Result length 2 ...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: when first chars match, the code only considers including them\n        # but doesn't consider skipping to find a longer subsequence\n        # Example: a=\"aa\", b=\"a\"\n        # Correct LCS: \"a\" (can't be longer than b which has length 1)\n        # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n        result = longest_common_subsequence(\"aa\", \"a\")\n>       assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\nE       AssertionError: Result length 2 exceeds input length 1\nE       assert 2 <= 1\nE        +  where 2 = len('aa')\nE        +  and   1 = len('a')\n\ntest_fixassist_agent.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Result length 2 ...\n1 failed in 0.03s\n"
+      }
+    ],
+    "role": "failing",
+    "ok": false,
+    "feedback": "The reproduction test below still FAILS after your patch, so the bug is not (fully) fixed.\n```python\nimport pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro():\n    # Bug: when first chars match, the code only considers including them\n    # but doesn't consider skipping to find a longer subsequence\n    # Example: a=\"aa\", b=\"a\"\n    # Correct LCS: \"a\" (can't be longer than b which has length 1)\n    # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n    result = longest_common_subsequence(\"aa\", \"a\")\n    assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\n    assert result in [\"a\"], f\"Expected 'a' but got '{result}'\"\n```\nTest log after applying your patch:\nF                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: when first chars match, the code only considers including them\n        # but doesn't consider skipping to find a longer subsequence\n        # Example: a=\"aa\", b=\"a\"\n        # Correct LCS: \"a\" (can't be longer than b which has length 1)\n        # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n        result = longest_common_subsequence(\"aa\", \"a\")\n>       assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\nE       AssertionError: Result length 2 exceeds input length 1\nE       assert 2 <= 1\nE        +  where 2 = len('aa')\nE        +  and   1 = len('a')\n\ntest_fixassist_agent.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_repro - AssertionError: Result length 2 ...\n1 failed in 0.03s\n",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": false,
+  "seconds": 160.4,
+  "checks": [
+    {
+      "kind": "repro",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_repro():\n    # Bug: when first chars match, the code only considers including them\n    # but doesn't consider skipping to find a longer subsequence\n    # Example: a=\"aa\", b=\"a\"\n    # Correct LCS: \"a\" (can't be longer than b which has length 1)\n    # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n    result = longest_common_subsequence(\"aa\", \"a\")\n    assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\n    assert result in [\"a\"], f\"Expected 'a' but got '{result}'\"",
+      "rationale": "Reproduces the bug where when first characters match, the algorithm only considers including them but not skipping, leading to incorrect results like returning \"aa\" for LCS(\"aa\", \"a\") when the correct answer is \"a\"",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.64,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: when first chars match, the code only considers including them\n        # but doesn't consider skipping to find a longer subsequence\n        # Example: a=\"aa\", b=\"a\"\n        # Correct LCS: \"a\" (can't be longer than b which has length 1)\n        # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n        result = longest_common_subsequence(\"aa\", \"a\")\n>       assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\nE       AssertionError: Result length 2 exceeds input length 1\nE       assert 2 <= 1\nE        +  where 2 = len('aa')\nE        +  and   1 = len('a')\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Result length 2 excee...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.65,
+          "log_tail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________________ test_repro __________________________________\n\n    def test_repro():\n        # Bug: when first chars match, the code only considers including them\n        # but doesn't consider skipping to find a longer subsequence\n        # Example: a=\"aa\", b=\"a\"\n        # Correct LCS: \"a\" (can't be longer than b which has length 1)\n        # Buggy code returns: \"aa\" (incorrectly includes both 'a's)\n        result = longest_common_subsequence(\"aa\", \"a\")\n>       assert len(result) <= len(\"a\"), f\"Result length {len(result)} exceeds input length {len('a')}\"\nE       AssertionError: Result length 2 exceeds input length 1\nE       assert 2 <= 1\nE        +  where 2 = len('aa')\nE        +  and   1 = len('a')\n\ntest_fa_check_0.py:11: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_0.py::test_repro - AssertionError: Result length 2 excee...\n1 failed in 0.03s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "generalize",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef correct_lcs(a, b):\n    \"\"\"Reference implementation using dynamic programming\"\"\"\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(1, m + 1):\n        for j in range(1, n + 1):\n            if a[i-1] == b[j-1]:\n                dp[i][j] = dp[i-1][j-1] + 1\n            else:\n                dp[i][j] = max(dp[i-1][j], dp[i][j-1])\n    \n    # Reconstruct the LCS\n    result = []\n    i, j = m, n\n    while i > 0 and j > 0:\n        if a[i-1] == b[j-1]:\n            result.append(a[i-1])\n            i -= 1\n            j -= 1\n        elif dp[i-1][j] > dp[i][j-1]:\n            i -= 1\n        else:\n            j -= 1\n    \n    return ''.join(reversed(result))\n\ndef test_generalize_property():\n    \"\"\"Property: LCS must be a valid common subsequence of both inputs with maximum length\"\"\"\n    test_cases = [\n        (\"aa\", \"a\"),\n        (\"ab\", \"ac\"),\n        (\"abc\", \"adc\"),\n        (\"abab\", \"abab\"),\n        (\"\", \"abc\"),\n        (\"abc\", \"\"),\n        (\"a\", \"a\"),\n        (\"a\", \"b\"),\n        (\"ab\", \"ba\"),\n        (\"abc\", \"def\"),\n        (\"aaa\", \"aa\"),\n        (\"aab\", \"aba\"),\n        (\"abc\", \"abc\"),\n        (\"abc\", \"acb\"),\n        (\"hello\", \"world\"),\n        (\"programming\", \"gaming\"),\n    ]\n    \n    for a, b in test_cases:\n        result = longest_common_subsequence(a, b)\n        # Verify result is a subsequence of a\n        def is_subsequence(s, t):\n            it = iter(t)\n            return all(c in it for c in s)\n        \n        assert is_subsequence(result, a), f\"'{result}' is not a subsequence of '{a}'\"\n        assert is_subsequence(result, b), f\"'{result}' is not a subsequence of '{b}'\"\n        # Verify result has maximum possible length\n        correct = correct_lcs(a, b)\n        assert len(result) == len(correct), f\"Length mismatch: got {len(result)}, expected {len(correct)} for LCS('{a}', '{b}')\"",
+      "rationale": "Generalize check: verifies that the LCS function returns a valid common subsequence with maximum length for many inputs. Uses a differential oracle (dynamic programming reference) to verify correctness. This prevents overfit patches that only fix the specific bug case.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.61,
+          "log_tail": "________________________\n\n    def test_generalize_property():\n        \"\"\"Property: LCS must be a valid common subsequence of both inputs with maximum length\"\"\"\n        test_cases = [\n            (\"aa\", \"a\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"adc\"),\n            (\"abab\", \"abab\"),\n            (\"\", \"abc\"),\n            (\"abc\", \"\"),\n            (\"a\", \"a\"),\n            (\"a\", \"b\"),\n            (\"ab\", \"ba\"),\n            (\"abc\", \"def\"),\n            (\"aaa\", \"aa\"),\n            (\"aab\", \"aba\"),\n            (\"abc\", \"abc\"),\n            (\"abc\", \"acb\"),\n            (\"hello\", \"world\"),\n            (\"programming\", \"gaming\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            # Verify result is a subsequence of a\n            def is_subsequence(s, t):\n                it = iter(t)\n                return all(c in it for c in s)\n    \n            assert is_subsequence(result, a), f\"'{result}' is not a subsequence of '{a}'\"\n>           assert is_subsequence(result, b), f\"'{result}' is not a subsequence of '{b}'\"\nE           AssertionError: 'aa' is not a subsequence of 'a'\nE           assert False\nE            +  where False = <function test_generalize_property.<locals>.is_subsequence at 0x7fd501766a70>('aa', 'a')\n\ntest_fa_check_1.py:59: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - AssertionError: 'aa' is...\n1 failed in 0.03s\n"
+        },
+        {
+          "state": "S",
+          "passed": false,
+          "returncode": 1,
+          "seconds": 0.68,
+          "log_tail": "________________________\n\n    def test_generalize_property():\n        \"\"\"Property: LCS must be a valid common subsequence of both inputs with maximum length\"\"\"\n        test_cases = [\n            (\"aa\", \"a\"),\n            (\"ab\", \"ac\"),\n            (\"abc\", \"adc\"),\n            (\"abab\", \"abab\"),\n            (\"\", \"abc\"),\n            (\"abc\", \"\"),\n            (\"a\", \"a\"),\n            (\"a\", \"b\"),\n            (\"ab\", \"ba\"),\n            (\"abc\", \"def\"),\n            (\"aaa\", \"aa\"),\n            (\"aab\", \"aba\"),\n            (\"abc\", \"abc\"),\n            (\"abc\", \"acb\"),\n            (\"hello\", \"world\"),\n            (\"programming\", \"gaming\"),\n        ]\n    \n        for a, b in test_cases:\n            result = longest_common_subsequence(a, b)\n            # Verify result is a subsequence of a\n            def is_subsequence(s, t):\n                it = iter(t)\n                return all(c in it for c in s)\n    \n            assert is_subsequence(result, a), f\"'{result}' is not a subsequence of '{a}'\"\n>           assert is_subsequence(result, b), f\"'{result}' is not a subsequence of '{b}'\"\nE           AssertionError: 'aa' is not a subsequence of 'a'\nE           assert False\nE            +  where False = <function test_generalize_property.<locals>.is_subsequence at 0x7f80385eea70>('aa', 'a')\n\ntest_fa_check_1.py:59: AssertionError\n=========================== short test summary info ============================\nFAILED test_fa_check_1.py::test_generalize_property - AssertionError: 'aa' is...\n1 failed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "failing",
+      "reject_reason": "",
+      "method": "differential"
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_docstring_example():\n    \"\"\"Preserve: The example from the docstring should still work correctly\"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac', f\"Expected 'eadac' but got '{result}'\"\n\ndef test_preserve_normal_cases():\n    \"\"\"Preserve: Cases where first chars don't match should still work\"\"\"\n    # When first chars don't match and we need to skip\n    assert longest_common_subsequence(\"ab\", \"ac\") == \"a\"\n    assert longest_common_subsequence(\"ac\", \"ab\") == \"a\"\n    assert longest_common_subsequence(\"abc\", \"adc\") == \"ac\"\n    assert longest_common_subsequence(\"adc\", \"abc\") == \"ac\"",
+      "rationale": "Preserve: Cases where first characters don't match should still produce correct results. The original algorithm handles these correctly by exploring both skip options.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.6,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.65,
+          "log_tail": "..                                                                       [100%]\n2 passed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    },
+    {
+      "kind": "preserve",
+      "code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_preserve_docstring_example():\n    \"\"\"Preserve: The example from the docstring should still work correctly\"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac', f\"Expected 'eadac' but got '{result}'\"\n\ndef test_preserve_normal_cases():\n    \"\"\"Preserve: Cases where first chars don't match should still work\"\"\"\n    # When first chars don't match and we need to skip\n    assert longest_common_subsequence(\"ab\", \"ac\") == \"a\"\n    assert longest_common_subsequence(\"ac\", \"ab\") == \"a\"\n    assert longest_common_subsequence(\"abc\", \"adc\") == \"ac\"\n    assert longest_common_subsequence(\"adc\", \"abc\") == \"ac\"\n\ndef test_preserve_empty_and_different():\n    \"\"\"Preserve: Empty strings and completely different strings\"\"\"\n    # Empty strings\n    assert longest_common_subsequence(\"\", \"abc\") == \"\"\n    assert longest_common_subsequence(\"abc\", \"\") == \"\"\n    # Single different chars\n    assert longest_common_subsequence(\"a\", \"b\") == \"\"\n    # Two chars, different first\n    assert longest_common_subsequence(\"ab\", \"cd\") == \"\"\n    assert longest_common_subsequence(\"cd\", \"ab\") == \"\"\n    # Three chars, different first\n    assert longest_common_subsequence(\"abc\", \"def\") == \"\"\n    assert longest_common_subsequence(\"def\", \"abc\") == \"\"",
+      "rationale": "Preserve: Various cases where the original algorithm should work correctly - empty strings, completely different strings, and cases where first characters don't match.",
+      "target": "longest_common_subsequence",
+      "runs": [
+        {
+          "state": "B",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.63,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.02s\n"
+        },
+        {
+          "state": "S",
+          "passed": true,
+          "returncode": 0,
+          "seconds": 0.68,
+          "log_tail": "...                                                                      [100%]\n3 passed in 0.04s\n"
+        }
+      ],
+      "valid": true,
+      "role": "preserved",
+      "reject_reason": "",
+      "method": ""
+    }
+  ],
+  "engine": "agentic",
+  "explanation": ""
+}

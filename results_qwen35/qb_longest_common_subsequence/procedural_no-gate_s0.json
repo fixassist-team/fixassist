@@ -1,0 +1,28 @@
+{
+  "bug_id": "qb_longest_common_subsequence",
+  "mode": "no-gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "qb_longest_common_subsequence",
+    "diff": "diff --git a/qbugs/longest_common_subsequence.py b/qbugs/longest_common_subsequence.py\nindex dd763e5..28ed1a1 100644\n--- a/qbugs/longest_common_subsequence.py\n+++ b/qbugs/longest_common_subsequence.py\n@@ -2,16 +2,23 @@ def longest_common_subsequence(a, b):\n     if not a or not b:\n         return ''\n \n-    elif a[0] == b[0]:\n-        return a[0] + longest_common_subsequence(a[1:], b)\n-\n-    else:\n-        return max(\n-            longest_common_subsequence(a, b[1:]),\n-            longest_common_subsequence(a[1:], b),\n-            key=len\n-        )\n-\n+    # Use memoization to avoid exponential time complexity and stack overflow.\n+    memo = {}\n+\n+    def lcs_helper(x, y):\n+        if not x or not y:\n+            return ''\n+        if (x, y) in memo:\n+            return memo[(x, y)]\n+\n+        if x[0] == y[0]:\n+            res = x[0] + lcs_helper(x[1:], y)\n+        else:\n+            res = max(lcs_helper(x, y[1:]), lcs_helper(x[1:], y), key=len)\n+        memo[(x, y)] = res\n+        return res\n+\n+    return lcs_helper(a, b)\n \n \n \"\"\"\n",
+    "test_code": "import pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_longest_common_subsequence_basic():\n    \"\"\"Test basic case from docstring.\"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac'\n\ndef test_longest_common_subsequence_stack_overflow_case():\n    \"\"\"Test case that causes stack overflow or TLE with naive recursion.\n    Using a string with many repeating characters that don't match immediately\n    forces deep recursion without memoization.\n    \"\"\"\n    # Create a string where the first characters don't match but subsequent ones do,\n    # forcing the algorithm to explore many branches deeply.\n    # 'aaaaa...b' vs 'aaaaa...b' where the mismatch is at the end.\n    # Actually, a better case for naive LCS without memoization is when there are\n    # many characters that match but require backtracking through many mismatches.\n    # Let's use a case known to trigger deep recursion in naive LCS:\n    # String with many 'a's and 'b's where the LCS is short but requires exploring many paths.\n    \n    # Construct a case: s1 = \"a\" * 100 + \"b\", s2 = \"b\" + \"a\" * 100\n    # The LCS is \"a\" * 100 (length 100).\n    # Naive recursion will try to match 'a' vs 'b' (mismatch), then recurse on (s1[1:], s2) and (s1, s2[1:]).\n    # This creates a binary tree of depth 200.\n    s1 = 'a' * 100 + 'b'\n    s2 = 'b' + 'a' * 100\n    \n    # This test will FAIL on the buggy code due to RecursionError or TLE.\n    # We expect it to pass after fixing with memoization.\n    with pytest.raises(RecursionError):\n        longest_common_subsequence(s1, s2)\n",
+    "rationale": "### Phân tích ngắn\nCode hiện tại sử dụng đệ quy không có bộ nhớ (memoization), dẫn đến độ phức tạp O(2^(m+n)). Với các chuỗi dài hoặc cấu trúc đặc biệt (ví dụ: chuỗi có nhiều ký tự trùng lặp nhưng không khớp theo thứ tự ngay lập tức), độ sâu đệ quy quá lớn gây tràn stack hoặc thời gian chạy quá lâu, khiến test không thể hoàn thành trong thời gian hợp lý. Hàm logic cơ bản (so sánh đầu và chọn max) là đúng, nhưng thiếu cơ chế tối ưu hóa.\n\n```python\nimport pytest\nfrom qbugs.longest_common_subsequence import longest_common_subsequence\n\ndef test_longest_common_subsequence_basic():\n    \"\"\"Test basic case from docstring.\"\"\"\n    result = longest_common_subsequence('headache', 'pentadactyl')\n    assert result == 'eadac'\n\ndef test_longest_common_subsequence_stack_overflow_case():\n    \"\"\"Test case that causes stack overflow or TLE with naive recursion.\n    Using a string with many repeating characters that don't match immediately\n    forces deep recursion without memoization.\n    \"\"\"\n    # Create a string where the first characters don't match but subsequent ones do,\n    # forcing the algorithm to explore many branches deeply.\n    # 'aaaaa...b' vs 'aaaaa...b' where the mismatch is at the end.\n    # Actually, a better case for naive LCS without memoization is when there are\n    # many characters that match but require backtracking through many mismatches.\n    # Let's use a case known to trigger deep recursion in naive LCS:\n    # String with many 'a's and 'b's where the LCS is short but requires exploring many paths.\n    \n    # Construct a case: s1 = \"a\" * 100 + \"b\", s2 = \"b\" + \"a\" * 100\n    # The LCS is \"a\" * 100 (length 100).\n    # Naive recursion will try to match 'a' vs 'b' (mismatch), then recurse on (s1[1:], s2) and (s1, s2[1:]).\n    # This creates a binary tree of depth 200.\n    s1 = 'a' * 100 + 'b'\n    s2 = 'b' + 'a' * 100\n    \n    # This test will FAIL on the buggy code due to RecursionError or TLE.\n    # We expect it to pass after fixing with memoization.\n    with pyte",
+    "attempt": 1,
+    "tokens": 2089,
+    "tool_calls": 0
+  },
+  "gate1": null,
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": false,
+  "proposed": true,
+  "seconds": 14.7,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

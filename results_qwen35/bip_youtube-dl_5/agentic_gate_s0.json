@@ -1,0 +1,22 @@
+{
+  "bug_id": "bip_youtube-dl_5",
+  "mode": "gate",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_5",
+    "diff": "",
+    "test_code": "",
+    "rationale": "Let me calculate the timestamp for 'May 16, 2016 11:15 PM' manually:\n\n- May 16, 2016 11:15 PM = May 16, 2016 23:15:00\n- The timestamp 1463440500 corresponds to May 16, 2016 23:15:00 UTC.\n\nSo the expected behavior is:\n- Input: 'May 16, 2016 11:15 PM'\n- Output: 1463440500 (which is May 16, 2016 23:15:00 UTC)\n\nNow let me trace through the code again:\n\n1. `date_str = 'May 16, 2016 11:15 PM'`\n2. `date_str = 'May 16 2016 11:15 PM'` (after replacing comma with space)\n3. `pm_delta = datetime.timedelta(hours=12)` (because it contains PM)\n4. `timezone, date_str = extract_timezone('May 16 2016 11:15 PM')` → `(datetime.timedelta(), 'May 16 2016 11:15 PM')`\n5. `date_str = re.sub(r'(?i)\\s*(?:AM|PM)(?:\\s+[A-Z]+)?', '', 'May 16 2016 11:15 PM')` → `'May 16 2016 11:15'`\n6. For each expression in DATE_FORMATS, try to parse:\n   - `datetime.datetime.strptime('May 16 2016 11:15', '%b %d %Y %H:%M')` → `datetime.datetime(2016, 5, 16, 11, 15)`\n   - `dt = datetime.datetime(2016, 5, 16, 11, 15) - datetime.timedelta() + datetime.timedelta(hours=12)` → `datetime.datetime(2016, 5, 16, 23, 15)`\n   - `calendar.timegm(dt.timetuple())` → 1463440500\n\nWait, that should work! Let me check if the DATE_FORMATS list includes `'%b %d %Y %H:%M'`.\n\nLooking at the DATE_FORMATS list again:\n```python\nDATE_FORMATS = (\n    '%d %B %Y',\n    '%d %b %Y',\n    '%B %d %Y',\n    '%b %d %Y',\n    '%b %dst %Y %I:%M',\n    '%b %dnd %Y %I:%M',\n    '%b %dth %Y %I:%M',\n    '%Y %m %d',\n    '%Y-%m-%d',\n    '%Y/%m/%d',\n    '%Y/%m/%d %H:%M:%S',\n    '%Y-%m-%d %H:%M:%S',\n    '%Y-%m-%d %H:%M:%S.%f',\n    '%d.%m.%Y %H:%M',\n    '%d.%m.%Y %H.%M',\n    '%Y-%m-%dT%H:%M:%SZ',\n    '%Y-%m-%dT%H:%M:%S.%fZ',\n    '%Y-%m-%dT%H:%M:%S.%f0Z',\n    '%Y-%m-%dT%H:%M:%S',\n    '%Y-%m-%dT%H:%M:%S.%f',\n    '%Y-%m-%dT%H:%M',\n)\n```\n\nI don't see `'%b %d %Y %H:%M'` in the list. The formats with time are:\n- `'%b %dst %Y %I:%M'` - 'May 16st 2016 11:15'\n- `'%b %dnd %Y %I:%M'` - 'May 16nd 2016 11:15'\n- `'%b %dth %Y %I:%M'` - 'May 16th 2016 11:15'\n\nNone of these match `",
+    "attempt": 1,
+    "tokens": 138083,
+    "tool_calls": 11
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 211.9,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}

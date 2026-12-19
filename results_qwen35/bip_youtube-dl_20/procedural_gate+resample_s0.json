@@ -1,0 +1,43 @@
+{
+  "bug_id": "bip_youtube-dl_20",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "bip_youtube-dl_20",
+    "diff": "--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -424,7 +424,7 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     \"\"\"Return the content of the tag with the specified attribute in the passed HTML document\"\"\"\n\n     value = re.escape(value) if escape_value else value\n-\n+    if value is None:\n+        value = ''\n\n     retlist = []\n     for m in re.finditer(r'''(?xs)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import get_element_by_attribute\n\ndef test_get_element_by_attribute_empty_attribute_value():\n    \"\"\"\n    Test case for issue: get_element_by_attribute không tìm thấy phần tử khi thẻ có thuộc tính không mang giá trị.\n    Ví dụ: <div itemprop=\"author\" itemscope>foo</div>\n    Khi tìm kiếm attribute 'itemscope' (không có giá trị), hàm hiện tại trả về None thay vì phần tử.\n    \"\"\"\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    \n    # Tìm kiếm attribute 'itemscope' không có giá trị\n    result = get_element_by_attribute('itemscope', None, html)\n    \n    # Kết quả mong đợi: phải trả về phần tử <div> vì nó có thuộc tính itemscope (dù giá trị là None)\n    assert result is not None, \"Hàm get_element_by_attribute phải trả về phần tử khi tìm attribute không có giá trị\"\n    assert result.tag == 'div', \"Phần tử trả về phải là thẻ div\"\n    assert result.text == 'foo', \"Nội dung của phần tử phải là 'foo'\"\n\ndef test_get_element_by_attribute_empty_attribute_value_with_quotes():\n    \"\"\"\n    Test case cho trường hợp attribute không có giá trị nhưng có dấu ngoặc kép.\n    Ví dụ: <div class=\"\" itemscope>foo</div>\n    \"\"\"\n    html = '<div class=\"\" itemscope>foo</div>'\n    \n    result = get_element_by_attribute('itemscope', None, html)\n    \n    assert result is not None, \"Hàm phải trả về phần tử khi tìm attribute không có giá trị\"\n    assert result.tag == 'div'\n    assert result.text == 'foo'\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom youtube_dl.utils import get_element_by_attribute\n\ndef test_get_element_by_attribute_empty_attribute_value():\n    \"\"\"\n    Test case for issue: get_element_by_attribute không tìm thấy phần tử khi thẻ có thuộc tính không mang giá trị.\n    Ví dụ: <div itemprop=\"author\" itemscope>foo</div>\n    Khi tìm kiếm attribute 'itemscope' (không có giá trị), hàm hiện tại trả về None thay vì phần tử.\n    \"\"\"\n    html = '<div itemprop=\"author\" itemscope>foo</div>'\n    \n    # Tìm kiếm attribute 'itemscope' không có giá trị\n    result = get_element_by_attribute('itemscope', None, html)\n    \n    # Kết quả mong đợi: phải trả về phần tử <div> vì nó có thuộc tính itemscope (dù giá trị là None)\n    assert result is not None, \"Hàm get_element_by_attribute phải trả về phần tử khi tìm attribute không có giá trị\"\n    assert result.tag == 'div', \"Phần tử trả về phải là thẻ div\"\n    assert result.text == 'foo', \"Nội dung của phần tử phải là 'foo'\"\n\ndef test_get_element_by_attribute_empty_attribute_value_with_quotes():\n    \"\"\"\n    Test case cho trường hợp attribute không có giá trị nhưng có dấu ngoặc kép.\n    Ví dụ: <div class=\"\" itemscope>foo</div>\n    \"\"\"\n    html = '<div class=\"\" itemscope>foo</div>'\n    \n    result = get_element_by_attribute('itemscope', None, html)\n    \n    assert result is not None, \"Hàm phải trả về phần tử khi tìm attribute không có giá trị\"\n    assert result.tag == 'div'\n    assert result.text == 'foo'\n```\n\n```diff\n--- a/youtube_dl/utils.py\n+++ b/youtube_dl/utils.py\n@@ -424,7 +424,7 @@ def get_elements_by_attribute(attribute, value, html, escape_value=True):\n     \"\"\"Return the content of the tag with the specified attribute in the passed HTML document\"\"\"\n\n     value = re.escape(value) if escape_value else value\n-\n+    if value is None:\n+        value = ''\n\n     retlist = []\n     for m in re.finditer(r'''(?xs)\n```",
+    "attempt": 1,
+    "tokens": 123400,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.95,
+        "log_tail": ")\n\ntest_fixassist_agent.py:28: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nyoutube_dl/utils.py:349: in get_element_by_attribute\n    retval = get_elements_by_attribute(attribute, value, html, escape_value)\nyoutube_dl/utils.py:363: in get_elements_by_attribute\n    value = re.escape(value) if escape_value else value\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npattern = None\n\n    def escape(pattern):\n        \"\"\"\n        Escape special characters in a string.\n        \"\"\"\n        if isinstance(pattern, str):\n            return pattern.translate(_special_chars_map)\n        else:\n>           pattern = str(pattern, 'latin1')\nE           TypeError: decoding to str: need a bytes-like object, NoneType found\n\n/home/user/.cache/uv-python/cpython-3.8-linux-x86_64-gnu/lib/python3.8/re.py:277: TypeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  /tmp/fa_wt_xm7h22at/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_get_element_by_attribute_empty_attribute_value\nFAILED test_fixassist_agent.py::test_get_element_by_attribute_empty_attribute_value_with_quotes\n2 failed, 1 warning in 0.77s\n"
+      },
+      {
+        "state": "S",
+        "passed": false,
+        "returncode": -1,
+        "seconds": 0,
+        "log_tail": "PATCH_APPLY_FAILED"
+      }
+    ],
+    "role": "error",
+    "ok": false,
+    "feedback": "Patch (diff) không áp được bằng git apply. Kiểm tra lại định dạng/đường dẫn file trong diff.",
+    "attempts": 1
+  },
+  "gate2": null,
+  "fixed": false,
+  "proposed": false,
+  "seconds": 190.8,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

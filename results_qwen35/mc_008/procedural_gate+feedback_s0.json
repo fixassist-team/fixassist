@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_008",
+  "mode": "gate+feedback",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_008",
+    "diff": "diff --git a/mini_claim/claims.py b/mini_claim/claims.py\nindex fe680ca..2f21c6b 100644\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -68,7 +68,7 @@ def dedupe_items(items: list[LineItem]) -> list[LineItem]:\n     seen = set()\n     out = []\n     for it in items:\n-        key = it.code\n+        key = (it.code, it.service_date, it.amount, it.quantity)\n         if key not in seen:\n             seen.add(key)\n             out.append(it)\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import LineItem, dedupe_items\n\n\ndef test_dedupe_items_keeps_multiple_dates_same_code():\n    \"\"\"\n    Tái hiện lỗi: Bệnh nhân tái khám (mã KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần.\n    Code hiện tại chỉ so sánh 'code', nên loại bỏ dòng ngày 10/3.\n    Code fix phải so sánh tuple (code, service_date, amount, quantity).\n    \"\"\"\n    # Tạo 2 dòng item cùng mã KB01 nhưng khác ngày\n    item_1 = LineItem(\n        code=\"KB01\",\n        description=\"Khám bệnh lần 1\",\n        amount=Decimal(\"100000\"),\n        service_date=date(2023, 3, 3),\n        quantity=1,\n    )\n    item_2 = LineItem(\n        code=\"KB01\",\n        description=\"Khám bệnh lần 2\",\n        amount=Decimal(\"100000\"),\n        service_date=date(2023, 3, 10),\n        quantity=1,\n    )\n\n    items = [item_1, item_2]\n    result = dedupe_items(items)\n\n    # Kiểm tra số lượng: phải giữ cả 2 dòng vì ngày khác nhau\n    assert len(result) == 2, f\"Đợi được 2 dòng khám khác ngày, nhưng chỉ nhận được {len(result)} dòng.\"\n\n    # Kiểm tra thứ tự và nội dung\n    assert result[0].code == \"KB01\"\n    assert result[0].service_date == date(2023, 3, 3)\n    assert result[1].code == \"KB01\"\n    assert result[1].service_date == date(2023, 3, 10)\n",
+    "rationale": "### Phân tích ngắn\nMã nguồn hiện tại trong hàm `dedupe_items` chỉ kiểm tra trùng lặp dựa trên `code` (mã dịch vụ), bỏ qua `service_date` (ngày khám). Do đó, khi cùng một mã KB01 xuất hiện vào 2 ngày khác nhau (3/3 và 10/3), hàm vẫn loại bỏ dòng thứ hai vì nó cho rằng đó là dòng trùng. Yêu cầu là phải loại bỏ dòng trùng dựa trên bộ 4 thuộc tính: `code`, `service_date`, `amount`, `quantity`.\n\n```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom decimal import Decimal\nfrom datetime import date\n\nfrom mini_claim.claims import LineItem, dedupe_items\n\n\ndef test_dedupe_items_keeps_multiple_dates_same_code():\n    \"\"\"\n    Tái hiện lỗi: Bệnh nhân tái khám (mã KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần.\n    Code hiện tại chỉ so sánh 'code', nên loại bỏ dòng ngày 10/3.\n    Code fix phải so sánh tuple (code, service_date, amount, quantity).\n    \"\"\"\n    # Tạo 2 dòng item cùng mã KB01 nhưng khác ngày\n    item_1 = LineItem(\n        code=\"KB01\",\n        description=\"Khám bệnh lần 1\",\n        amount=Decimal(\"100000\"),\n        service_date=date(2023, 3, 3),\n        quantity=1,\n    )\n    item_2 = LineItem(\n        code=\"KB01\",\n        description=\"Khám bệnh lần 2\",\n        amount=Decimal(\"100000\"),\n        service_date=date(2023, 3, 10),\n        quantity=1,\n    )\n\n    items = [item_1, item_2]\n    result = dedupe_items(items)\n\n    # Kiểm tra số lượng: phải giữ cả 2 dòng vì ngày khác nhau\n    assert len(result) == 2, f\"Đợi được 2 dòng khám khác ngày, nhưng chỉ nhận được {len(result)} dòng.\"\n\n    # Kiểm tra thứ tự và nội dung\n    assert result[0].code == \"KB01\"\n    assert result[0].service_date == date(2023, 3, 3)\n    assert result[1].code == \"KB01\"\n    assert result[1].service_date == date(2023, 3, 10)\n```\n\n```diff\n--- a/mini_claim/claims.py\n+++ b/mini_claim/claims.py\n@@ -70,10 +70,11 @@ def total_cost(items: list[LineItem]) -> Decimal:\n     return sum((line_total(it) for it in items), Decimal(\"0\"))\n \n \n def dedupe_items(items: list[Line",
+    "attempt": 1,
+    "tokens": 2282,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.64,
+        "log_tail": "s_same_code():\n        \"\"\"\n        Tái hiện lỗi: Bệnh nhân tái khám (mã KB01) ngày 3/3 và 10/3 nhưng chỉ được tính 1 lần.\n        Code hiện tại chỉ so sánh 'code', nên loại bỏ dòng ngày 10/3.\n        Code fix phải so sánh tuple (code, service_date, amount, quantity).\n        \"\"\"\n        # Tạo 2 dòng item cùng mã KB01 nhưng khác ngày\n        item_1 = LineItem(\n            code=\"KB01\",\n            description=\"Khám bệnh lần 1\",\n            amount=Decimal(\"100000\"),\n            service_date=date(2023, 3, 3),\n            quantity=1,\n        )\n        item_2 = LineItem(\n            code=\"KB01\",\n            description=\"Khám bệnh lần 2\",\n            amount=Decimal(\"100000\"),\n            service_date=date(2023, 3, 10),\n            quantity=1,\n        )\n    \n        items = [item_1, item_2]\n        result = dedupe_items(items)\n    \n        # Kiểm tra số lượng: phải giữ cả 2 dòng vì ngày khác nhau\n>       assert len(result) == 2, f\"Đợi được 2 dòng khám khác ngày, nhưng chỉ nhận được {len(result)} dòng.\"\nE       AssertionError: Đợi được 2 dòng khám khác ngày, nhưng chỉ nhận được 1 dòng.\nE       assert 1 == 2\nE        +  where 1 = len([LineItem(code='KB01', description='Khám bệnh lần 1', amount=Decimal('100000'), service_date=datetime.date(2023, 3, 3), quantity=1)])\n\ntest_fixassist_agent.py:35: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_dedupe_items_keeps_multiple_dates_same_code\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.62,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 15.5,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

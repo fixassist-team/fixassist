@@ -1,0 +1,49 @@
+{
+  "bug_id": "mc_004",
+  "mode": "gate+resample",
+  "seed": 0,
+  "patch": {
+    "bug_id": "mc_004",
+    "diff": "diff --git a/mini_claim/policy.py b/mini_claim/policy.py\nindex 99c364b..da18aa5 100644\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -14,7 +14,7 @@ def _norm_code(code: str) -> str:\n \n def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n \n \n @dataclass\n",
+    "test_code": "# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\n\ndef test_policy_covers_end_date_rejected():\n    \"\"\"\n    Tái hiện lỗi: Khám ngày 31/12/2026 bị từ chối dù hợp đồng có hiệu lực đến hết 31/12/2026.\n    \n    Input:\n    - start: 01/01/2026\n    - end: 31/12/2026\n    - service_date: 31/12/2026\n    \n    Logic hiện tại trong is_within_coverage: return start <= service_date < end\n    -> 01/01/2026 <= 31/12/2026 < 31/12/2026 là False (vì 31/12/2026 không nhỏ hơn chính nó).\n    \n    Expect:\n    - covers() phải trả về True vì ngày 31/12/2026 nằm trong khoảng [start, end].\n    \"\"\"\n    policy_data = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"10\"\n    }\n    policy = load_policy(policy_data)\n    \n    service_date = date(2026, 12, 31)\n    \n    # Test hiện tại FAIL vì hàm is_within_coverage dùng toán tử < thay vì <=\n    assert policy.covers(service_date) is True, f\"Ngày {service_date} nằm trong hợp đồng nhưng covers() trả về False\"\n",
+    "rationale": "```python\n# test pytest tái hiện lỗi: FAIL trên code hiện tại, PASS sau khi sửa\nimport pytest\nfrom mini_claim.policy import Policy, load_policy\nfrom datetime import date\n\ndef test_policy_covers_end_date_rejected():\n    \"\"\"\n    Tái hiện lỗi: Khám ngày 31/12/2026 bị từ chối dù hợp đồng có hiệu lực đến hết 31/12/2026.\n    \n    Input:\n    - start: 01/01/2026\n    - end: 31/12/2026\n    - service_date: 31/12/2026\n    \n    Logic hiện tại trong is_within_coverage: return start <= service_date < end\n    -> 01/01/2026 <= 31/12/2026 < 31/12/2026 là False (vì 31/12/2026 không nhỏ hơn chính nó).\n    \n    Expect:\n    - covers() phải trả về True vì ngày 31/12/2026 nằm trong khoảng [start, end].\n    \"\"\"\n    policy_data = {\n        \"policy_id\": \"POL-001\",\n        \"holder\": \"John Doe\",\n        \"start\": \"2026-01-01\",\n        \"end\": \"2026-12-31\",\n        \"annual_limit\": \"10000000\",\n        \"copay_percent\": \"10\"\n    }\n    policy = load_policy(policy_data)\n    \n    service_date = date(2026, 12, 31)\n    \n    # Test hiện tại FAIL vì hàm is_within_coverage dùng toán tử < thay vì <=\n    assert policy.covers(service_date) is True, f\"Ngày {service_date} nằm trong hợp đồng nhưng covers() trả về False\"\n```\n\n```diff\n--- a/mini_claim/policy.py\n+++ b/mini_claim/policy.py\n@@ -16,7 +16,7 @@ def is_within_coverage(start: date, end: date, service_date: date) -> bool:\n     \"\"\"Ngày dịch vụ nằm trong thời hạn hợp đồng: start <= service_date <= end (tính cả hai đầu).\"\"\"\n-    return start <= service_date < end\n+    return start <= service_date <= end\n```",
+    "attempt": 1,
+    "tokens": 1943,
+    "tool_calls": 0
+  },
+  "gate1": {
+    "runs": [
+      {
+        "state": "B",
+        "passed": false,
+        "returncode": 1,
+        "seconds": 0.65,
+        "log_tail": "te: 31/12/2026\n    \n        Logic hiện tại trong is_within_coverage: return start <= service_date < end\n        -> 01/01/2026 <= 31/12/2026 < 31/12/2026 là False (vì 31/12/2026 không nhỏ hơn chính nó).\n    \n        Expect:\n        - covers() phải trả về True vì ngày 31/12/2026 nằm trong khoảng [start, end].\n        \"\"\"\n        policy_data = {\n            \"policy_id\": \"POL-001\",\n            \"holder\": \"John Doe\",\n            \"start\": \"2026-01-01\",\n            \"end\": \"2026-12-31\",\n            \"annual_limit\": \"10000000\",\n            \"copay_percent\": \"10\"\n        }\n        policy = load_policy(policy_data)\n    \n        service_date = date(2026, 12, 31)\n    \n        # Test hiện tại FAIL vì hàm is_within_coverage dùng toán tử < thay vì <=\n>       assert policy.covers(service_date) is True, f\"Ngày {service_date} nằm trong hợp đồng nhưng covers() trả về False\"\nE       AssertionError: Ngày 2026-12-31 nằm trong hợp đồng nhưng covers() trả về False\nE       assert False is True\nE        +  where False = covers(datetime.date(2026, 12, 31))\nE        +    where covers = Policy(policy_id='POL-001', holder='John Doe', start=datetime.date(2026, 1, 1), end=datetime.date(2026, 12, 31), annual_limit=Decimal('10000000'), copay_percent=Decimal('10'), excluded_services=[]).covers\n\ntest_fixassist_agent.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED test_fixassist_agent.py::test_policy_covers_end_date_rejected - Assert...\n1 failed in 0.04s\n"
+      },
+      {
+        "state": "S",
+        "passed": true,
+        "returncode": 0,
+        "seconds": 0.65,
+        "log_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      }
+    ],
+    "role": "bug_discriminating",
+    "ok": true,
+    "feedback": "",
+    "attempts": 1
+  },
+  "gate2": {
+    "label": "LOW",
+    "items": [],
+    "reasons": [
+      "LOW: không đổi signature public"
+    ]
+  },
+  "fixed": true,
+  "proposed": true,
+  "seconds": 11.0,
+  "checks": [],
+  "engine": "procedural",
+  "explanation": ""
+}

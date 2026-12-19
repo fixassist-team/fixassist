@@ -1,0 +1,22 @@
+{
+  "bug_id": "mc_015",
+  "mode": "no-gate",
+  "seed": 1,
+  "patch": {
+    "bug_id": "mc_015",
+    "diff": "",
+    "test_code": "",
+    "rationale": "I see the issue now. The `_load_item` function uses `int(d.get(\"quantity\", 1))`, which should convert the quantity to an integer. However, if `d.get(\"quantity\", 1)` returns a string (e.g., `\"1\"`), then `int(\"1\")` would work fine. But if it returns a string that can't be converted to int (e.g., `\"1.5\"`), then `int(\"1.5\")` would raise a ValueError.\n\nBut the error message is \"can't multiply sequence by non-int of type 'decimal.Decimal'\", which suggests that `quantity` is a string, not that it can't be converted to int.\n\nWait, I think I need to look at this more carefully. The error happens when you do `str * Decimal`. So if `quantity` is a string, then `item.amount * item.quantity` would be `Decimal * str`, which would cause this error.\n\nBut the `_load_item` function should convert `quantity` to int. Unless... what if the issue is that the `dedupe_items` function is being called with items that have `quantity` as a string, and the `_load_item` function is not being called for those items?\n\nActually, I think I found the issue! Looking at the `dedupe_items` function:\n```python\ndef dedupe_items(items: list[LineItem]) -> list[LineItem]:\n    \"\"\"Bỏ dòng trùng HOÀN TOÀN (code, service_date, amount, quantity); giữ dòng đầu và thứ tự.\"\"\"\n    seen = set()\n    out = []\n    for it in items:\n        key = (it.code, it.service_date, it.amount, it.quantity)\n        if key not in seen:\n            seen.add(key)\n            out.append(it)\n    return out\n```\n\nThis function doesn't modify the `quantity` field. It just filters out duplicate items. So if the input items have `quantity` as a string, the output items will also have `quantity` as a string.\n\nBut the `_load_item` function should convert `quantity` to int. So the issue might be that items are being created without going through `_load_item`, or the `_load_item` function is not being called correctly.\n\nWait, I think I need to look at this from a different angle. Let me check if there's any place where items are created with `quan",
+    "attempt": 1,
+    "tokens": 101339,
+    "tool_calls": 13
+  },
+  "gate1": null,
+  "gate2": null,
+  "fixed": false,
+  "proposed": true,
+  "seconds": 465.8,
+  "checks": [],
+  "engine": "agentic",
+  "explanation": ""
+}
