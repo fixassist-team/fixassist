@@ -1,0 +1,51 @@
+# Đối chiếu xử lý nhận xét của giảng viên — REVIEW_RESPONSE
+
+Mỗi nhận xét của giảng viên (đánh giá lần 1 ngày 07/12 và lần 2 ngày 15/12) được ghi thành một dòng:
+nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham chiếu nhánh `main` của kho này.
+
+## A. Đánh giá lần 2 — ba vấn đề lớn (P0)
+
+| Nhận xét | Nội dung đã xử lý | Minh chứng hoặc commit | Trạng thái |
+|---|---|---|---|
+| Lỗi chấm ở engine agentic: `floor_patch` lưu diff thô của LLM, revert về nó → `git apply` không `--recount` fail → tính "không sửa", làm fix% no-gate thấp giả tạo | Lưu sàn **sau** precheck (diff đã chuẩn hoá), đồng bộ với engine procedural; nhánh agentic gate+resample cũng revert về lượt đầu; bỏ claim sai trong comment; thêm 2 test hồi quy dựng lại đúng hiện tượng | `fixassist/agentic/graph.py`, `run.py`, `tests/test_graph.py::test_no_gate_floor_is_prechecked_diff` · commit `49ab55a` | **Đã xử lý** |
+| Phải chạy lại agentic (no-gate/gate/feedback, 74 lỗi, 2 lượt) và cập nhật mọi bảng + tóm tắt | Chấm lại trên cùng các lượt (`eval/rescore_floor.py`, không gọi LLM) và chạy lại 592 lượt bằng mã đã sửa; bảng cũ vs mới (`tab:oldnew`, `tab:rerun`); rút lại câu "25–74%→95–100%" và các kiểm định không còn đúng; cột từ chối sai nay đo được 10–15% | `results_v2_rescored/`, `results_v3/`; `Report/src/chapters/ch3_thucnghiem.tex` §threats · commit `e155a13`, `2895094`, `b5951d9` | **Đã xử lý** |
+| Kết quả pilot có ba phiên bản (tuần 4, tuần 5, báo cáo), không phiếu/log; khai báo "mọi số đo thật" không kiểm được | Giải trình: tuần 4/tuần 5 là **pilot mô phỏng** (người rà soát là LLM, nguồn số slide); báo cáo là pilot **3 người thật**, trình bày kèm giới hạn và xếp là kết quả **thăm dò**; dữ liệu mô phỏng công khai; khung phiếu người thật trong `pilot/human/` | `pilot/llm_reviewer_sim/`, `pilot/human/`; `Report/src` §3.4; `Paper/main.tex` · commit `8344ed4`, `2735df9` | **Đã xử lý (pilot vẫn là thăm dò)** |
+
+## B. Đánh giá lần 2 — các điểm khác (P0/P1)
+
+| Nhận xét | Nội dung đã xử lý | Minh chứng hoặc commit | Trạng thái |
+|---|---|---|---|
+| "Giữ sàn bảo đảm gate+feedback không kém hơn gate" sai logic | Sửa thành "không kém hơn **lượt đầu của chính nó**" ở mọi tài liệu (báo cáo, bài báo, slide, bản đề nghị xác nhận) | `Report/src` (ch2, ch3, kết luận), `Paper/main.tex`, slides · commit `01be0cf`, `0fda32f` | **Đã xử lý** |
+| Định nghĩa "chấp nhận sai" (lời văn P(sai\|đề xuất) vs mã P(đề xuất\|sai)); thêm cột "từ chối sai" | Lời văn định nghĩa lại CNS = P(đề xuất\|sai), phân biệt với 1−độ chính xác; thêm cột từ chối sai TCS = P(không đề xuất\|đúng) vào bảng; thêm McNemar mini-claim/QuixBugs | `Report/src/chapters/ch3_thucnghiem.tex` (§setup, `tab:bench`, `tab:mcnemar`) | **Đã xử lý** |
+| "Cải thiện đến từ nội dung phản hồi" mạnh hơn dữ liệu (p=0,219) | Hạ xuống **xu hướng**; nêu rõ p≥0,25 so với thử lại không phản hồi | `Report/src` §RQ2, kết luận | **Đã xử lý** |
+| Cổng 2 recall 10/12 cần báo khoảng tin cậy; ca "cám dỗ" thiết kế khi đã biết luật | Báo Wilson 95% [55%; 95%] (luật [32%; 81%]); nêu rõ giới hạn tập ground truth tự dựng | `Report/src/chapters/ch3_thucnghiem.tex` §Cổng 2 | **Đã xử lý** |
+| Dữ liệu chương 1 (44 lỗi, toy) khác chương 3 (74 lỗi); ghi mô hình Bảng 3.16; xoá ghi chú sót phụ lục A | Thống nhất theo bộ 74 lỗi; Bảng Cổng 2 ghi mô hình `z-ai/glm-5.3` và ngày chạy; không còn ghi chú nội bộ trong Report/src | `Report/src` (ch1, ch3, phụ lục) · commit `45d858f` | **Đã xử lý** |
+| "Hạt giống" thực ra là lượt lặp (không truyền seed, nhiệt độ 0,2 cố định) | Đổi thuật ngữ thành "lượt lặp" và giải thích | `Report/src/chapters/ch3_thucnghiem.tex` | **Đã xử lý** |
+| Đưa JSON kết quả công khai + script dựng QuixBugs + mở kho mini-claim | Kho mini-claim công khai; bộ QuixBugs (`benchmark_proxy/bugs/qb_*`) và `tools/build_quixbugs.py` trong repo; bảng tái lập trong README và `REPRODUCE.md` | `benchmark_proxy/bugs/qb_*`, `tools/build_quixbugs.py`, `README.md` · commit `5b0deab`, `5880548` | **Đã xử lý** |
+| Số liệu hiện trạng là ước lượng, không nguồn | Đếm thật từ lịch sử git bằng script | `docs/asis_gitstats.{md,csv}`, `tools/asis_gitstats.py` | **Đã xử lý (phần đếm được từ git)** |
+| Thiếu nhật ký tìm tài liệu | Thêm nhật ký tìm (Semantic Scholar/arXiv/Crossref, ngày, số kết quả) + Bảng trong chương 1 | `docs/search_log/`, `Report/src` ch1 · commit `608a709` | **Đã xử lý** |
+| Bản thảo thiếu bảng so sánh với công trình gần; vài mảng không trích dẫn | Thêm bảng so sánh năm công trình gần; bổ sung trích dẫn các mảng | `Report/src`, `Paper/main.tex` · commit `99b6f3b` | **Đã xử lý** |
+| issue_text BugsInPy nêu tên hàm | Nêu thẳng trong phần đe doạ hợp lệ (threats) rằng mô tả có nêu tên hàm → fix% có thể lạc quan | `Report/src/chapters/ch3_thucnghiem.tex` §threats | **Đã xử lý (ghi vào threats)** |
+| Đưa Dockerfile, entrypoint.sh và nguồn LaTeX báo cáo lên repo | `docker/` và `Report/src/` đã được theo dõi trong repo | `docker/Dockerfile`, `docker/entrypoint.sh`, `Report/src/` · commit `1b8fcaf` | **Đã xử lý** |
+| Báo procedural song song agentic cho RQ1 | RQ1 trình bày cả hai engine cạnh nhau | `Report/src/chapters/ch3_thucnghiem.tex` §RQ1 | **Đã xử lý** |
+| Thêm một LLM thứ hai | Chạy mô hình thứ hai `Qwen3.5-4B` (agentic 592 + procedural 296 lượt); lặp lại giá trị lọc của cổng | `results_qwen35/`, `Report/src` §llm2 · commit `99b6f3b` | **Đã xử lý** |
+| Bản tiếng Anh cho arXiv | Soạn bản tiếng Anh | `Paper_en/` · commit `6a4c1f4` | **Đã xử lý** |
+| Khai báo AI rút gọn so với lần 1; nói rõ ai chạy các lượt đo | Khôi phục khai báo đầy đủ (Claude Code viết mã/test/rà PR); nêu trưởng nhóm khởi chạy các lượt đo | `AI_USAGE.md`, `Report/src` phụ lục C | **Đã xử lý** |
+| CRediT (bài báo) khác phân công (phụ lục A) | Phụ lục A giải thích: một bảng là phân công **viết**, một bảng là đóng góp **mã/nghiên cứu** (CRediT); `CONTRIBUTIONS.md` trình bày nhất quán | `Report/src` phụ lục A, `CONTRIBUTIONS.md` | **Đã xử lý** |
+
+## C. Việc cần người thật / còn lại (P1–P2)
+
+| Nhận xét | Hiện trạng | Minh chứng | Trạng thái |
+|---|---|---|---|
+| Lấy chữ ký bản đề nghị xác nhận doanh nghiệp | Nội dung bản đề nghị đã cập nhật số đã đính chính; chờ ký/đóng dấu | `Report/` (bản đề nghị), commit `0fda32f` | **Chờ chữ ký (ngoài tầm nhóm xử lý phần mềm)** |
+| Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Chưa thực hiện; khảo sát hiện dựa trên biên bản nội bộ | §hiện trạng | **Đang thu xếp** |
+| Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Khung phân tích sẵn trong `pilot/human/`; chưa có số | `pilot/human/` | **Chưa làm (P2)** |
+| Chạy shadow liên tục một tuần, ghi số MR/kết luận/phản hồi | Ghi ở hướng phát triển | §kết luận | **Hướng phát triển (P2)** |
+| Replay/shadow bảng ẩn danh từng lỗi GreenNode | Bảng ẩn danh đã có | `results_greennode/*_anon.csv`, `tools/anon_greennode.py` | **Đã xử lý (dạng ẩn danh)** |
+
+## D. Hai dòng bắt buộc theo mẫu thầy
+
+| Nội dung | Đường dẫn |
+|---|---|
+| Đường dẫn báo cáo tiểu luận và slide | `Report/` (PDF + `Report/src/` LaTeX), `Presentation/` |
+| Đường dẫn bảng giải trình và đề xuất nghiên cứu | File này (`REVIEW_RESPONSE.md`) và `Research/BLUEPRINT.md` |
