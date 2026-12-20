@@ -4,6 +4,9 @@ FixAssist là công cụ dòng lệnh bằng Python, không có thành phần bi
 bằng môi trường ảo hoặc chạy trong Docker. Tài liệu này mô tả đủ để một người ngoài nhóm cài, chạy thử
 và kiểm tra việc cài thành công.
 
+> **Mã nguồn nằm trong `Code/`** (cấu trúc nộp môn). Sau khi clone, `cd fixassist/Code` rồi chạy các lệnh
+> dưới đây từ đó. Dữ liệu kết quả ở `../Experiments/raw_results/`, hồ sơ triển khai ở `../Industrial_Evaluation/`.
+
 ## 1. Yêu cầu hệ thống
 
 | Thành phần | Yêu cầu |

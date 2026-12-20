@@ -1,18 +1,37 @@
-# Code — chỉ mục
+# Code — mã nguồn FixAssist
 
-Để **không phá vỡ import, cấu hình, CI và khả năng chạy lại thực nghiệm** (theo lưu ý của giảng viên:
-*"Không di chuyển hoặc đổi tên tệp làm mất liên kết"*), mã nguồn FixAssist được giữ nguyên **ở gốc kho**.
-Thư mục này là **chỉ mục** trỏ tới các thành phần theo cấu trúc `Code/` mà thầy đề xuất:
+Toàn bộ mã nguồn, cấu hình, kiểm thử và dữ liệu đặc tả bug của công cụ. **Mọi lệnh ở tài liệu chạy từ
+thư mục này** (`cd Code`).
 
-| Mục trong cấu trúc đề xuất | Vị trí thật trong kho |
+## Bố cục
+
+| Thư mục/tệp | Nội dung |
 |---|---|
-| `Code/src/` | `fixassist/` (gói Python: `agentic/`, `agent/`, `gate1_bsg/`, `gate2_impact/`, `validate/`, `ci/`, `schema.py`, `config.py`), `run.py`, `harness/` |
-| `Code/tests/` | `tests/` (144 test; chạy `PYTHONPATH=. python -m pytest -q`) |
-| `Code/configs/` | `configs/` (mẫu `example.yaml`; config trỏ endpoint nội bộ không commit) |
-| `Code/examples/` | `benchmark_proxy/` (bug mẫu + `toy/make_toy.py`), `demo_gate1.py` |
-| `Code/scripts/` | `tools/`, `eval/`, `run_compare.sh`, `run.sh` |
-| Prompt | `prompts/` |
-| Dockerfile / entrypoint | `docker/` |
+| `fixassist/` | Gói Python: `agentic/` (engine LangGraph), `agent/` (engine procedural), `gate1_bsg/` (Cổng 1), `gate2_impact/` (Cổng 2), `validate/` (bộ validate cố định), `ci/` (comment MR, replay, shadow, intake), `schema.py`, `config.py` |
+| `run.py` | Harness chạy một/nhiều bug (`--engine`, `--mode`, `--seeds`) |
+| `run.sh`, `run_compare.sh` | Script so sánh engine/chế độ |
+| `harness/` | `validate_bug.py` (xác thực bug: B=FAIL, G=PASS) |
+| `prompts/` | Prompt fixer / validator / repair / mail |
+| `configs/` | Cấu hình (mẫu `example.yaml`, `proxy.yaml`); config trỏ endpoint nội bộ `*_glm.yaml` KHÔNG commit |
+| `tests/` | 144 test (`PYTHONPATH=. python -m pytest -q`) |
+| `eval/` | Phân tích/sinh bảng: `make_tables.py`, `metrics.py`, `gate2_eval.py`, `rescore_floor.py`, `run_matrix.py` |
+| `scripts/` | Công cụ vận hành: `rerun_matrix.py`, `asis_gitstats.py`, `anon_greennode.py`, `build_quixbugs.py`, `shadow_cron.sh`… |
+| `benchmark_proxy/` | Đặc tả bug (dataset): `bugs/` (mc_, qb_, bip_, toy_ — `bug.json` + `test_g.py`), `toy/make_toy.py` |
+| `examples/` | `demo_gate1.py` |
+| `docker/` | `Dockerfile`, `entrypoint.sh` |
+| `docs/` | Tài liệu kỹ thuật: `architecture.md`, `design_rationale.md`, `test_plan.md`, `llm_providers.md`, `mini_claim_spec.md`, `search_log/`… |
+| `pyproject.toml`, `.env.example`, `.dockerignore` | Cấu hình gói và môi trường |
 
-Hướng dẫn cài đặt: [`../INSTALL.md`](../INSTALL.md) · sử dụng và chạy thử: [`../USAGE.md`](../USAGE.md).
-Kiến trúc và quan hệ mô-đun: phần đầu [`../README.md`](../README.md) và `docs/architecture.md`.
+## Cài & chạy nhanh
+
+```bash
+cd Code
+python3.10 -m venv ../.venv && source ../.venv/bin/activate
+pip install -e ".[dev,agentic,ci]"
+PYTHONPATH=. python -m pytest -q                 # 144 test
+python benchmark_proxy/toy/make_toy.py
+python run.py --config configs/proxy.yaml --bug toy_001 --engine agentic --mode gate+feedback
+```
+
+Chi tiết: [`../INSTALL.md`](../INSTALL.md), [`../USAGE.md`](../USAGE.md), [`../REPRODUCE.md`](../REPRODUCE.md).
+Dữ liệu kết quả: `../Experiments/raw_results/`. Hồ sơ triển khai: `../Industrial_Evaluation/`.

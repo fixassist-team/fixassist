@@ -42,23 +42,26 @@ fixer ─► precheck ─► validator ─► run_checks ─► gate1 ─► dec
 
 ## Tái lập số liệu trong báo cáo
 
-| Dữ liệu | Thư mục | Lệnh sinh bảng |
+> Mã nguồn nằm trong `Code/` — **chạy mọi lệnh từ đó** (`cd Code`). Dữ liệu kết quả ở `../Experiments/raw_results/`.
+
+| Dữ liệu | Thư mục | Lệnh sinh bảng (chạy trong `Code/`) |
 |---|---|---|
-| Lần chạy 08–09/12 (mini-claim, QuixBugs, BugsInPy; 960 lượt) | `results_v2/` | `python eval/make_tables.py results_v2 --engine agentic` |
-| Cùng các lượt agentic, chấm lại sau khi sửa lỗi sàn diff thô | `results_v2_rescored/` | `python eval/rescore_floor.py ...` rồi `make_tables.py` |
-| Chạy lại 16/12 với mã đã sửa | `results_v3/` | `python tools/rerun_matrix.py ...` rồi `make_tables.py` |
-| Mô hình thứ hai Qwen3.5-4B (17/12; agentic 592 + procedural 296 lượt) | `results_qwen35/` | `python eval/make_tables.py results_qwen35 --engine agentic` (và `--engine procedural`) |
-| GreenNode (replay, shadow, 14 lỗi) — chỉ bảng ẩn danh | `results_greennode/` | `python tools/anon_greennode.py ...` |
-| Pilot mô phỏng (reviewer là LLM) | `pilot/llm_reviewer_sim/` | xem README trong thư mục |
-| Số liệu hiện trạng từ git | `docs/asis_gitstats.{md,csv}` | `python tools/asis_gitstats.py <repo> --since ... --until ...` |
-| Bộ QuixBugs | `benchmark_proxy/bugs/qb_*` | `python tools/build_quixbugs.py <QuixBugs gốc>` |
+| Lần chạy 08–09/12 (mini-claim, QuixBugs, BugsInPy; 960 lượt) | `../Experiments/raw_results/results_v2/` | `python eval/make_tables.py ../Experiments/raw_results/results_v2 --engine agentic` |
+| Cùng các lượt agentic, chấm lại sau khi sửa lỗi sàn diff thô | `../Experiments/raw_results/results_v2_rescored/` | `python eval/rescore_floor.py ...` rồi `make_tables.py` |
+| Chạy lại 16/12 với mã đã sửa | `../Experiments/raw_results/results_v3/` | `python scripts/rerun_matrix.py ...` rồi `make_tables.py` |
+| Mô hình thứ hai Qwen3.5-4B (17/12; agentic 592 + procedural 296 lượt) | `../Experiments/raw_results/results_qwen35/` | `python eval/make_tables.py ../Experiments/raw_results/results_qwen35 --engine agentic` |
+| GreenNode (replay, shadow, 14 lỗi) — chỉ bảng ẩn danh | `../Industrial_Evaluation/Evaluation/` | `python scripts/anon_greennode.py ...` |
+| Pilot mô phỏng (reviewer là LLM) | `../Industrial_Evaluation/Pilot/llm_reviewer_sim/` | xem README trong thư mục |
+| Số liệu hiện trạng từ git | `../Industrial_Evaluation/AS-IS/asis_gitstats.{md,csv}` | `python scripts/asis_gitstats.py <repo> --since ... --until ...` |
+| Bộ QuixBugs | `benchmark_proxy/bugs/qb_*` | `python scripts/build_quixbugs.py <QuixBugs gốc>` |
 | Kho mini-claim (15 lỗi, commit B/G) | https://github.com/fixassist-team/mini-claim (công khai) | `git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-claim` |
 
-Kiểm thử: `PYTHONPATH=. python -m pytest -q` (144 test; cần `pip install -e ".[agentic,ci]"`).
+Kiểm thử: `cd Code && PYTHONPATH=. python -m pytest -q` (144 test; cần `pip install -e ".[agentic,ci]"`).
 
 ## Bắt đầu nhanh
 ```bash
-python3.10 -m venv .venv && source .venv/bin/activate
+cd Code                                      # mã nguồn nằm trong Code/ (cấu trúc nộp môn)
+python3.10 -m venv ../.venv && source ../.venv/bin/activate
 pip install -e ".[dev,agentic]"
 pytest -q
 python benchmark_proxy/toy/make_toy.py       # tạo repo đồ chơi + 3 bug mẫu (chạy được ngay, không cần chờ ai)
@@ -189,11 +192,12 @@ Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
 
 | Thành phần | Đường dẫn |
 |---|---|
-| Mã nguồn (Code) | gốc kho (`fixassist/`, `prompts/`, `eval/`, `harness/`, `run.py`…) + `docker/` |
+| Mã nguồn (Code) | [`Code/`](Code/README.md) — `fixassist/`, `run.py`, `configs/`, `tests/`, `eval/`, `scripts/`, `benchmark_proxy/`, `docker/` |
 | Báo cáo tiểu luận | `Report/` (PDF + `Report/src/` LaTeX) |
-| Bài báo khoa học | `Paper/` (tiếng Việt), `Paper_en/` (bản tiếng Anh, arXiv-ready) |
+| Bài báo khoa học | `Paper/` (tiếng Việt), `Paper/en/` (bản tiếng Anh, arXiv-ready) |
 | Slide | `Presentation/` |
-| Dữ liệu & kết quả | `results_v2/`, `results_v3/`, `results_qwen35/`, `results_greennode/` (ẩn danh), `pilot/` |
+| Thực nghiệm (dữ liệu & kết quả) | [`Experiments/`](Experiments/README.md) — `raw_results/`, `figures/` |
+| Hồ sơ triển khai doanh nghiệp | [`Industrial_Evaluation/`](Industrial_Evaluation/README.md) — Survey/AS-IS/TO-BE/Pilot/Evaluation/Confirmation |
 | Tài liệu tham khảo | `Reference/` (3 bài arXiv nền tảng) |
 
 **Reference – tài liệu tham khảo chính**
@@ -201,15 +205,15 @@ Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
 - `2607.28871` – Validation Evidence, BSG-VA (cơ sở **Cổng 1**: test FAIL@B, PASS@S).
 - `2610.24790` – Refactorings Ripple / phân tích tác động (cơ sở **Cổng 2**).
 
-### Cấu trúc theo hướng dẫn giảng viên
+### Cấu trúc theo hướng dẫn giảng viên (THÔNG BÁO §6)
 
-Để **không phá vỡ import/cấu hình/CI và khả năng chạy lại thực nghiệm**, mã nguồn giữ nguyên ở gốc kho.
-Ba thư mục `Code/`, `Experiments/`, `Industrial_Evaluation/` là **chỉ mục** (`README.md` bên trong) trỏ
-tới vị trí thật của từng thành phần theo cấu trúc đề xuất:
+Thư mục gốc chỉ gồm các **tệp `.md`** và các **thư mục chuẩn hoá**; mọi thành phần khác đã được chuyển vào
+đúng mục. Mã nguồn nằm trong `Code/`, nên **chạy lệnh từ `Code/`** (`cd Code`).
 
-- [`Code/`](Code/README.md) → `fixassist/`, `run.py`, `tests/`, `configs/`, `tools/`, `prompts/`, `docker/`
-- [`Experiments/`](Experiments/README.md) → `benchmark_proxy/`, `results_*/`, `eval/`, `figures/`
-- [`Industrial_Evaluation/`](Industrial_Evaluation/README.md) → `docs/` (as-is/to-be, phỏng vấn), `pilot/`, `results_greennode/`, biên bản xác nhận
+- [`Code/`](Code/README.md) — toàn bộ mã nguồn, cấu hình, kiểm thử, dataset đặc tả bug, docker
+- [`Experiments/`](Experiments/README.md) — `raw_results/` (kết quả thô), `figures/`; `datasets/`→`Code/benchmark_proxy`, `analysis/`→`Code/eval`
+- [`Industrial_Evaluation/`](Industrial_Evaluation/README.md) — Survey, AS-IS, TO-BE, Pilot, Evaluation (ẩn danh), Confirmation (biên bản)
+- `Reference/`, `Report/`, `Paper/`, `Presentation/`, `Research/`
 
 **Trạng thái:** công cụ V1.0 hoàn thiện (cài/chạy/tái lập được); RQ1–RQ4 đã đo và kiểm chứng (riêng
 GreenNode công bố dạng ẩn danh, pilot ở mức thăm dò). Giới hạn và hướng phát triển: xem `Research/BLUEPRINT.md`.

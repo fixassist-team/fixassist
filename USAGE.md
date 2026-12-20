@@ -3,6 +3,9 @@
 Tài liệu này giúp người dùng thực hiện một quy trình hoàn chỉnh từ dữ liệu đầu vào đến kết quả đầu ra.
 Mọi lệnh chạy được ngay sau khi cài theo `INSTALL.md`; ba kịch bản ở Mục 5 không cần chờ hạ tầng của nhóm.
 
+> **Chạy mọi lệnh dưới đây từ `Code/`** (`cd Code`). Đặc tả bug ở `Code/benchmark_proxy/bugs/`,
+> kết quả thô ở `../Experiments/raw_results/`.
+
 ## 1. Định dạng dữ liệu đầu vào
 
 Một **bug** là một thư mục trong `benchmark_proxy/bugs/<id>/` gồm:
