@@ -201,5 +201,15 @@ Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
 - `2607.28871` – Validation Evidence, BSG-VA (cơ sở **Cổng 1**: test FAIL@B, PASS@S).
 - `2610.24790` – Refactorings Ripple / phân tích tác động (cơ sở **Cổng 2**).
 
+### Cấu trúc theo hướng dẫn giảng viên
+
+Để **không phá vỡ import/cấu hình/CI và khả năng chạy lại thực nghiệm**, mã nguồn giữ nguyên ở gốc kho.
+Ba thư mục `Code/`, `Experiments/`, `Industrial_Evaluation/` là **chỉ mục** (`README.md` bên trong) trỏ
+tới vị trí thật của từng thành phần theo cấu trúc đề xuất:
+
+- [`Code/`](Code/README.md) → `fixassist/`, `run.py`, `tests/`, `configs/`, `tools/`, `prompts/`, `docker/`
+- [`Experiments/`](Experiments/README.md) → `benchmark_proxy/`, `results_*/`, `eval/`, `figures/`
+- [`Industrial_Evaluation/`](Industrial_Evaluation/README.md) → `docs/` (as-is/to-be, phỏng vấn), `pilot/`, `results_greennode/`, biên bản xác nhận
+
 **Trạng thái:** công cụ V1.0 hoàn thiện (cài/chạy/tái lập được); RQ1–RQ4 đã đo và kiểm chứng (riêng
 GreenNode công bố dạng ẩn danh, pilot ở mức thăm dò). Giới hạn và hướng phát triển: xem `Research/BLUEPRINT.md`.
