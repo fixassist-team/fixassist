@@ -1,16 +1,28 @@
-# Experiments — chỉ mục
+# Experiments — thực nghiệm
 
-Thư mục chỉ mục trỏ tới các thành phần thực nghiệm (giữ nguyên vị trí gốc để không phá liên kết với
-script sinh bảng và gói tái lập). Xem [`../REPRODUCE.md`](../REPRODUCE.md) để biết cách chạy lại và tính lại.
+Dữ liệu kết quả thô và hình của các thực nghiệm. Script sinh bảng (`eval/`) và dữ liệu đặc tả bug
+(`benchmark_proxy/`) nằm trong `../Code/` vì gắn với mã nguồn và bộ kiểm thử. Cách tái lập: xem
+[`../REPRODUCE.md`](../REPRODUCE.md).
 
-| Mục trong cấu trúc đề xuất | Vị trí thật trong kho |
+## Bố cục
+
+| Thư mục | Nội dung |
 |---|---|
-| `Experiments/datasets/` | `benchmark_proxy/bugs/` (mc_, qb_, bip_, toy — đặc tả bug + test ẩn), `benchmark_repos/` (mini-claim, quixbugs, youtube-dl, toy-claim) |
-| `Experiments/protocols/` | `REPRODUCE.md`, `configs/`, `docs/test_plan.md` |
-| `Experiments/raw_results/` | `results_v2/`, `results_v2_rescored/`, `results_v3/`, `results_qwen35/`, `results_greennode/` (ẩn danh), `pilot/` |
-| `Experiments/analysis/` | `eval/` (`make_tables.py`, `metrics.py`, `rescore_floor.py`, `gate2_eval.py`), `tools/` |
-| `Experiments/tables/` | bảng sinh bằng `eval/make_tables.py` (nguồn LaTeX trong `Report/src/`) |
-| `Experiments/figures/` | `figures/`, `docs/asis.svg`, `docs/tobe.svg` |
+| `raw_results/` | Kết quả thô từng lượt (JSON + md): `results_v2/` (08–09/12), `results_v2_rescored/` (chấm lại sau khi sửa lỗi sàn), `results_v3/` (chạy lại 16/12), `results_qwen35/` (mô hình thứ hai) |
+| `figures/` | Hình xuất (as-is/to-be PNG) |
+| `datasets/` → `../Code/benchmark_proxy/` | Đặc tả bug (mc_, qb_, bip_, toy_): `bug.json` + `test_g.py`; dựng QuixBugs bằng `../Code/scripts/build_quixbugs.py` |
+| `analysis/` → `../Code/eval/` | `make_tables.py` (Wilson, McNemar), `metrics.py`, `gate2_eval.py`, `rescore_floor.py` |
+| `protocols/` → [`../REPRODUCE.md`](../REPRODUCE.md) | Giao thức, cấu hình, tham số |
+| `tables/` → `../Report/src/` | Nguồn LaTeX các bảng |
 
-**Bảng dữ liệu ↔ script:** xem bảng đối chiếu kết luận → dữ liệu → lệnh kiểm chứng trong `REPRODUCE.md` (Mục 3).
-Thí nghiệm dùng LLM có tính ngẫu nhiên; nhóm báo số lượt chạy và sinh mọi bảng tất định từ JSON đã lưu.
+## Tính lại bảng từ dữ liệu đã lưu (không gọi LLM)
+
+```bash
+cd Code
+python eval/make_tables.py ../Experiments/raw_results/results_v3 --engine agentic
+python eval/make_tables.py ../Experiments/raw_results/results_v3 --engine procedural
+python eval/make_tables.py ../Experiments/raw_results/results_qwen35 --engine agentic
+```
+
+Thí nghiệm dùng LLM có tính ngẫu nhiên (nhiệt độ 0,2, không truyền seed); nhóm báo số lượt chạy và sinh
+mọi bảng tất định từ JSON đã lưu. Bảng đối chiếu kết luận → dữ liệu → script: `../REPRODUCE.md` (Mục 3).
