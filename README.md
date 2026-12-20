@@ -161,20 +161,45 @@ Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.
 
 Xem [bộ tài liệu chương 3](docs/README.md): BPMN as-is/to-be (draw.io, SVG và PNG), test plan và bản nháp chương 3.
 
-## Cấu trúc kho nộp môn (IT5440 – Đề tài 04-TT, Nhóm M8)
+## Nộp môn IT5440 — Đề tài 04-TT, Nhóm M8
 
-Kho này đồng thời là mã nguồn đồ án và nơi nộp tài liệu môn học. Bố cục theo hướng dẫn của giảng viên:
+**Tên đề tài:** FixAssist — Sửa lỗi phần mềm bằng LLM với hai cổng kiểm chứng (ứng dụng dự án Agent Bảo hiểm, GreenNode – VNG).
+**Mã nhóm:** M8 · **Bài toán thực tế:** hỗ trợ xử lý bug và code review có kiểm chứng tại Phòng IDP, GreenNode.
 
-| Thư mục | Nội dung |
+**Thành viên:** Bùi Minh Đức (20242056M, nhóm trưởng) · Trương Thanh Hùng (20252784M) · Phan Trọng Cường
+(20252639M) · Nguyễn Thanh Tùng (20252769M) · Nguyễn Quang Minh (20252782M) · Phạm Gia Khánh (20252636M) ·
+Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
+
+**Mục tiêu, RQ, đóng góp:** xem [Câu hỏi nghiên cứu](#câu-hỏi-nghiên-cứu-rq) ở trên và báo cáo trong `Report/`.
+**Kiến trúc & phương pháp:** sơ đồ đầu README; chi tiết trong `Report/` và `Paper/`.
+
+### Tài liệu bàn giao (theo hướng dẫn giảng viên)
+
+| Tài liệu | Nội dung |
 |---|---|
-| **`Code`** | Mã nguồn FixAssist **nằm ở gốc kho** (`fixassist/`, `prompts/`, `eval/`, `harness/`, `run.py`…). Toàn bộ kho chính là phần Code. |
-| **`Reference/`** | Tài liệu tham khảo (PDF) nhóm đã nghiên cứu: 3 bài arXiv nền tảng cho thiết kế hai cổng. |
-| **`Paper/`** | Báo cáo tiểu luận (LaTeX nguồn + `main.pdf`), hướng tới bản đủ để nộp arXiv. |
-| **`Presentation/`** | Các bản trình bày theo tuần (`Nhóm_M8_week1..4.pdf`). |
+| [`INSTALL.md`](INSTALL.md) | Hướng dẫn cài đặt (hệ điều hành, thư viện, cấu hình AI/API, kiểm tra cài đặt, lỗi thường gặp) |
+| [`USAGE.md`](USAGE.md) | Hướng dẫn sử dụng và 3 kịch bản chạy thử (thường, biên, không kết luận được) |
+| [`REPRODUCE.md`](REPRODUCE.md) | Gói tái lập: bảng đối chiếu kết luận → dữ liệu → script; mức độ kết quả |
+| [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) | Phân công và đóng góp từng thành viên (CRediT + viết báo cáo) |
+| [`AI_USAGE.md`](AI_USAGE.md) | Khai báo công cụ AI (mô hình nghiên cứu vs trợ lý lập trình) |
+| [`REVIEW_RESPONSE.md`](REVIEW_RESPONSE.md) | Đối chiếu xử lý từng nhận xét của giảng viên (lần 1 & 2) |
+| [`Research/BLUEPRINT.md`](Research/BLUEPRINT.md) | Đề xuất nghiên cứu tiếp theo (Research Blueprint) |
+
+### Sản phẩm và đường dẫn
+
+| Thành phần | Đường dẫn |
+|---|---|
+| Mã nguồn (Code) | gốc kho (`fixassist/`, `prompts/`, `eval/`, `harness/`, `run.py`…) + `docker/` |
+| Báo cáo tiểu luận | `Report/` (PDF + `Report/src/` LaTeX) |
+| Bài báo khoa học | `Paper/` (tiếng Việt), `Paper_en/` (bản tiếng Anh, arXiv-ready) |
+| Slide | `Presentation/` |
+| Dữ liệu & kết quả | `results_v2/`, `results_v3/`, `results_qwen35/`, `results_greennode/` (ẩn danh), `pilot/` |
+| Tài liệu tham khảo | `Reference/` (3 bài arXiv nền tảng) |
 
 **Reference – tài liệu tham khảo chính**
 - `2506.23749` – Survey LLM Program Repair (định hướng thiết kế: không fine-tune).
 - `2607.28871` – Validation Evidence, BSG-VA (cơ sở **Cổng 1**: test FAIL@B, PASS@S).
 - `2610.24790` – Refactorings Ripple / phân tích tác động (cơ sở **Cổng 2**).
 
-Thành viên Nhóm M8 xem slide tiêu đề trong `Presentation/`.
+**Trạng thái:** công cụ V1.0 hoàn thiện (cài/chạy/tái lập được); RQ1–RQ4 đã đo và kiểm chứng (riêng
+GreenNode công bố dạng ẩn danh, pilot ở mức thăm dò). Giới hạn và hướng phát triển: xem `Research/BLUEPRINT.md`.
