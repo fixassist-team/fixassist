@@ -12,7 +12,7 @@ Hồ sơ triển khai tại GreenNode – VNG (Phòng IDP, dự án Agent Bảo 
 | `TO-BE/` | `tobe.drawio`/`.svg`/`.png` (quy trình đề xuất), `so_sanh_asis_tobe.md`, `shadow_week_plan.md` |
 | `Pilot/` | `human/` (pilot 3 người thật — thăm dò, có khung phiếu), `llm_reviewer_sim/` (pilot mô phỏng, nguồn số slide tuần 5) |
 | `Evaluation/` | `replay_anon.csv` (30 commit, 80% có bằng chứng), `shadow_anon.csv` (21 commit, 71%), `greennode_bugs_anon.csv` |
-| `Confirmation/` | `Nhóm_M8_BienBanXacNhan_GreenNode.docx` (bản đề nghị xác nhận, đang trình ký) |
+| `Confirmation/` | `Nhóm_M8_BienBanXacNhan_GreenNode_signed.pdf` (bản đã ký, đóng dấu Chi nhánh VNG – Phòng IDP) và bản soạn `.docx` |
 
 ## Phân biệt mức độ triển khai
 

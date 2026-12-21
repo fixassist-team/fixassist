@@ -37,7 +37,7 @@ nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham ch
 
 | Nhận xét | Hiện trạng | Minh chứng | Trạng thái |
 |---|---|---|---|
-| Lấy chữ ký bản đề nghị xác nhận doanh nghiệp | Nội dung bản đề nghị đã cập nhật số đã đính chính; chờ ký/đóng dấu | `Report/` (bản đề nghị), commit `0fda32f` | **Chờ chữ ký (ngoài tầm nhóm xử lý phần mềm)** |
+| Lấy chữ ký bản đề nghị xác nhận doanh nghiệp | Đã có bản ký, đóng dấu Chi nhánh VNG – Phòng IDP (xác nhận hoàn thành thử nghiệm + đồng ý công bố kết quả ẩn danh); người HD doanh nghiệp PGS.TS Nguyễn Quang Uy ký | `Industrial_Evaluation/Confirmation/Nhóm_M8_BienBanXacNhan_GreenNode_signed.pdf` | **Đã có chữ ký/đóng dấu** |
 | Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Chưa thực hiện; khảo sát hiện dựa trên biên bản nội bộ | §hiện trạng | **Đang thu xếp** |
 | Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Khung phân tích sẵn trong `pilot/human/`; chưa có số | `pilot/human/` | **Chưa làm (P2)** |
 | Chạy shadow liên tục một tuần, ghi số MR/kết luận/phản hồi | Ghi ở hướng phát triển | §kết luận | **Hướng phát triển (P2)** |
