@@ -1,5 +1,5 @@
 # Số liệu hiện trạng đếm thật từ lịch sử git của kho dịch vụ (thay cho bảng "ước lượng").
-# Dùng: python tools/asis_gitstats.py <repo> --since 2026-09-01 --until 2026-11-30 --out docs/asis_gitstats
+# Dùng: python scripts/asis_gitstats.py <repo> --since 2026-09-01 --until 2026-11-30 --out docs/asis_gitstats
 # Ghi: <out>.csv (mỗi MR một dòng) và <out>.md (bảng tổng hợp theo tháng). Chỉ đọc git, không cần GitLab API.
 import argparse, collections, csv, re, statistics, subprocess
 from datetime import datetime

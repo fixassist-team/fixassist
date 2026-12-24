@@ -5,8 +5,8 @@
   git clone https://github.com/soarsmu/BugsInPy benchmark_repos/BugsInPy
   git clone https://github.com/ytdl-org/youtube-dl benchmark_repos/youtube-dl
 
-  python tools/import_bugsinpy.py --project youtube-dl --ids 1 3 5          # chỉ sinh file
-  python tools/import_bugsinpy.py --project youtube-dl --ids 1 3 5 --check  # sinh + kiểm B/G, xoá bug không đạt
+  python scripts/import_bugsinpy.py --project youtube-dl --ids 1 3 5          # chỉ sinh file
+  python scripts/import_bugsinpy.py --project youtube-dl --ids 1 3 5 --check  # sinh + kiểm B/G, xoá bug không đạt
 
 Với mỗi bug:
   - bug.info        → B (buggy_commit_id), G (fixed_commit_id)

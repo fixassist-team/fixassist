@@ -11,7 +11,7 @@ PREFIX_RE = re.compile(r"^fix(\([^)]*\))?\s*:?\s*", re.I)
 VAGUE = {"bug", "bugs", "minor", "minor bug", "small bug", "bug in", "error", "errors", "issue", "issues",
          "lint", "typo", "conflict", "conflicts", "merge conflict", "test", "tests", "ci", "build"}
 MIN_WORDS = 4                                                       # số từ tối thiểu sau prefix
-# không phải lỗi hành vi viết pytest được (như EXCLUDE_RE của tools/mine_bugs.py)
+# không phải lỗi hành vi viết pytest được (như EXCLUDE_RE của scripts/mine_bugs.py)
 NOT_BEHAVIOR = re.compile(r"\b(vul\w*|cve\w*|deps?|dependenc\w*|requirements?|bump|upgrade|revert|"
                           r"merge\s+(conflicts?|branch\w*)|conflicts?|dropped in merge|"   # "merge contract" là nghiệp vụ
                           r"lint|format(ting)?|typo|langfuse|dockerfile|docker|ci|"

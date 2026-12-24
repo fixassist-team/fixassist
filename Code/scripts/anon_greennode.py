@@ -1,6 +1,6 @@
 # Bảng ẩn danh cho dữ liệu GreenNode (đánh giá lần 2): replay, shadow và 14 lỗi của RQ1–RQ2.
 # Chỉ xuất số đếm và nhãn kết luận; không xuất mã, message commit, tên tệp hay id commit nội bộ.
-# Dùng: python tools/anon_greennode.py --repo <clone demo-service> --replay <replay_app> --shadow <shadow_history>
+# Dùng: python scripts/anon_greennode.py --repo <clone demo-service> --replay <replay_app> --shadow <shadow_history>
 #           --bugs <sandbox/bugs> --runs agentic=<kết quả agentic đã chấm lại> --runs procedural=<kết quả procedural> --out results_greennode
 import argparse, collections, csv, json, re, subprocess, sys
 from pathlib import Path
@@ -79,7 +79,7 @@ def main():
         grows.append(row)
     write(out / "greennode_bugs_anon.csv", grows)
 
-    md = ["# GreenNode — bảng ẩn danh (sinh bằng tools/anon_greennode.py)", "",
+    md = ["# GreenNode — bảng ẩn danh (sinh bằng scripts/anon_greennode.py)", "",
           "Không chứa mã, message commit, tên tệp hay id commit nội bộ; id R/S/G là mã ẩn danh theo thứ tự.", "",
           f"## Replay: {len(cand)} commit fix trong khoảng, chạy {len(rows)}", "",
           "| Kết luận | Số commit |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rep.most_common()] + [

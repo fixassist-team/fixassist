@@ -85,7 +85,7 @@ def describe(cfg: Config, r: BugResult, verdict: str, message: str, diff: str, l
         return "", 0
 
 
-def fields_of(r: BugResult) -> dict:
+def fieapp_of(r: BugResult) -> dict:
     """Các ô chữ đã lưu trong BugResult.explanation (JSON); bản cũ dạng chữ thường → đưa vào assessment."""
     if not r.explanation:
         return dict(FIELDS)

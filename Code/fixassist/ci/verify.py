@@ -11,7 +11,7 @@ from ..schema import BugResult, BugSpec, Patch
 from ..validate.fixed import best_repro
 from ..validate.generated import regression_feedback
 from .gate_mr import analyze
-from .explain import fields_of
+from .explain import fieapp_of
 from .report import ICON
 
 VERDICTS = {
@@ -85,7 +85,7 @@ def verdict(r: BugResult) -> str:
 def verify_markdown(r: BugResult, subject: str) -> str:
     v = verdict(r)
     lines = [f"#### `{r.bug_id}` {subject}", f"- **Kết luận:** {VERDICTS[v]}"]
-    f = fields_of(r)
+    f = fieapp_of(r)
     for key, title in (("checked", "Bot đã kiểm tra"), ("proved", "Đã chứng minh"), ("assessment", "Nhận định của bot"),
                        ("next_step", "Gợi ý")):
         if f[key]:

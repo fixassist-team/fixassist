@@ -102,9 +102,29 @@ def run_bug(cfg: Config, bug_dir: Path, engine: str, mode: str, seed: int) -> Bu
                      proposed=proposed, seconds=round(time.time() - t0, 1), checks=checks, engine=engine)
 
 
+def replay_result(path: str) -> None:
+    """Phát lại một lượt sửa lỗi đã lưu từ tệp JSON kết quả — KHÔNG gọi LLM, dùng để trình diễn khi thiếu khóa."""
+    import json
+    d = json.loads(Path(path).read_text())
+    g1 = d.get("gate1") or {}
+    g2 = d.get("gate2") or {}
+    patch = d.get("patch") or {}
+    print(f"# Phát lại lượt đã lưu: {path}")
+    print(f"bug={d.get('bug_id')} engine={d.get('engine')} mode={d.get('mode')} seed={d.get('seed')}")
+    print(f"Cổng 1: role={g1.get('role')} ok={g1.get('ok')}")
+    print(f"Cổng 2: label={g2.get('label')}")
+    print(f"ĐỀ XUẤT (proposed)={d.get('proposed')}  |  fixed (nhãn ẩn)={d.get('fixed')}")
+    print(f"tokens={patch.get('tokens')} seconds={d.get('seconds')}")
+    diff = patch.get("diff") or ""
+    if diff:
+        print("\n--- diff bản vá ---")
+        print(diff if len(diff) <= 4000 else diff[:4000] + "\n... (cắt bớt)")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", required=True)
+    ap.add_argument("--config")
+    ap.add_argument("--replay", help="phát lại một lượt đã lưu từ tệp JSON kết quả (không gọi LLM) để trình diễn")
     ap.add_argument("--bug")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--engine", default="agentic", choices=ENGINES)
@@ -115,6 +135,11 @@ def main():
     ap.add_argument("--seed-offset", type=int, default=0, help="chạy lượt seed-offset..seed-offset+seeds-1 (chạy song song từng lượt)")
     ap.add_argument("-v", "--verbose", action="count", default=0, help="-v: tiến độ từng bước; -vv: thêm kết quả tool")
     a = ap.parse_args()
+    if a.replay:                       # trình diễn không cần khóa LLM
+        replay_result(a.replay)
+        return
+    if not a.config:
+        ap.error("cần --config (hoặc dùng --replay <tệp JSON> để phát lại một lượt đã lưu)")
     if a.verbose:
         logging.basicConfig(level=logging.DEBUG if a.verbose > 1 else logging.INFO,
                             format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -124,17 +149,23 @@ def main():
     bugs = sorted(Path(cfg.bugs_dir).iterdir()) if a.all else [Path(cfg.bugs_dir) / a.bug]
     modes = a.modes.split(",") if a.modes else [a.mode]
     engines = a.engines.split(",") if a.engines else [a.engine]
-    for b in bugs:
-        for e in engines:
-            for m in modes:
-                for s in range(a.seed_offset, a.seed_offset + a.seeds):
-                    r = run_bug(cfg, b, e, m, s)
-                    out = Path(cfg.results_dir) / b.name / f"{e}_{m}_s{s}.json"
-                    r.save(out)
-                    out.with_suffix(".md").write_text(to_markdown(r))
-                    print(f"{b.name} {e} {m} s{s}: proposed={r.proposed} fixed={r.fixed} "
-                          f"role={r.gate1 and r.gate1.role} risk={r.gate2 and r.gate2.label} "
-                          f"tokens={r.patch.tokens} tool_calls={r.patch.tool_calls} seconds={r.seconds}")
+    try:
+        for b in bugs:
+            for e in engines:
+                for m in modes:
+                    for s in range(a.seed_offset, a.seed_offset + a.seeds):
+                        r = run_bug(cfg, b, e, m, s)
+                        out = Path(cfg.results_dir) / b.name / f"{e}_{m}_s{s}.json"
+                        r.save(out)
+                        out.with_suffix(".md").write_text(to_markdown(r))
+                        print(f"{b.name} {e} {m} s{s}: proposed={r.proposed} fixed={r.fixed} "
+                              f"role={r.gate1 and r.gate1.role} risk={r.gate2 and r.gate2.label} "
+                              f"tokens={r.patch.tokens} tool_calls={r.patch.tool_calls} seconds={r.seconds}")
+    except RuntimeError as ex:          # thiếu khóa LLM hoặc lỗi cấu hình → báo một dòng, không đổ traceback
+        print(f"[lỗi] {ex}")
+        print("Gợi ý: cấu hình khóa theo INSTALL.md mục 5, hoặc chạy demo không cần khóa: "
+              "python run.py --replay <tệp JSON kết quả đã lưu>")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

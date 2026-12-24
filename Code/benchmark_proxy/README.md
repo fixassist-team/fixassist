@@ -60,7 +60,7 @@ Ví dụ bug.json:
 
 ## (1) BugsInPy – youtube-dl: 16 bug VALID (12 bộ chính + 4 bổ sung #3, #7, #23, #29)
 
-Bug thật lấy từ [BugsInPy](https://github.com/soarsmu/BugsInPy), chuyển bằng `tools/import_bugsinpy.py`.
+Bug thật lấy từ [BugsInPy](https://github.com/soarsmu/BugsInPy), chuyển bằng `scripts/import_bugsinpy.py`.
 Mọi bug đều FAIL@B **vì đúng hành vi lỗi** (AssertionError/exception trong code được sửa), không phải vì import
 hay môi trường; script `--check` tự loại các trường hợp fail "sai lý do" (ImportError, lỗi collect, timeout).
 
@@ -72,7 +72,7 @@ git clone https://github.com/ytdl-org/youtube-dl benchmark_repos/youtube-dl     
 uv venv benchmark_repos/.venvs/youtube-dl --python 3.8        # hoặc: python3.8 -m venv ...
 uv pip install --python benchmark_repos/.venvs/youtube-dl "pytest<8" pytest-timeout
 export PYTHONUTF8=1                                            # Windows: file test có ký tự Unicode
-python tools/import_bugsinpy.py --project youtube-dl --check --ids 1 2 3 4 5 7 11 12 13 15 17 18 20 23 28 29
+python scripts/import_bugsinpy.py --project youtube-dl --check --ids 1 2 3 4 5 7 11 12 13 15 17 18 20 23 28 29
 python harness/validate_bug.py --config configs/bugsinpy_youtube-dl.yaml benchmark_proxy/bugs/bip_youtube-dl_*
 ```
 `configs/bugsinpy_youtube-dl.yaml` đặt `python: benchmark_repos/.venvs/youtube-dl` → test của repo đích chạy bằng

@@ -60,7 +60,7 @@ def test_precheck_recount_when_short_hunk_truncates(toy):
     assert pc.error == "" and '+        return "-" + fmt(-n)' in pc.diff
 
 
-def test_precheck_rebuilds_hunk_without_trailing_context(toy):
+def test_precheck_rebuiapp_hunk_without_trailing_context(toy):
     # ca gn_623cbfbc: header đếm sai và hunk giữa file không có ngữ cảnh phía sau → git apply và --recount đều hỏng
     d = ("--- a/m/calc.py\n+++ b/m/calc.py\n@@ -1,2 +1,2 @@\n def parse_money(s: str) -> int:\n     s = s.strip()\n"
          "-    return int(float(s))\n+    return int(s.replace('.', ''))\n")

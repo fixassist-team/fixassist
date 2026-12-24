@@ -120,7 +120,7 @@ diff của commit thay cho fixer; validator viết check, Cổng 1 chạy repro 
 python -m fixassist.ci.sandbox /path/demo-service ../fixassist_work/app_verify
 # bước 0: offline trên commit fix cũ → results/<...>/SUMMARY.md, candidates.csv, <id>/verify.md
 python -m fixassist.ci.replay --config configs/app_verify.yaml --rev src/dev --since 2026-08-01 --until 2026-09-28 --limit 30
-# bước 1: shadow trên MR thật, chỉ đọc API, không post (cron: tools/shadow_cron.sh)
+# bước 1: shadow trên MR thật, chỉ đọc API, không post (cron: scripts/shadow_cron.sh)
 python -m fixassist.ci.sandbox /path/demo-service ../fixassist_work/app_bot --remote https://gitlab.example.com/grp/app.git
 python -m fixassist.ci.shadow --config configs/app_shadow.yaml --gitlab-url https://gitlab.example.com --project grp/app --target dev
 ```
@@ -154,15 +154,15 @@ python -m fixassist.ci.intake ...                            # mọi issue mở 
 | `fixassist/agent/` | engine procedural (baseline) | #3 |
 | `fixassist/gate1_bsg/`, `harness/` | Cổng 1, worktree B/S/G | #4 |
 | `fixassist/gate2_impact/`, `fixassist/ci/` | Cổng 2, comment MR | #5 |
-| `eval/`, `tools/`, `benchmark_proxy/`, `run_compare.sh` | metric, benchmark, so sánh engine | #6 |
+| `eval/`, `scripts/`, `benchmark_proxy/`, `run_compare.sh` | metric, benchmark, so sánh engine | #6 |
 | `prompts/` | prompt fixer / validator / repair | #2 |
 | `docs/` | tài liệu | #2, #7 |
 
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình làm việc.
+Xem [CONTRIBUTING.md](Code/CONTRIBUTING.md) để biết quy trình làm việc.
 
 ## Hồ sơ quy trình và kiểm thử (issue #27)
 
-Xem [bộ tài liệu chương 3](docs/README.md): BPMN as-is/to-be (draw.io, SVG và PNG), test plan và bản nháp chương 3.
+Xem [bộ tài liệu chương 3](Code/docs/README.md): BPMN as-is/to-be (draw.io, SVG và PNG), test plan và bản nháp chương 3.
 
 ## Nộp môn IT5440 — Đề tài 04-TT, Nhóm M8
 

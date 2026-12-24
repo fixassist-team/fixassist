@@ -13,7 +13,7 @@ records the raw hit count each one reports:
                                                     -> message.total-results
 
 Usage:
-    python tools/search_log.py [--out docs/search_log]
+    python scripts/search_log.py [--out docs/search_log]
 
 Writes <out>/raw/<db>_<area>.(json|xml) with the untouched responses and
 <out>/search_log_<YYYY-MM-DD>.json with queries, URLs, timestamps and counts.

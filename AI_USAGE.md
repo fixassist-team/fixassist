@@ -19,7 +19,7 @@ Việc tách bạch này quan trọng: mô hình sinh bản vá là *khách th�
   không tự báo PASS/FAIL (nguyên tắc thiết kế của hệ thống).
 - Ghi rõ trong báo cáo và config: tên và phiên bản mô hình, endpoint, `temperature=0.2`, `max_attempts=3`,
   số lượt chạy, số lần thử lại, token và thời gian mỗi lượt.
-- Các lượt đo RQ1–RQ3 do **trưởng nhóm khởi chạy** bằng `run.py` và `tools/rerun_matrix.py`; mọi bảng
+- Các lượt đo RQ1–RQ3 do **trưởng nhóm khởi chạy** bằng `run.py` và `scripts/rerun_matrix.py`; mọi bảng
   RQ1–RQ3 sinh bằng `eval/make_tables.py` từ tệp JSON kết quả đi kèm mã nguồn.
 - Dữ liệu và endpoint của GreenNode không được công bố; phần liên quan GreenNode chỉ công bố dạng bảng
   tổng hợp đã ẩn danh.

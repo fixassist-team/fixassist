@@ -7,7 +7,7 @@ from fixassist.ci import shadow  # noqa: E402
 from fixassist.ci import verify as verify_mod  # noqa: E402
 from fixassist.ci.commits import FixCommit, commit_bug, commit_diff, fix_commits, patch_key, vague_reason  # noqa: E402
 from fixassist.ci.sandbox import ensure_sandbox, is_sandbox, make_sandbox  # noqa: E402
-from fixassist.ci.explain import build_prompt, failing_tests, fields_of, parse, pass_counts  # noqa: E402
+from fixassist.ci.explain import build_prompt, failing_tests, fieapp_of, parse, pass_counts  # noqa: E402
 from fixassist.gate1_bsg.gate import sandbox_env  # noqa: E402
 from fixassist.schema import GeneratedCheck  # noqa: E402
 from test_validate import FIX, PRESERVE, REPRO, cfg  # noqa: E402
@@ -120,7 +120,7 @@ def test_verify_evidence_and_unconfirmed(history):
     assert verify_mod.verdict(r2) == "unconfirmed" and not r2.proposed
     (chk, fails), msg, v = seen[0][0][0], seen[0][1], seen[0][2]
     assert msg == MSG and v == "unconfirmed" and [n for n, _ in fails] == ["test_r"] and chk.kind == "repro"
-    assert fields_of(r2)["still_wrong"] == ["Số 1.234.567 phải ra 1234567: sau commit vẫn ra 1."]
+    assert fieapp_of(r2)["still_wrong"] == ["Số 1.234.567 phải ra 1234567: sau commit vẫn ra 1."]
     assert r2.patch.tokens == 7 + 11 and pass_counts(r2) == (0, 1)
     md2 = verify_mod.verify_markdown(r2, MSG)
     assert "**Còn chưa đạt:**" in md2 and "**Nhận định của bot:** Có thể commit" in md2 and "**Gợi ý:**" in md2
@@ -184,7 +184,7 @@ def test_shadow_merged_mr_uses_diff_refs(history, monkeypatch):
     assert "✅" in report
 
 
-def test_notify_payload_adds_mail_fields_only_when_set(monkeypatch):
+def test_notify_payload_adds_mail_fieapp_only_when_set(monkeypatch):
     monkeypatch.delenv("FIXASSIST_NOTIFY_TO", raising=False)
     monkeypatch.delenv("FIXASSIST_NOTIFY_SECRET", raising=False)
     assert shadow.notify_payload("x") == {"text": "x"}              # Google Chat: không có trường lạ
@@ -200,7 +200,7 @@ def test_notify_payload_html_only_for_mail(monkeypatch):
     assert shadow.notify_payload("x", [], "<b>x</b>")["html"] == "<b>x</b>"
 
 
-def test_parse_fields_tolerates_noise():
+def test_parse_fieapp_tolerates_noise():
     f = parse('Đây là kết quả:\n```json\n{"checked": " x ", "still_wrong": "không phải list", "extra": 1}\n```')
     assert f["checked"] == "x" and f["still_wrong"] == [] and f["proved"] == "" and "extra" not in f
     assert parse("không có json")["checked"] == ""
@@ -211,10 +211,10 @@ def test_mr_people_emails(monkeypatch):
     monkeypatch.delenv("FIXASSIST_EMAIL_DOMAIN", raising=False)
     assert shadow.mr_people_emails(mr) == []                        # không đặt domain → không gửi người khác
     monkeypatch.setenv("FIXASSIST_EMAIL_DOMAIN", "@example.com")
-    monkeypatch.setenv("FIXASSIST_EMAIL_MAP", "reviewer1=son@other.vn")
-    assert shadow.mr_people_emails(mr) == ["user2@example.com", "son@other.vn"]
+    monkeypatch.setenv("FIXASSIST_EMAIL_MAP", "reviewer1=reviewer1@other.example")
+    assert shadow.mr_people_emails(mr) == ["user2@example.com", "reviewer1@other.example"]
     monkeypatch.setenv("FIXASSIST_NOTIFY_TO", "me@example.com,user2@example.com")
-    assert shadow.notify_payload("x", shadow.mr_people_emails(mr))["to"] == "me@example.com,user2@example.com,son@other.vn"
+    assert shadow.notify_payload("x", shadow.mr_people_emails(mr))["to"] == "me@example.com,user2@example.com,reviewer1@other.example"
 
 
 def test_shrink_diff_keeps_py_drops_data():

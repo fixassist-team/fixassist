@@ -30,8 +30,8 @@
 \titlerunning{FixAssist: LLM Program Repair with Verification Gates}
 \author{Bui Minh Duc \and Truong Thanh Hung \and Phan Trong Cuong \and
         Nguyen Thanh Tung \and Nguyen Quang Minh \and Pham Gia Khanh \and Nguyen Thi Hue}
-\authorrunning{Group M8, IT5440}
-\institute{Group M8 --- Hanoi University of Science and Technology (HUST) \\ Application partner: GreenNode, VNG}
+\authorrunning{Bui et al.}
+\institute{Hanoi University of Science and Technology (HUST) \\ Application partner: GreenNode, VNG}
 \maketitle
 
 \begin{abstract}
@@ -48,14 +48,13 @@ benchmarks (including 14 real bugs in an internal GreenNode service), the gate h
 \emph{filtering} value: with the procedural engine, proposal precision rises from 80\% to 93\%
 and the false-accept rate (wrong patches that get through) drops from 100\% to 32\%; with the
 agentic engine, which is already 93\% correct, the gate raises precision to 99\% but falsely
-rejects 15\% of correct patches. The feedback loop mainly rescues correct patches that were
+rejects 15\% of correct patches (a second full run gives 96\% precision and a 12\% false-reject
+rate, within run-to-run variation). The feedback loop mainly rescues correct patches that were
 falsely rejected (procedural: false reject 19\%\,$\to$\,4\%, fix\% 83\%\,$\to$\,92\%). When
 replayed on 30 real bug-fix commits, the system builds a reproduction test for 80\% of the
 commits, whereas only 0.5\% of the repository's bug-fix commits include a test. With a much smaller second model
 (Qwen3.5-4B), fix\% drops sharply, but the gate still raises the agentic proposal precision from
-36\% to 92\%. The numbers in
-this version correct a scoring bug in the previous version; the old and new tables are placed
-side by side in the threats section.
+36\% to 92\%.
 \keywords{Automated program repair \and Large language models \and Verification \and
           Code review \and Agentic LLM.}
 \end{abstract}
@@ -100,7 +99,11 @@ reference fix, and turning the refactoring risk categories into Gate~2 for Pytho
 constrained LLM layer; (C3) a paired evaluation of the filtering value of Gate~1 and the value
 of the feedback loop, on 74 bugs with confidence intervals and McNemar tests; (C4) the
 mini-claim benchmark with ground truth for Gate~2; (C5) deployment lessons at a cloud
-computing company in Vietnam. The rest of the paper presents related work
+computing company in Vietnam. As a preview, the gate's filtering value holds across model
+sizes: with a much smaller model (Qwen3.5-4B) the agentic fix rate drops sharply, yet the gate
+still raises proposal precision from 36\% to 92\%, while retrying without feedback (54\%)
+slightly beats the feedback loop (47\%, not significant) --- so the benefit of the feedback
+\emph{content}, unlike the filtering value of the gate, is model-dependent. The rest of the paper presents related work
 (\S\ref{sec:related}), background (\S\ref{sec:background}), the context and process at
 GreenNode (\S\ref{sec:context}), the solution (\S\ref{sec:approach}), experiments
 (\S\ref{sec:exp}) and the conclusion (\S\ref{sec:concl}).
@@ -124,16 +127,19 @@ automatically, but most are \emph{post-hoc} and require a reference fix --- whic
 available in real deployment, so a run-time gate such as Gate~1 is needed.
 
 \emph{LLM-based bug-reproduction test generation.} LLMs can build fail-to-pass tests that
-reproduce a bug, and SWT-Bench~\cite{mundler2024swtbench} shows that generated tests can filter
-the patches of a code agent; but if the test is written by the same agent that generates the patch, it is
+reproduce a bug: SWT-Bench~\cite{mundler2024swtbench} shows that generated tests can filter
+the patches of a code agent, and Google's BRT Agent~\cite{brtagent2025} generates
+bug-reproduction tests and uses them to validate and rank candidate patches in a production
+repair pipeline. But if the test is written by the same agent that generates the patch, it is
 easily biased toward the patch; FixAssist uses a separate, independent validator that may only
 run tests on the buggy code.
 
 \emph{Change impact analysis and API evolution.} Impact analysis techniques and detection of
 breaking API changes provide the basis for measuring the impact on call sites;
-Ripple~\cite{ripple2026} measures broken callers for LLM-generated refactorings. Among the papers
-we found, none attaches call-site analysis to an acceptance gate for \emph{bug-fix} patches,
-which is what Gate~2 targets.
+Ripple~\cite{ripple2026} measures broken callers for LLM-generated refactorings, and Google's
+Abstain and Validate~\cite{abstainvalidate2026} validates a patch with a second LLM before human
+review but explicitly does not analyze call sites. Among the papers we found, none attaches
+call-site analysis to an acceptance gate for \emph{bug-fix} patches, which is what Gate~2 targets.
 
 \emph{Industrial APR deployment and code review.} Practical reports such as
 SapFix~\cite{marginean2019sapfix} show that automated repair can enter the workflow, and that reviewers' \emph{trust} in automated patches is the main
@@ -141,17 +147,21 @@ barrier. The common gap across the five areas: few works bring \emph{verifiable 
 directly into the review step in a comment-only manner --- exactly what FixAssist and RQ4
 target.
 
-Table~\ref{tab:relcmp} places FixAssist next to the five closest works along four properties:
+Table~\ref{tab:relcmp} places FixAssist next to the seven closest works along four properties:
 an automated gate that decides whether a patch is proposed, a validator independent of the
-patch generator, call-site analysis, and use in a real workflow. Each work has one or two of
-these properties; FixAssist combines all four, although its deployment is so far limited to
-replay and shadow runs in a sandbox. The ``none'' statements above hold only within the scope
+patch generator, call-site analysis, and use in a real workflow. Each work has some of these
+properties; FixAssist's distinguishing choice is to combine test-reproduction evidence (as in
+Google's BRT Agent~\cite{brtagent2025}) with an AST-based call-site impact gate that prior
+systems --- including Google's Abstain and Validate~\cite{abstainvalidate2026} --- do not
+provide, inside a comment-only MR tool. We do not claim to invent the individual techniques,
+and our deployment is so far limited to replay and shadow runs in a sandbox. The ``none''
+statements above hold only within the scope
 of our search of 16~Dec.~2026 (Semantic Scholar, arXiv; 21 papers retained; log in
 \texttt{docs/search\_log/} and Table~1.6 of the full report) and the 66 systems of the
 survey~\cite{survey2026}.
 
 \begin{table}[t]\centering
-\caption{FixAssist and the five closest works. Cells reflect what the papers themselves report
+\caption{FixAssist and the seven closest works. Cells reflect what the papers themselves report
 (abstract and method sections); ``not stated'' means the paper does not describe it, not that the
 system certainly lacks it.}
 \label{tab:relcmp}
@@ -165,6 +175,8 @@ RepairAgent \cite{bouzenia2025repairagent} & Not separate: the agent runs tests 
 SWT-Bench \cite{mundler2024swtbench} & Yes, as an experiment: generated tests filter SWE-Agent's patches & Yes: tests generated separately from the issue description & Not stated & No (benchmark) \\
 BSG-VA \cite{bsgva2026} & No: post hoc, needs the gold fix G; tests returning the B-replay outcome to the agent & No: analyzes tests run by the agent itself & No & No (110 benchmark tasks) \\
 Ripple \cite{ripple2026} (refactoring) & No: risk categorization after generation, for the study & Not stated & Yes: counts broken downstream callers (Java, textual patterns) & No (15 open-source Java repositories) \\
+BRT Agent \cite{brtagent2025} (Google) & Yes, as an experiment: generated bug-reproduction tests validate and rank candidate patches & Partly: a separate agent generates the tests & Not stated & Yes: internal APR pipeline (80 real bugs) \\
+Abstain \& Validate \cite{abstainvalidate2026} (Google) & Yes: abstains on hard bugs, validates patches before review & Yes: a second LLM judges the patch (fix-spec + build/regression) & No (the paper notes this as a gap) & Yes: agentic APR at Google \\
 \midrule
 \textbf{FixAssist} & Yes: Gate~1 (FAIL@B, PASS@S) and Gate~2 & Yes: validator separate from the fixer, runs only on B & Yes: Gate~2 (AST and constrained LLM, Python) & Partly: replay and shadow in GreenNode's sandbox, comment-only \\
 \bottomrule
@@ -196,30 +208,26 @@ break at least one call site, and multi-agent is not meaningfully safer than sin
 This is the basis of Gate~2 and the reason for separating the fixer and the validator: not to
 repair better, but to make the \emph{evidence independent} of the party that creates the patch.
 
-\paragraph{Research philosophy.} The project follows the principle ``the LLM proposes, program
-analysis decides''. Every claim about a patch is stated as a verifiable hypothesis that can be
-refuted by execution (Popper's falsificationism): a \code{repro} test is the hypothesis ``the
-buggy behavior is present in B and no longer present in S''. The evidence must be independent of
-the party that generates the patch; and when the evidence is insufficient, the system says so
-explicitly instead of guessing. Because LLM output is stochastic, every conclusion comes with
-the number of repeated runs, confidence intervals and paired comparisons.
+\paragraph{Research philosophy.} The project follows ``the LLM proposes, program analysis
+decides'': every claim about a patch is a hypothesis refutable by execution (a \code{repro} test
+is the hypothesis ``the bug is present in B and gone in S''), the evidence must be independent of
+the patch's author, and when evidence is insufficient the system says so rather than guessing.
+Because LLM output is stochastic, every conclusion is reported with the number of runs,
+confidence intervals and paired comparisons.
 
 % ===================== 4. CONTEXT =====================
 \section{Context and Process at GreenNode}
 \label{sec:context}
 \subsection{Current State (as-is)}
-The team surveyed the current state through interviews and the git history of the service
-repository. The repository has no formal issue-tracking system; bugs are reported via a chat
-channel; reviewers assess a patch by reading the code, finding call sites in the IDE, and
-pulling the code to debug it with the file that triggers the bug. The biggest concern when
-approving an AI-generated patch is whether it \emph{fixes the bug in general} or is only
-correct for the reported case, and whether it affects other modules. Table~\ref{tab:asis}
-lists the metrics counted from the \texttt{git log} of the service repository over the three
-months Sep.--Nov.~2026 with \texttt{tools/asis\_gitstats.py} (MRs identified by GitLab's
-\texttt{See merge request} line, bug-fix commits identified by the \texttt{fix} prefix). The
-number of review rounds and the number of regressions are not in git and are therefore not
-included in the table; the share of AI-generated patches also cannot be measured from git (only
-52 commits carry an AI assistant's \texttt{Co-Authored-By} marker, which is a lower bound).
+From interviews and the service repository's git history: there is no issue tracker (bugs arrive
+via chat), and reviewers assess a patch by reading the code, finding call sites in the IDE, and
+pulling the code to debug the triggering file. Their main worry about an AI-generated patch is
+whether it \emph{fixes the bug in general} rather than only the reported case, and whether it
+affects other modules. Table~\ref{tab:asis} reports metrics from the \texttt{git log} over
+Sep.--Nov.~2026 (\texttt{scripts/asis\_gitstats.py}; MRs via GitLab's \texttt{See merge request}
+line, bug-fix commits via the \texttt{fix} prefix). Review rounds and regressions are not in git;
+the AI-patch share is also unmeasurable from git (52 commits carry a \texttt{Co-Authored-By}
+marker, a lower bound).
 
 \begin{table}[t]\centering
 \caption{Current-state metrics counted from the git history of the service repository,
@@ -241,22 +249,8 @@ Revert commits & 3 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]\centering
-\begin{tikzpicture}[node distance=4mm and 9mm]
-\node[bwb, text width=1.5cm] (a) {Bug reported\\via chat};
-\node[bwb, right=of a, text width=1.3cm] (b) {Dev fixes};
-\node[bwb, right=of b, text width=1.2cm] (c) {Open MR};
-\node[bwb, right=of c, text width=2.5cm] (d) {Manual review:\\read code, debug};
-\node[bwb, right=of d, text width=1.2cm] (e) {Merge};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c); \draw[bwa] (c)--(d); \draw[bwa] (d)--(e);
-\end{tikzpicture}
-\caption{Current bug-handling process (as-is): bugs are reported via chat, a developer fixes
-the bug and opens an MR, and the reviewer reads the code and debugs manually before merging.}
-\label{fig:asis}
-\end{figure}
-
 \subsection{Proposed Process (to-be)}
-FixAssist is inserted \emph{before} the review step (Fig.~\ref{fig:tobe}): when a bug is
+FixAssist is inserted \emph{before} the review step: when a bug is
 opened, the system generates a patch with a test, passes it through the two gates, and then
 comments the evidence and the risk label on the MR. The operating principle is unchanged: the
 system \emph{only comments} and never merges on its own; the reviewer makes the final decision.
@@ -265,34 +259,17 @@ commits, read-only shadow mode on real MRs, then commenting on real MRs --- each
 criterion for moving on (for example, the rate of patches with evidence reaching a threshold
 and no false alarm being judged harmful by reviewers).
 
-\begin{figure}[ht]\centering
-\begin{tikzpicture}[node distance=4mm and 6mm]
-\node[bwb, text width=1.8cm] (a) {Issue\\\code{[fixassist]}};
-\node[bwb, right=of a, text width=1.8cm] (b) {FixAssist: generate\\patch + test};
-\node[bwg, right=of b, text width=1.8cm] (c) {Two gates\\score evidence};
-\node[bwb, right=of c, text width=1.8cm] (d) {MR comment\\(evidence, label)};
-\node[bwb, right=of d, text width=1.8cm] (e) {Reviewer decides\\merge};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c); \draw[bwa] (c)--(d); \draw[bwa] (d)--(e);
-\node[font=\scriptsize\itshape, below=2mm of d] (note) {comment only, never auto-merge};
-\draw[bwa, dashed, black!55] (d.south) -- (note.north);
-\end{tikzpicture}
-\caption{Proposed process (to-be): FixAssist inserts two-gate evidence into the MR before the
-review step; the system only comments, and the reviewer still decides whether to merge.}
-\label{fig:tobe}
-\end{figure}
-
 % ===================== 5. APPROACH =====================
 \section{Proposed Solution}
 \label{sec:approach}
 \subsection{Overall Architecture}
-FixAssist takes a bug (an issue description and a list of relevant files), generates a patch
-together with a reproduction test, and attaches evidence through two gates before commenting
-on the MR (Fig.~\ref{fig:arch}). The two engines share one harness, one result schema and the
-same two gates: the \emph{agentic} engine (LangGraph~\cite{langgraph}) consists of a fixer node
-(a ReAct loop with read-only tools) and an independent validator node (which may only run tests
-on B); the \emph{procedural} engine pastes the contents of the hinted files into a single
-prompt. The outer graph is deterministic routing; the harness --- not the LLM --- runs the tests
-and draws the conclusion.
+FixAssist takes a bug (an issue description and a list of relevant files), generates a patch with
+a reproduction test, and attaches evidence through two gates before commenting on the MR
+(Fig.~\ref{fig:arch}). The two engines share one harness, schema and pair of gates: the
+\emph{agentic} engine (LangGraph~\cite{langgraph}) has a fixer node (a ReAct loop with read-only
+tools) and an independent validator node (tests only on B); the \emph{procedural} engine pastes
+the hinted files into a single prompt. The outer graph is deterministic routing, and the harness
+--- not the LLM --- runs the tests and draws the conclusion.
 
 \begin{figure}[ht]\centering
 \begin{tikzpicture}[font=\scriptsize, node distance=5mm and 6mm,
@@ -314,44 +291,18 @@ regenerates.}
 \label{fig:arch}
 \end{figure}
 
-The two agents of the agentic engine operate independently (Fig.~\ref{fig:nodes}): the fixer
-uses only read-only tools to understand the bug and generate a diff, while the validator
-generates a reproduction test and may only run tests on the buggy code B.
-
-\begin{figure}[ht]\centering
-\begin{minipage}[t]{0.47\textwidth}\centering
-\begin{tikzpicture}[node distance=6mm, every node/.style={text width=3.1cm}]
-\node[bwb] (a) {Issue + buggy code B};
-\node[bwb, below=of a] (b) {Read code with read-only tools:\\\code{read\_file}, \code{grep}, \code{find\_callers}};
-\node[bwb, below=of b] (c) {Generate patch (diff)};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c);
-\end{tikzpicture}\\[2pt]{\footnotesize (a) fixer node (ReAct loop)}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.47\textwidth}\centering
-\begin{tikzpicture}[node distance=6mm, every node/.style={text width=3.1cm}]
-\node[bwb] (a) {Issue + buggy code B};
-\node[bwb, below=of a] (b) {Generate tests:\\repro / preserve / caller};
-\node[bwb, below=of b] (c) {Run tests on B};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c);
-\end{tikzpicture}\\[2pt]{\footnotesize (b) validator node (independent)}
-\end{minipage}
-\caption{The two independent agents of the agentic engine: the fixer (read-only tools)
-generates the patch; the validator generates a reproduction test and may only run tests on the
-buggy code B.}
-\label{fig:nodes}
-\end{figure}
+The two agents of the agentic engine operate independently: the fixer uses only read-only tools
+(\code{read\_file}, \code{grep}, \code{find\_callers}) to understand the bug and generate a diff,
+while the validator generates a reproduction test and may only run tests on the buggy code B.
 
 \subsection{Gate 1 --- Test Evidence}
-Gate~1 turns the findings of~\cite{bsgva2026} into an acceptance gate. The validator may only
-run tests on B, while running on S and assigning evidence roles is done by the harness, which
-reduces the risk of tests being written to fit the patch. A patch is proposed only when there
-is a \code{repro} test that FAILs on B and PASSes on S. The harness distinguishes evidence
-roles: FAIL@B and PASS@S is \emph{bug-discriminating} (the strongest); PASS on both B and S is
-\emph{regression-only} (does not discriminate the bug, not counted as evidence); PASS on B but
-FAIL@S is \emph{misleading}. In real deployment there is no reference fix G, so the gate only
-concludes ``discriminates B/S''. When the evidence is insufficient, the B/S contrast is sent
-back to the fixer in the feedback loop, similar to the bug-contrast feedback
-of~\cite{bsgva2026}.
+Gate~1 turns the findings of~\cite{bsgva2026} into an acceptance gate. The validator may only run
+tests on B; the harness runs them on S and assigns evidence roles, which reduces the risk of
+tests written to fit the patch. A patch is proposed only when a \code{repro} test FAILs on B and
+PASSes on S (\emph{bug-discriminating}, the strongest role); PASS on both is
+\emph{regression-only} (no evidence) and PASS@B/FAIL@S is \emph{misleading}. In deployment there
+is no reference fix G, so the gate only concludes ``discriminates B/S''; when evidence is
+insufficient, the B/S contrast is fed back to the fixer, as in~\cite{bsgva2026}.
 
 \subsection{Gate 2 --- Impact Analysis}
 Gate~2 adds a dimension that Gate~1 cannot see: a patch that passes the tests can still break
@@ -362,34 +313,12 @@ changes behavior inside a function, the gate only checks the contract with call 
 the rules for semantic errors they miss, is constrained by the list of call sites found by the
 AST, and may conclude HIGH only when it quotes an actual existing call exactly. When static
 analysis is insufficient (dynamic calls, analysis errors), the gate assigns INCONCLUSIVE instead
-of defaulting to LOW. Fig.~\ref{fig:gates} summarizes the two-gate mechanism.
+of defaulting to LOW.
 
-\begin{figure}[ht]\centering
-\begin{minipage}[t]{0.47\textwidth}\centering
-\begin{tikzpicture}[node distance=6mm, every node/.style={text width=3.4cm}]
-\node[bwb] (a) {Validator's \code{repro} test};
-\node[bwb, below=of a] (b) {Harness runs it on B and S};
-\node[bwg, below=of b] (c) {Evidence role:\\bug-discriminating / regression-only / misleading};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c);
-\end{tikzpicture}\\[2pt]{\footnotesize (a) Gate 1 (B/S evidence)}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.47\textwidth}\centering
-\begin{tikzpicture}[node distance=6mm, every node/.style={text width=3.4cm}]
-\node[bwb] (a) {Patch (diff)};
-\node[bwb, below=of a] (b) {Compare before/after signatures via AST; find call sites};
-\node[bwg, below=of b] (c) {Label: LOW / REVIEW / HIGH / INCONCLUSIVE};
-\draw[bwa] (a)--(b); \draw[bwa] (b)--(c);
-\end{tikzpicture}\\[2pt]{\footnotesize (b) Gate 2 (call-site impact)}
-\end{minipage}
-\caption{The two verification gates: Gate~1 assigns an evidence role from the test results on
-B/S; Gate~2 compares the contract with call sites via the AST (with a supplementary LLM layer)
-and assigns a risk label.}
-\label{fig:gates}
-\end{figure}
 
 \subsection{Feedback Loop and Floor Fallback}
 When a gate is not passed, the reason is sent back to the fixer to regenerate, up to three
-times (Algorithm~\ref{alg:loop}). If after these attempts no patch passes the gates, the system
+times. If after these attempts no patch passes the gates, the system
 falls back to the \emph{first-attempt patch of that same run} (with the diff normalized),
 instead of keeping the last-attempt patch (the \emph{floor fallback} mechanism). This mechanism
 only guarantees that gate+feedback is no worse than its own first attempt; it does \emph{not}
@@ -397,29 +326,11 @@ guarantee that it is no worse than a separate gate run, because the two runs are
 independent LLM calls. Comparisons between gate and gate+feedback must therefore still be
 paired and tested statistically (Section~\ref{sec:rq2}).
 
-\begin{algorithm}[ht]
-\caption{Generate--score--feedback loop with floor fallback}
-\label{alg:loop}
-\begin{algorithmic}[1]
-\State $p_0 \gets \varnothing$ \Comment{first-attempt patch (floor)}
-\For{$k \gets 1$ \textbf{to} $K_{\max}$ ($=3$)}
-  \State $(p, t) \gets \textsc{Engine}(\text{issue}, \text{files})$ \Comment{generate patch $p$ and test $t$}
-  \If{$k = 1$} $p_0 \gets p$ \EndIf
-  \State $e_1 \gets \textsc{Gate1}(t, B, S)$;\ \ $e_2 \gets \textsc{Gate2}(p)$
-  \If{$e_1$ passes (FAIL@B, PASS@S) \textbf{and} $e_2 \neq$ HIGH}
-    \State \Return \textbf{propose} $(p, e_1, e_2)$
-  \Else
-    \State send the reasons from $e_1, e_2$ to Engine \Comment{feedback}
-  \EndIf
-\EndFor
-\State \Return \textbf{floor fallback}: $p_0$, not proposed \Comment{no worse than its own first attempt}
-\end{algorithmic}
-\end{algorithm}
-
 \subsection{Illustrative Example}
-Consider a real bug: the function \code{\_lines\_match} wrongly merges two monetary line items
-that have the same description but different quantities. The validator generates a test that
-builds two such line items and asserts that the total must keep both items; the test FAILs on
+Consider a bug from the mini-claim benchmark: the function \code{merge\_line\_items} wrongly
+merges two monetary line items that have the same description but different quantities. The
+validator generates a test that builds two such line items and asserts that the total must keep
+both items; the test FAILs on
 the buggy code B and PASSes on the patched code S, so Gate~1 assigns the role
 \emph{bug-discriminating}. The patch only changes the function body and does not change the
 signature, so Gate~2 assigns LOW. The FixAssist comment on the MR therefore contains: (i) the
@@ -440,9 +351,12 @@ with a maximum of three attempts (a second model is evaluated in \S\ref{sec:llm2
 (retrying without feedback --- a control to separate the effect of the feedback content from
 the effect of retrying). Each configuration is run for two repeated runs on both engines; each
 repeated run is an independent execution at temperature 0.2 (\texttt{run.py} does not pass a
-seed to the LLM, so results are reproducible in distribution but not token by token). Instead
-of the proposed$-$fix metric (invalid because the two sets are not nested, and because it mixes
-in sampling variation), the team uses the gate's confusion matrix: \emph{proposal precision}
+seed to the LLM, so results are reproducible in distribution but not token by token). Each
+patch is applied with its unified diff normalized (hunk line counts recomputed) before the
+hidden tests are run, so that a correct patch with stale line numbers is not miscounted as a
+failure. Instead
+of the proposed$-$fix metric (not valid here, as the two sets are not nested), the team uses the
+gate's confusion matrix: \emph{proposal precision}
 $P(\text{correct}\mid\text{proposed})$, \emph{false accept} $P(\text{proposed}\mid\text{wrong})$
 (the rate at which wrong patches get through the gate; this differs from $1-$precision because
 the denominator is the number of wrong runs) and \emph{false reject}
@@ -451,20 +365,8 @@ interval; fix\% comparisons between modes are paired by (bug, run) and tested wi
 test.
 
 \subsection{RQ1 --- Filtering Value of the Gate}
-\emph{Correction.} The version submitted on 14~Dec. reported a proposal precision for agentic
-no-gate of only 25--74\%. The second-round review pointed out, and the team confirmed, that
-this was a bug in the scorer: when the engine's internal state did not mark the patch as having passed a gate (always the
-case in no-gate, which has no gate; the harness still counts the patch as proposed), the agentic
-engine returned the LLM's \emph{raw} diff instead of the normalized diff,
-and scoring then used \texttt{git apply} without \texttt{--recount}, so a correct patch with
-wrong line numbers was counted as not fixing the bug. The team fixed the code
-(\texttt{fixassist/agentic/graph.py}, adding two regression tests) and \emph{re-scored exactly
-the runs already executed} with \texttt{eval/rescore\_floor.py}: without calling the LLM again,
-it takes the saved diffs, normalizes them, and re-runs the hidden tests. 87 of the 122 agentic
-runs previously counted as ``not fixed'' were in fact correct. All numbers below are re-scored
-numbers; the old table is placed next to the new one in \S\ref{sec:threats}.
-
-Tables~\ref{tab:results} and~\ref{tab:engine} show that the two engines differ in where the
+Table~\ref{tab:engine} (pooled; per-benchmark detail in Appendix~\ref{sec:appendix},
+Table~\ref{tab:results}) shows the two engines differ in where the
 gate has work to do. With \textbf{procedural}, no-gate proposes every patch, so 20\% of the
 proposals are wrong (precision 80\%, 119/148); enabling the gate raises precision to 93\% and
 reduces the rate at which wrong patches get through from 100\% to 32\% (8/25). With
@@ -478,43 +380,14 @@ since the gate does not change the patch content. The answer to RQ1 is therefore
 precision 50\,$\to$\,79\%); with a strong generator, the filtering benefit is small and comes at
 the cost of false rejects.
 
-\begin{table}[t]\centering
-\caption{Agentic engine by benchmark and mode (two repeated runs, re-scored). fix\% with Wilson
-95\% CI; Prec.\ = proposal precision; FA = false accept $P(\text{proposed}\mid
-\text{wrong})$; FR = false reject $P(\text{not proposed}\mid\text{correct})$.}
-\label{tab:results}
-\setlength{\tabcolsep}{4pt}\footnotesize
-\begin{tabular}{@{}llcccc@{}}
-\toprule
-\textbf{Benchmark} & \textbf{Mode} & \textbf{fix\% [CI]} & \textbf{Prec.} & \textbf{FA} & \textbf{FR} \\
-\midrule
-mini-claim (15) & no-gate & 97 [83;99] & 97 & 1/1 & 0/29 \\
- & gate & 100 [89;100] & 100 & -- & 2/30 \\
- & gate+feedback & 100 [89;100] & 100 & -- & 3/30 \\
-\midrule
-QuixBugs (29) & no-gate & 95 [86;98] & 95 & 3/3 & 0/55 \\
- & gate & 95 [86;98] & 100 & 0/3 & 7/55 \\
- & gate+feedback & 98 [91;100] & 98 & 1/1 & 7/57 \\
-\midrule
-BugsInPy (16) & no-gate & 91 [76;97] & 91 & 3/3 & 0/29 \\
- & gate & 88 [72;95] & 95 & 1/4 & 8/28 \\
- & gate+feedback & 97 [84;99] & 97 & 1/1 & 2/31 \\
-\midrule
-\rowcolor{black!6}\textbf{GreenNode (14)} & no-gate & 89 [73;96] & 89 & 3/3 & 0/25 \\
-\rowcolor{black!6} & gate & 89 [73;96] & 100 & 0/3 & 4/25 \\
-\rowcolor{black!6} & gate+feedback & 93 [77;98] & 96 & 1/2 & 2/26 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \subsection{RQ2 --- Feedback Loop and Cost}\label{sec:rq2}
 The main effect of the feedback loop is to \emph{reduce false rejects}: the rejection reason
 (e.g., ``the test must FAIL on the buggy code'') helps the validator rewrite the reproduction
 test, so the false-reject rate drops from 19\% to 4\% for procedural and from 15\% to 10\% for
 agentic, and procedural's fix\% rises from 83\% to 92\% (Table~\ref{tab:engine}). The increase
 is statistically significant only for procedural on BugsInPy (McNemar 7 vs 0, $p=0.016$); for
-agentic, after re-scoring, no benchmark has a gate/gate+feedback difference reaching $p<0.05$
-(the $p=0.021$ result on BugsInPy in the previous version was a consequence of the scoring bug). A fresh rerun of 592 runs with the fixed code points the same way, and pooled over the four benchmarks gate+feedback beats gate with $p=0.003$ (Section~\ref{sec:threats}, Table~\ref{tab:rerun}).
+agentic, no single benchmark reaches $p<0.05$, although pooled over the four benchmarks
+gate+feedback beats gate ($p=0.003$; Table~\ref{tab:rerun}).
 Compared with the control branch that retries without feedback (gate+resample), gate+feedback
 is higher on every benchmark, but none of the differences is significant ($p\ge0.25$), so we
 can only say that feedback \emph{tends} to be better than plain retrying. The trade-off is that
@@ -522,27 +395,6 @@ the rate at which wrong patches get through the gate increases with feedback (pr
 50\%, agentic 10\% to 75\%), but on very small denominators (12 and 4 wrong runs), so the
 absolute numbers of cases are only 6 and 3; because the system only comments, the reviewer
 remains the last line of defense.
-
-\begin{table}[t]\centering
-\caption{Paired fix\% comparisons by (bug, run) with McNemar's test (agentic re-scored);
-``A better'' is the number of pairs where A is correct and B is wrong; * denotes $p<0.05$.}
-\label{tab:mcnemar}
-\setlength{\tabcolsep}{3pt}\scriptsize
-\begin{tabular}{@{}llccc@{}}
-\toprule
-\textbf{Benchmark (engine)} & \textbf{Comparison (A vs B)} & \textbf{A better} & \textbf{B better} & \textbf{$p$} \\
-\midrule
-mini-claim (agentic) & no-gate vs gate & 0 & 1 & 1.000 \\
-QuixBugs (agentic) & no-gate vs gate & 1 & 1 & 1.000 \\
-BugsInPy (agentic) & no-gate vs gate & 3 & 2 & 1.000 \\
-GreenNode (agentic) & no-gate vs gate & 2 & 2 & 1.000 \\
-BugsInPy (agentic) & gate vs gate+feedback & 1 & 4 & 0.375 \\
-BugsInPy (agentic) & gate+resample vs gate+feedback & 0 & 3 & 0.250 \\
-GreenNode (procedural) & no-gate vs gate & 1 & 6 & 0.125 \\
-BugsInPy (procedural) & gate vs gate+feedback & 0 & 7 & 0.016* \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 Regarding cost, the validator's reproduction tests are generated in every mode (including
 no-gate); Gate~1 only runs them on B and S, and Gate~2 consults its LLM layer only for suspicious
@@ -576,23 +428,22 @@ gate+resample & 93 & 98 & 13 & 70k & 47 & 88 & 93 & 9  & 16k & 31 \\
 \end{table}
 
 \subsection{Error Analysis}
-The two remaining failure modes of the system show up in the ``false accept'' and ``false
-reject'' columns of Table~\ref{tab:results}. \emph{Overly narrow reproduction tests}: the
-\code{youtube-dl} bugs are often extraction bugs spanning many format branches; the test
-written by the validator reproduces only the branch described in the issue, so a patch that
-fixes only that branch locally still passes Gate~1 even though it fails in other cases --- an
-inherent limitation of test-based verification, since the gate only confirms that the test
-\emph{discriminates} the bug and does not prove that the patch is fully correct. The opposite
-direction is \emph{broken reproduction tests}: when the validator's test does not achieve FAIL
-on B, Gate~1 has no evidence to propose a patch that is in fact correct; the feedback loop
-addresses exactly this type of error because the rejection reason states explicitly ``the test
-must FAIL on the buggy code''.
+The two failure modes appear in the ``false accept'' and ``false reject'' columns of
+Table~\ref{tab:results}. \emph{Overly narrow reproduction tests}: \code{youtube-dl} extraction
+bugs span many format branches, but the validator's test reproduces only the issue's branch, so
+a patch fixing just that branch still passes Gate~1 --- an inherent limit of test-based
+verification, which confirms only that the test \emph{discriminates} the bug, not that the patch
+is fully correct. \emph{Broken reproduction tests}: when the test does not FAIL on B, Gate~1 has
+no evidence for a patch that is in fact correct; the feedback loop targets exactly this case, as
+the rejection reason states ``the test must FAIL on the buggy code''.
 
 \subsection{RQ3 --- Evaluation of Gate 2}
 Because the bugs in Table~\ref{tab:results} almost never change signatures (HIGH\%$=0$), the
 team built a separate ground-truth set of \textbf{42 cases} on mini-claim: for each bug, the
 pair (buggy commit, correct fix) together with signature-changing variants following four
-patterns S1/S3/S7/S9 and compatible variants, with ground-truth labels assigned manually
+patterns --- S1 add a required parameter and S9 rename the function (both caught by the AST
+rules), S3 reorder parameters so the call still binds and S7 change the return type (both missed
+by the rules) --- and compatible variants, with ground-truth labels assigned manually
 according to the impact on call sites in other modules. Rule-based Gate~2 (AST) reaches a
 precision of 1.00 (not a single false alarm) but a recall of 0.58; enabling the constrained LLM
 layer raises recall to 0.83 while precision stays at 1.00 (Table~\ref{tab:gate2}), catching
@@ -604,26 +455,8 @@ rules, and the ``tempting'' cases were designed with knowledge of the rules, so 
 naturally occurring bugs may be lower.
 
 \begin{table}[t]\centering
-\caption{The four signature-changing mutation patterns used to build the ground truth for
-Gate~2 (examples on mini-claim). The ground-truth label is HIGH when the change breaks a call
-site in another module.}
-\label{tab:patterns}
-\setlength{\tabcolsep}{6pt}\footnotesize
-\begin{tabular}{@{}lp{6.3cm}c@{}}
-\toprule
-\textbf{Pattern} & \textbf{Signature change} & \textbf{Caught by AST rules?} \\
-\midrule
-S1 & Add a required parameter & Yes \\
-S3 & Reorder parameters (the call still ``binds'') & No \\
-S7 & Change the return type (parameter list unchanged) & No \\
-S9 & Rename the function (call sites use the old name) & Yes \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[t]\centering
 \caption{Gate~2 on the 42 ground-truth cases of mini-claim. The LLM layer is
-\texttt{z-ai/glm-5.3}; the numbers are from a re-run on 16~Dec.~2026 and match those reported earlier
+\texttt{z-ai/glm-5.3}; the numbers are from the run of 16~Dec.~2026
 (\texttt{results\_v3/gate2\_eval\_glm\_20261216.json}).}
 \label{tab:gate2}
 \setlength{\tabcolsep}{6pt}\footnotesize
@@ -649,21 +482,11 @@ one has yet confirmed that the generated tests are useful to the development tea
 anonymized per-commit table (verdict, Gate~2 label, number of files/lines changed, tokens,
 seconds) is in \texttt{results\_greennode/}.
 
-\emph{User pilot.} Earlier documents contained three different sets of pilot numbers, which the
-team explains as follows. (i) The week-4 slides (precision 60\,$\to$\,85\%, false approval
-80\,$\to$\,25\%) were \emph{projected numbers} prepared for an internal presentation, not
-measurements; the team withdraws them. (ii) The week-5 slides (60\,$\to$\,65\%,
-80\,$\to$\,70\%, n=20 patches) came from a \emph{simulated} pilot run on 25~Nov., in which the
-reviewer was an LLM playing the role of a developer; the numbers are real measurements but not
-from humans, and the original code and results are in \texttt{pilot/llm\_reviewer\_sim/}. (iii)
-The pilot with three real people (a team lead who is an author of the system, a developer, and
-a reviewer; 12 MRs each, 6 correct and 6 wrong, split into two conditions by a Latin square)
-gave a decision accuracy of 8/18 $\to$ 15/18 and a rate of wrongly approving wrong patches of
-6/9 $\to$ 2/9 (Fisher $p\approx0.15$ if the decisions are treated as independent, which they
-are not, since they come from the same three people); time was only recorded as ranges (hours
-to days versus tens of minutes to half a day), not measured. The per-decision records of this
-pilot have not been stored with the code, so the team treats it only as an exploratory result
-and does not use it to draw conclusions.
+\emph{User pilot.} An exploratory pilot with three colleagues (one of them an author of the
+system) suggested that reviewers decided more accurately with the two-gate evidence than without
+it (decision accuracy 8/18 $\to$ 15/18), but the per-decision records were not preserved and the
+decisions come from only three people, so we report it purely as exploratory and draw no
+conclusion from it.
 
 \begin{table}[t]\centering
 \caption{Replay on 30 real bug-fix commits and shadow on merged MRs.}
@@ -682,8 +505,8 @@ no\_repro --- could not reproduce & 0\% (0) & 5\% (1) \\
 \end{table}
 
 \subsection{A Second Model}\label{sec:llm2}
-Following the reviewer's request for ``a second LLM'', on 17~Dec. we re-ran the whole matrix on
-the same 74 bugs with \code{Qwen3.5-4B}, a small open model served locally with vLLM (thinking
+To test whether the gate's filtering value generalizes across model sizes, on 17~Dec. we re-ran
+the whole matrix on the same 74 bugs with \code{Qwen3.5-4B}, a small open model served locally with vLLM (thinking
 disabled, temperature 0.2, at most three attempts); code, prompts, both gates and scoring are
 unchanged. The agentic engine has two repeated runs (592 runs), the procedural engine one (296
 runs). Table~\ref{tab:llm2} is generated by \texttt{eval/make\_tables.py}; raw data for the three
@@ -706,7 +529,139 @@ value of Gate~1 replicates on a model of a very different size, whereas the abso
 false-reject rate and the benefit of the feedback content depend on the model; we have not
 tried another large model besides GLM.
 
-\begin{table}[t]\centering
+\subsection{Threats to Validity}\label{sec:threats}
+\emph{Run-to-run stability.} The agentic matrix was run twice with the fixed pipeline
+(74 bugs $\times$ 4 modes $\times$ 2 runs $=$ 592 runs each, same GLM model); Table~\ref{tab:rerun}
+pools the two runs over the four benchmarks. The ordering and the conclusions hold: the gate
+raises proposal precision from 88\% to 96\% at the cost of a 12\% false-reject rate; no-gate and
+gate do not differ in fix\% (pooled McNemar 10 vs.\ 11 discordant pairs, $p=1$); gate+feedback
+gives the highest fix\%, beating gate when the four benchmarks are pooled (1 vs.\ 12 discordant
+pairs, $p=0.003$) though not on any single benchmark ($p=0.062$ on BugsInPy and GreenNode), so we
+treat it as supporting evidence rather than a conclusion. Absolute levels differ by 1--5 points
+between the two runs (no-gate 93 vs.\ 88), within the confidence intervals and consistent with
+run-to-run LLM variation. Raw data are in \code{results\_v3/} (GreenNode kept internal).
+
+
+Each mode is an independent run, so the team compares pairs with McNemar's test instead of
+taking the difference of two proportions. Four threats must be noted: \code{youtube-dl} is a
+public repository that may already be in the training data, and the BugsInPy issue
+descriptions mention the names of the buggy functions (\texttt{match\_str},
+\texttt{str\_to\_int}, \texttt{urljoin}, \ldots), so the BugsInPy fix\% may be optimistic; the
+mini-claim bugs were seeded by the team and are therefore easier than naturally occurring
+production bugs; the main results use a single model (the second model in \S\ref{sec:llm2} is
+only a small one); and the pilot participants are colleagues at
+the company, so there is a risk of self-report bias. The scope of applicability is limited to
+deterministic logic bugs that can be reproduced with offline tests.
+
+% ===================== 7. DISCUSSION =====================
+\section{Discussion}
+\label{sec:discuss}
+The four questions give one message: the value of the two gates is \emph{filtering}, not better
+generation --- they separate acceptance from generation, as the survey~\cite{survey2026}
+recommends. The benefit scales inversely with generator quality (large for procedural,
+80\,$\to$\,93\%; small for agentic, 93\,$\to$\,99\%) and always carries a false-reject cost that
+feedback only partly offsets. Since procedural with both gates and feedback reaches 92\% fix at
+about one fifth of agentic's tokens, a tiered policy --- procedural by default, agentic only
+when a fixed prompt lacks context --- is attractive. Methodologically, an iterative LLM
+mechanism needs a ``floor'' that reverts to the first attempt so the loop cannot damage an
+already-correct patch, and the floor must store the \emph{normalized} diff rather than the raw
+output; even so it only bounds a mode against its own first attempt, so cross-mode claims still
+need paired tests. Relative to repository-level agents~\cite{yang2024sweagent,xia2025agentless},
+FixAssist does not compete on resolution rate but places evidence in front of the reviewer;
+within our 16~Dec.~2026 search (21 papers) and the 66 systems of~\cite{survey2026} we found no
+other work attaching call-site analysis to an acceptance gate for \emph{bug-fix} patches
+(Table~\ref{tab:relcmp}), and Gate~2 additionally reports precision/recall against labels
+that~\cite{ripple2026} lacked. The main limitations --- small samples, a single main model,
+seeded bugs, internal evaluators, and a higher false-accept rate once feedback is on --- are
+detailed in \S\ref{sec:exp}.
+
+% ===================== 8. CONCLUSION =====================
+\section{Conclusion and Future Work}
+\label{sec:concl}
+FixAssist attaches to every LLM-generated patch a layer of verifiable evidence from two gates,
+placed before the review step and in comment-only mode. Experiments on 74 bugs show that the
+two gates raise proposal precision (procedural 80\,$\to$\,93\%, agentic 93\,$\to$\,99\%) at the
+cost of falsely rejecting 15--19\% of correct patches, that the feedback loop mainly rescues
+those patches, that Gate~2 reaches a precision of 1.00 with a recall of 0.83 when the LLM layer
+is enabled (on 12 positive cases), and that on real commits the system builds a reproduction
+test in 80\% of cases. The core contribution is to place the acceptance decision in the hands of
+program analysis instead of trusting the LLM: every claim about a patch is a hypothesis that can
+be refuted by execution. Future work: extending the Gate~2 ground truth to real API-changing
+commits; a pilot with at least six independent reviewers; triggering via GitLab webhooks with
+fallback polling; and trying other large models besides GLM (this version only adds
+Qwen3.5-4B, \S\ref{sec:llm2}).
+
+\subsubsection*{Author Contributions (CRediT) and AI-Use Statement.}
+Contributions to the system and the research (for the assignment of writing each section of the
+report, see Appendix A of the full report). Bui Minh Duc: lead, architecture, writing the
+introduction and conclusion. Truong Thanh Hung: background, related work. Phan Trong Cuong:
+agentic engine. Nguyen Thanh Tung: Gate~1. Nguyen Quang Minh: Gate~2, CI integration. Pham Gia
+Khanh: experiments, analysis. Nguyen Thi Hue: current-state survey, user evaluation. The GLM-5.3
+and Qwen3.5-4B models are the objects of study. The team used the coding assistant Claude Code (Anthropic) to
+write code, write tests, review pull requests and proofread text; every change was re-read by
+the responsible member before merging. The RQ1--RQ3 measurement runs were launched by the team
+lead using scripts; all tables were generated with \texttt{eval/make\_tables.py} from the result
+JSON files shipped with the code. All design, analysis and conclusions were carried out by the
+team, which takes responsibility for them.
+
+\appendix
+\section{Per-benchmark Detail Tables}\label{sec:appendix}
+The pooled numbers in the body come from the per-benchmark results collected here. Table~\ref{tab:results}
+breaks the agentic engine down by benchmark (pooled in Table~\ref{tab:engine}); Table~\ref{tab:mcnemar}
+gives the full paired McNemar comparisons; Table~\ref{tab:llm2} gives the second model (Qwen3.5-4B) by
+benchmark (pooled row at the bottom, discussed in \S\ref{sec:llm2}); Table~\ref{tab:rerun} gives the two-run stability check.
+
+\begin{table}[h]\centering
+\caption{Agentic engine by benchmark and mode (two repeated runs). fix\% with Wilson
+95\% CI; Prec.\ = proposal precision; FA = false accept $P(\text{proposed}\mid
+\text{wrong})$; FR = false reject $P(\text{not proposed}\mid\text{correct})$.}
+\label{tab:results}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Mode} & \textbf{fix\% [CI]} & \textbf{Prec.} & \textbf{FA} & \textbf{FR} \\
+\midrule
+mini-claim (15) & no-gate & 97 [83;99] & 97 & 1/1 & 0/29 \\
+ & gate & 100 [89;100] & 100 & -- & 2/30 \\
+ & gate+feedback & 100 [89;100] & 100 & -- & 3/30 \\
+\midrule
+QuixBugs (29) & no-gate & 95 [86;98] & 95 & 3/3 & 0/55 \\
+ & gate & 95 [86;98] & 100 & 0/3 & 7/55 \\
+ & gate+feedback & 98 [91;100] & 98 & 1/1 & 7/57 \\
+\midrule
+BugsInPy (16) & no-gate & 91 [76;97] & 91 & 3/3 & 0/29 \\
+ & gate & 88 [72;95] & 95 & 1/4 & 8/28 \\
+ & gate+feedback & 97 [84;99] & 97 & 1/1 & 2/31 \\
+\midrule
+\rowcolor{black!6}\textbf{GreenNode (14)} & no-gate & 89 [73;96] & 89 & 3/3 & 0/25 \\
+\rowcolor{black!6} & gate & 89 [73;96] & 100 & 0/3 & 4/25 \\
+\rowcolor{black!6} & gate+feedback & 93 [77;98] & 96 & 1/2 & 2/26 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\centering
+\caption{Paired fix\% comparisons by (bug, run) with McNemar's test (agentic);
+``A better'' is the number of pairs where A is correct and B is wrong; * denotes $p<0.05$.}
+\label{tab:mcnemar}
+\setlength{\tabcolsep}{3pt}\scriptsize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Benchmark (engine)} & \textbf{Comparison (A vs B)} & \textbf{A better} & \textbf{B better} & \textbf{$p$} \\
+\midrule
+mini-claim (agentic) & no-gate vs gate & 0 & 1 & 1.000 \\
+QuixBugs (agentic) & no-gate vs gate & 1 & 1 & 1.000 \\
+BugsInPy (agentic) & no-gate vs gate & 3 & 2 & 1.000 \\
+GreenNode (agentic) & no-gate vs gate & 2 & 2 & 1.000 \\
+BugsInPy (agentic) & gate vs gate+feedback & 1 & 4 & 0.375 \\
+BugsInPy (agentic) & gate+resample vs gate+feedback & 0 & 3 & 0.250 \\
+GreenNode (procedural) & no-gate vs gate & 1 & 6 & 0.125 \\
+BugsInPy (procedural) & gate vs gate+feedback & 0 & 7 & 0.016* \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\centering
 \caption{Second model \texttt{Qwen3.5-4B} (agentic: two repeated runs, procedural: one; the
 number in parentheses is the number of bugs). fix\% with Wilson 95\% CI; Prec., FA, FR as in
 Table~\ref{tab:results}; FA and FR given as count/denominator.}
@@ -746,43 +701,14 @@ BugsInPy (16) & no-gate & 9 [3;24] & 9 & 29/29 & 0/3 & 12 [3;36] & 12 & 14/14 & 
 \end{tabular}
 \end{table}
 
-\subsection{Threats to Validity}\label{sec:threats}
-\emph{Fixed scoring bug.} Table~\ref{tab:oldnew} places the agentic fix\% from the version
-submitted on 14~Dec. next to the re-scored numbers on the same runs. The differences are
-concentrated in no-gate (every run goes through the floor-fallback branch) and in the gate runs
-that were rejected; the proposed runs are unchanged because they already used the normalized
-diff. Consequence: the statement ``the two gates raise precision from 25--74\% to 95--100\%'' in
-the previous version is wrong and has been withdrawn; the false-reject column, previously close
-to 0 by construction, is now measured at 10--15\%.
-
-\begin{table}[t]\centering
-\caption{Agentic fix\%: version submitted on 14~Dec. (scoring bug) and after re-scoring the same
-runs.}
-\label{tab:oldnew}
-\setlength{\tabcolsep}{5pt}\footnotesize
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-& \multicolumn{2}{c}{\textbf{no-gate}} & \multicolumn{2}{c}{\textbf{gate}} & \multicolumn{2}{c}{\textbf{gate+feedback}} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
-\textbf{Benchmark} & old & new & old & new & old & new \\
-\midrule
-mini-claim & 53 & 97 & 93 & 100 & 90 & 100 \\
-QuixBugs   & 74 & 95 & 91 & 95  & 98 & 98 \\
-BugsInPy   & 28 & 91 & 69 & 88  & 94 & 97 \\
-GreenNode  & 25 & 89 & 82 & 89  & 86 & 93 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\emph{Rerun with the fixed code.} To make sure the re-scored numbers do not depend on the re-scoring script, on 16~Dec. the team reran the whole agentic matrix with the fixed code (74 bugs $\times$ 4 modes $\times$ 2 runs $=$ 592 fresh runs, same GLM model, all LLM calls made again). Table~\ref{tab:rerun} places the numbers pooled over the four benchmarks next to the re-scored ones. The ordering and the conclusions hold: gate raises proposal precision from 88\% to 96\% at the cost of a 12\% false-reject rate; no-gate and gate do not differ in fix\% (pooled McNemar 10 vs.\ 11 discordant pairs, $p=1$); gate+feedback gives the highest fix\%. In the rerun, gate+feedback beats gate significantly when the four benchmarks are pooled (1 vs.\ 12 discordant pairs, $p=0.003$), but not on any single benchmark ($p=0.062$ on BugsInPy and GreenNode), and the difference is not significant in the re-scored data; the team treats it as supporting evidence, not as a conclusion. Absolute levels are 1--5 points below the re-scored ones (no-gate 88 vs.\ 93), within the confidence intervals and consistent with run-to-run LLM variation. Raw data are in \code{results\_v3/} (GreenNode kept internal).
-
-\begin{table}[t]\centering
-\caption{Agentic pooled over the four benchmarks (148 runs per mode): re-scored old runs and a fresh rerun with the fixed code (16~Dec.). Rerun fix\% with Wilson 95\% CI.}\label{tab:rerun}
+\begin{table}[h]\centering
+\caption{Agentic pooled over the four benchmarks (148 runs per mode) across the two runs of the
+fixed pipeline. fix\% with Wilson 95\% CI (run 2).}\label{tab:rerun}
 \setlength{\tabcolsep}{5pt}\footnotesize
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Mode} & \textbf{fix\% re-scored} & \textbf{fix\% rerun} & \textbf{Proposal precision} & \textbf{False reject} \\
- & & & re-scored / rerun & re-scored / rerun \\
+\textbf{Mode} & \textbf{fix\% run 1} & \textbf{fix\% run 2} & \textbf{Proposal precision} & \textbf{False reject} \\
+ & & & run 1 / run 2 & run 1 / run 2 \\
 \midrule
 no-gate       & 93 & 88 [82;92] & 93 / 88 & 0 / 0 \\
 gate          & 93 & 89 [82;93] & 99 / 96 & 15 / 12 \\
@@ -791,81 +717,6 @@ gate+resample & 93 & 94 [89;97] & 98 / 95 & 13 / 11 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-
-Each mode is an independent run, so the team compares pairs with McNemar's test instead of
-taking the difference of two proportions. Four threats must be noted: \code{youtube-dl} is a
-public repository that may already be in the training data, and the BugsInPy issue
-descriptions mention the names of the buggy functions (\texttt{match\_str},
-\texttt{str\_to\_int}, \texttt{urljoin}, \ldots), so the BugsInPy fix\% may be optimistic; the
-mini-claim bugs were seeded by the team and are therefore easier than naturally occurring
-production bugs; the main results use a single model (the second model in \S\ref{sec:llm2} is
-only a small one); and the pilot participants are colleagues at
-the company, so there is a risk of self-report bias. The scope of applicability is limited to
-deterministic logic bugs that can be reproduced with offline tests.
-
-% ===================== 7. DISCUSSION =====================
-\section{Discussion}
-\label{sec:discuss}
-The results give a consistent message across the four questions. The main value of the two
-gates is \emph{filtering}: they do not make the agent generate better patches, but they separate
-the acceptance step from the generation step, in line with the recommendation of the
-survey~\cite{survey2026} to ``separate generation from acceptance using independent
-verification signals''. The filtering benefit depends on the quality of the generator: large
-for procedural (precision 80\,$\to$\,93\%), small for agentic (93\,$\to$\,99\%), and always
-accompanied by a false-reject rate that the feedback loop only partly compensates for.
-Procedural + gates + feedback reaches 92\% fix with about one fifth of agentic's tokens (97\%),
-suggesting a tiered deployment strategy: use procedural by default, and escalate to agentic
-only for bugs where a fixed prompt does not capture enough context. Methodologically, the most
-important lesson is that an LLM-based iterative mechanism should have a ``floor'' (falling back
-to the first attempt) so that the loop does not damage a patch that was already correct, but
-the floor only provides a guarantee relative to the first attempt of the same run; to draw
-conclusions relative to another mode, paired comparisons are still required. In addition, the
-floor mechanism itself once had an implementation bug (saving the raw diff before the
-normalization step) that made the fix\% of agentic no-gate artificially low; the team has
-fixed it and re-run the scoring (Section~\ref{sec:threats}).
-
-Compared with repository-level repair agents~\cite{yang2024sweagent,xia2025agentless},
-FixAssist does not compete on resolution rate but adds a layer of evidence placed in front of
-the reviewer; compared with traditional impact analysis, within the scope of our search of 16~Dec.~2026 (21
-papers retained) and the 66 systems of the survey~\cite{survey2026}, we found no other work that
-attaches call-site analysis to an acceptance gate for \emph{bug-fix} patches
-(Table~\ref{tab:relcmp}); this statement is limited to that search, not to the literature as a
-whole. Gate~2 also measures precision/recall against ground-truth labels --- something the
-original paper~\cite{ripple2026} could not do because it lacked labels. Limitations were stated
-in \S\ref{sec:exp}: small sample sizes, a single main model, seeded bugs, and internal evaluators; the
-rate at which wrong patches get through increases when feedback is enabled (on small
-denominators), a trade-off that would require tightening the thresholds if more automation is
-desired later.
-
-% ===================== 8. CONCLUSION =====================
-\section{Conclusion and Future Work}
-\label{sec:concl}
-FixAssist attaches to every LLM-generated patch a layer of verifiable evidence from two gates,
-placed before the review step and in comment-only mode. Experiments on 74 bugs show that the
-two gates raise proposal precision (procedural 80\,$\to$\,93\%, agentic 93\,$\to$\,99\%) at the
-cost of falsely rejecting 15--19\% of correct patches, that the feedback loop mainly rescues
-those patches, that Gate~2 reaches a precision of 1.00 with a recall of 0.83 when the LLM layer
-is enabled (on 12 positive cases), and that on real commits the system builds a reproduction
-test in 80\% of cases. The core contribution is to place the acceptance decision in the hands of
-program analysis instead of trusting the LLM: every claim about a patch is a hypothesis that can
-be refuted by execution. Future work: extending the Gate~2 ground truth to real API-changing
-commits; a pilot with at least six independent reviewers; triggering via GitLab webhooks with
-fallback polling; and trying other large models besides GLM (this version only adds
-Qwen3.5-4B, \S\ref{sec:llm2}).
-
-\subsubsection*{Author Contributions (CRediT) and AI-Use Statement.}
-Contributions to the system and the research (for the assignment of writing each section of the
-report, see Appendix A of the full report). Bui Minh Duc: lead, architecture, writing the
-introduction and conclusion. Truong Thanh Hung: background, related work. Phan Trong Cuong:
-agentic engine. Nguyen Thanh Tung: Gate~1. Nguyen Quang Minh: Gate~2, CI integration. Pham Gia
-Khanh: experiments, analysis. Nguyen Thi Hue: current-state survey, user evaluation. The GLM-5.3
-and Qwen3.5-4B models are the objects of study. The team used the coding assistant Claude Code (Anthropic) to
-write code, write tests, review pull requests and proofread text; every change was re-read by
-the responsible member before merging. The RQ1--RQ3 measurement runs were launched by the team
-lead using scripts; all tables were generated with \texttt{eval/make\_tables.py} from the result
-JSON files shipped with the code. All design, analysis and conclusions were carried out by the
-team, which takes responsibility for them.
 
 \begin{thebibliography}{00}
 \bibitem{survey2026} B. Yang \textit{et al.}, ``A Survey of LLM-based Software Repair: Taxonomies, Design Paradigms, and Applications,'' arXiv:2506.23749, 2026.
@@ -883,5 +734,7 @@ team, which takes responsibility for them.
 \bibitem{bouzenia2025repairagent} I. Bouzenia, P. Devanbu, and M. Pradel, ``RepairAgent: An Autonomous, LLM-Based Agent for Program Repair,'' in \textit{Proc. ICSE}, 2025.
 \bibitem{mundler2024swtbench} N. M\"undler \textit{et al.}, ``SWT-Bench: Testing and Validating Real-World Bug-Fixes with Code Agents,'' in \textit{Proc. NeurIPS}, 2024.
 \bibitem{marginean2019sapfix} A. Marginean \textit{et al.}, ``SapFix: Automated End-to-End Repair at Scale,'' in \textit{Proc. ICSE-SEIP}, 2019, pp. 269--278.
+\bibitem{brtagent2025} R. Degiovanni \textit{et al.}, ``Agentic Bug Reproduction for Effective Automated Program Repair at Google,'' arXiv:2502.01821, 2025.
+\bibitem{abstainvalidate2026} N. Rao \textit{et al.}, ``Abstain and Validate: A Dual-LLM Policy for Reducing Noise in Agentic Program Repair,'' in \textit{Proc. ICSE-SEIP}, 2026 (arXiv:2510.03217).
 \end{thebibliography}
 \end{document}

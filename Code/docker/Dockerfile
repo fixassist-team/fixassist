@@ -14,8 +14,9 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY fixassist ./fixassist
 COPY prompts ./prompts
-COPY tools ./tools
-RUN pip install --no-cache-dir -e ".[agentic,ci]"
+COPY scripts ./scripts
+COPY tests ./tests
+RUN pip install --no-cache-dir -e ".[agentic,ci,dev]"
 
 COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 RUN chmod +x /app/docker/entrypoint.sh

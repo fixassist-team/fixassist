@@ -4,7 +4,7 @@
 - Mỗi bug: bug.json (B,G,files) + test_g.py (bake literal các testcase mà bản CORRECT pass và bản BUGGY fail).
 Chỉ nhận bug thực sự discriminating (buggy fail >=1 case, correct pass các case giữ lại).
 Chạy:  git clone https://github.com/jkoppel/QuixBugs <src>
-       .venv/bin/python -I tools/build_quixbugs.py <src>   (mặc định <src> = sandbox/quixbugs_src)
+       .venv/bin/python -I scripts/build_quixbugs.py <src>   (mặc định <src> = sandbox/quixbugs_src)
 """
 import json, subprocess, sys, types, copy, re, textwrap, signal
 from pathlib import Path

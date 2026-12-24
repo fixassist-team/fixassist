@@ -1,7 +1,7 @@
 # Nhật ký tìm kiếm tài liệu (Chương 1, mục "Công trình liên quan và khoảng trống")
 
 - **Ngày chạy:** 16/12/2026 (giờ UTC của từng yêu cầu: 07:22–07:27, ghi trong `search_log_2026-12-16.json`).
-- **Công cụ:** `tools/search_log.py` (chỉ dùng thư viện chuẩn Python). Chạy lại: `python3 tools/search_log.py`.
+- **Công cụ:** `scripts/search_log.py` (chỉ dùng thư viện chuẩn Python). Chạy lại: `python3 scripts/search_log.py`.
 - **Phản hồi gốc:** `raw/` (JSON của Semantic Scholar và Crossref, XML Atom của arXiv). Log màn hình: `run_2026-12-16.txt`.
 - **User-Agent:** `lit-search-log/1.0 (python-urllib)`. Không gửi API key hay thông tin cá nhân nào.
 

@@ -5,7 +5,7 @@ import html as html_lib, re
 from pathlib import Path
 from ..schema import BugResult, Gate2Result
 from .commits import FixCommit
-from .explain import fields_of, pass_counts
+from .explain import fieapp_of, pass_counts
 from .report import ICON
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "prompts" / "mail_v1.md.j2"     # owner #2
@@ -67,7 +67,7 @@ def context(mr: dict, g2: Gate2Result | None, items: list[Item], report_md: str,
         passed, total = pass_counts(r)
         commits.append({"key": key, "icon": VERDICT_ICON[key], "verdict": VERDICT_WORD[key], "subject": c.subject,
                         "sha": c.sha[:8], "passed": passed, "total": total,
-                        "test_code": r.patch.test_code if r.patch else "", **fields_of(r)})
+                        "test_code": r.patch.test_code if r.patch else "", **fieapp_of(r)})
     imp = impact(g2)
     short, sentence = headline(commits, imp)
     return {"mr": {"iid": mr["iid"], "title": mr.get("title", ""), "url": mr.get("web_url", ""),
@@ -132,6 +132,6 @@ def build_fix(issue: dict, mr: dict | None, branch: str, r: BugResult, key: str,
            "mr": {"iid": mr["iid"], "url": mr.get("web_url", ""), "branch": branch} if mr else None,
            "greeting": "", "headline": short, "headline_sentence": sentence, "icon": VERDICT_ICON[key], "key": key,
            "verdict": VERDICT_WORD[key], "passed": passed, "total": total, "files": files, "impact": imp,
-           **fields_of(r)}
+           **fieapp_of(r)}
     md = render_markdown(ctx, FIX_TEMPLATE)
     return md, to_html(md)

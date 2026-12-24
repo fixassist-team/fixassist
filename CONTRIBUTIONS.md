@@ -14,7 +14,7 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
 | **Phan Trọng Cường** — 20252639M | Engine agentic (fixer + validator, vòng phản hồi) | `fixassist/agentic/` |
 | **Nguyễn Thanh Tùng** — 20252769M | Cổng 1 (bằng chứng kiểm thử BSG, worktree B/S/G) | `fixassist/gate1_bsg/`, `harness/` |
 | **Nguyễn Quang Minh** — 20252782M | Cổng 2 (phân tích tác động) và tích hợp CI (comment MR, replay, shadow, intake) | `fixassist/gate2_impact/`, `fixassist/ci/` |
-| **Phạm Gia Khánh** — 20252636M | Thực nghiệm và phân tích (benchmark, đo lường, thống kê) | `eval/`, `tools/`, `benchmark_proxy/` |
+| **Phạm Gia Khánh** — 20252636M | Thực nghiệm và phân tích (benchmark, đo lường, thống kê) | `eval/`, `scripts/`, `benchmark_proxy/` |
 | **Nguyễn Thị Huê** — 20252584M | Khảo sát hiện trạng (as-is/to-be) và đánh giá người dùng (pilot) | `docs/` (BPMN, as-is/to-be), `pilot/` |
 
 ## 2. Phân công viết báo cáo tiểu luận
@@ -26,8 +26,8 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
 | Phan Trọng Cường | 2.7 (feedback, engine procedural, so sánh) |
 | Nguyễn Thanh Tùng | 1.3; 2.6 (Cổng 2 — phân tích tác động) |
 | Nguyễn Quang Minh | 1.4, 1.5; 3.1, 3.2 (benchmark, đo lường) |
-| Phạm Gia Khánh | 1.1, 1.2 (tổng quan, 3 bài báo nền, RQ) |
-| Nguyễn Thị Huê | 2.1, 2.2 (as-is/to-be); 3.3 (pilot GreenNode) |
+| Phạm Gia Khánh | 1.1 (tổng quan, 3 bài báo nền, RQ) |
+| Nguyễn Thị Huê | 2.1, 2.2 (as-is/to-be); 3.5.2 (pilot GreenNode) |
 
 ## 3. Truy vết đóng góp
 
@@ -37,3 +37,6 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
   nào) — đây là góc nhìn định tuyến mã, nhất quán với bảng CRediT ở Mục 1.
 - Khai báo sử dụng công cụ AI (bao gồm trợ lý lập trình Claude Code) ở `AI_USAGE.md`. Mỗi thành viên nắm
   vững, giải thích được và chịu trách nhiệm về phần việc của mình, kể cả phần xây dựng với hỗ trợ của AI.
+- **Lịch sử commit/PR** đầy đủ nằm ở **kho phát triển cũ** (đã chuyển riêng tư và cấp quyền cho giảng viên
+  đối chiếu); kho nộp công khai là bản không kèm lịch sử nên không tra được SHA. Mỗi thành viên xác nhận
+  phần của mình kèm vài commit/PR tiêu biểu trong kho cũ (đang hoàn tất ký xác nhận từng người).

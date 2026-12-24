@@ -47,7 +47,7 @@ def test_mock_client_has_no_merge():
                    if not m.startswith("_"))
 
 
-def test_real_client_requires_token_and_builds_url(monkeypatch):
+def test_real_client_requires_token_and_buiapp_url(monkeypatch):
     monkeypatch.delenv("GITLAB_TOKEN", raising=False)
     with pytest.raises(RuntimeError, match="GITLAB_TOKEN"):
         GitLabClient("https://gitlab.example.com")

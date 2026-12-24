@@ -1,7 +1,7 @@
 # results_v3 — chạy lại toàn bộ ma trận agentic bằng mã đã sửa (16/12/2026)
 
 - Đánh giá lần 2, ý 1: sau khi sửa lỗi chấm sàn diff thô (commit 49ab55a), nhóm chạy lại 74 lỗi × 4 chế độ × 2 lượt = 592 lượt mới, gọi LLM lại từ đầu (`z-ai/glm-5.3`, `max_attempts = 3`).
-- Driver: `tools/rerun_matrix.py` (mỗi ô một tiến trình `run.py --seeds 1 --seed-offset s`). Mỗi tệp `<bug>/agentic_<mode>_s<s>.json` là một lượt.
+- Driver: `scripts/rerun_matrix.py` (mỗi ô một tiến trình `run.py --seeds 1 --seed-offset s`). Mỗi tệp `<bug>/agentic_<mode>_s<s>.json` là một lượt.
 - Ở đây có 60 lỗi công khai (mini-claim, QuixBugs, BugsInPy = 480 lượt); 14 lỗi GreenNode (112 lượt) giữ nội bộ, chỉ công bố số tổng hợp bên dưới.
 - Tái tạo bảng công khai: `python eval/make_tables.py results_v3 --engine agentic` → `tables_public.md`.
 - `gate2_eval_glm_20261216.*`: chạy lại đánh giá Cổng 2 (42 ca) cùng ngày.

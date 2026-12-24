@@ -2,7 +2,7 @@
 
 - Đánh giá lần 2, mục "Thêm một LLM thứ hai": chạy lại cùng ma trận trên 74 lỗi với mô hình mở `Qwen3.5-4B` (bản gốc), phục vụ cục bộ bằng vLLM 0.25.1, tắt chế độ suy nghĩ (thinking), tool parser `qwen3_coder`, `temperature = 0.2`, `max_tokens = 8192`, `max_attempts = 3`, context 64k (12 ô chạy lại với context 128k sau lỗi timeout/vượt context: 8 agentic + 4 procedural, đều là `bip_youtube-dl_11`). Mã, prompt, hai cổng và cách chấm giữ nguyên như `results_v3`.
 - Agentic: 74 lỗi × 4 chế độ × 2 lượt = 592 lượt. Procedural: 74 lỗi × 4 chế độ × 1 lượt = 296 lượt.
-- Driver: `tools/rerun_matrix.py` (mỗi ô một tiến trình `run.py`). Mỗi tệp `<bug>/<engine>_<mode>_s<s>.json` là một lượt; `.md` là bình luận MR tương ứng.
+- Driver: `scripts/rerun_matrix.py` (mỗi ô một tiến trình `run.py`). Mỗi tệp `<bug>/<engine>_<mode>_s<s>.json` là một lượt; `.md` là bình luận MR tương ứng.
 - Ở đây có 60 lỗi công khai (mini-claim, QuixBugs, BugsInPy: 480 lượt agentic + 240 lượt procedural). 14 lỗi GreenNode (112 + 56 lượt) chứa diff trên mã nội bộ nên giữ ngoài repo, chỉ công bố số tổng hợp (các dòng GreenNode và các dòng gộp trong `tables_agentic.md`, `tables_procedural.md`). Không đưa `_logs/`, `_smoke/`, `_drivers/` (log chạy và log driver, không cần để tái tạo bảng; `_smoke/` và `_drivers/` có lẫn log của các ô GreenNode), như cách `results_v3` bỏ `_logs/` và `driver_*.txt`.
 - Config (`configs/*_qwen35.yaml`) không commit, theo quy ước của thư mục `configs/`; endpoint là `http://localhost:8041/v1`, model `qwen35-4b`.
 

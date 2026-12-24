@@ -1,7 +1,11 @@
 # Đối chiếu xử lý nhận xét của giảng viên — REVIEW_RESPONSE
 
 Mỗi nhận xét của giảng viên (đánh giá lần 1 ngày 07/12 và lần 2 ngày 15/12) được ghi thành một dòng:
-nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham chiếu nhánh `main` của kho này.
+nội dung đã xử lý, minh chứng/commit, trạng thái.
+
+> **Lưu ý về mã commit.** Các mã commit (SHA) dưới đây thuộc **kho cũ** (kho phát triển có đầy đủ lịch sử,
+> được chuyển sang riêng tư và cấp quyền cho thầy đối chiếu đóng góp). Kho nộp công khai là bản **không kèm
+> lịch sử** đã loại bỏ thông tin nội bộ (tên máy chủ, tên kho, email), nên không tra được các SHA này.
 
 ## A. Đánh giá lần 2 — ba vấn đề lớn (P0)
 
@@ -9,7 +13,7 @@ nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham ch
 |---|---|---|---|
 | Lỗi chấm ở engine agentic: `floor_patch` lưu diff thô của LLM, revert về nó → `git apply` không `--recount` fail → tính "không sửa", làm fix% no-gate thấp giả tạo | Lưu sàn **sau** precheck (diff đã chuẩn hoá), đồng bộ với engine procedural; nhánh agentic gate+resample cũng revert về lượt đầu; bỏ claim sai trong comment; thêm 2 test hồi quy dựng lại đúng hiện tượng | `fixassist/agentic/graph.py`, `run.py`, `tests/test_graph.py::test_no_gate_floor_is_prechecked_diff` · commit `49ab55a` | **Đã xử lý** |
 | Phải chạy lại agentic (no-gate/gate/feedback, 74 lỗi, 2 lượt) và cập nhật mọi bảng + tóm tắt | Chấm lại trên cùng các lượt (`eval/rescore_floor.py`, không gọi LLM) và chạy lại 592 lượt bằng mã đã sửa; bảng cũ vs mới (`tab:oldnew`, `tab:rerun`); rút lại câu "25–74%→95–100%" và các kiểm định không còn đúng; cột từ chối sai nay đo được 10–15% | `results_v2_rescored/`, `results_v3/`; `Report/src/chapters/ch3_thucnghiem.tex` §threats · commit `e155a13`, `2895094`, `b5951d9` | **Đã xử lý** |
-| Kết quả pilot có ba phiên bản (tuần 4, tuần 5, báo cáo), không phiếu/log; khai báo "mọi số đo thật" không kiểm được | Giải trình: tuần 4/tuần 5 là **pilot mô phỏng** (người rà soát là LLM, nguồn số slide); báo cáo là pilot **3 người thật**, trình bày kèm giới hạn và xếp là kết quả **thăm dò**; dữ liệu mô phỏng công khai; khung phiếu người thật trong `pilot/human/` | `pilot/llm_reviewer_sim/`, `pilot/human/`; `Report/src` §3.4; `Paper/main.tex` · commit `8344ed4`, `2735df9` | **Đã xử lý (pilot vẫn là thăm dò)** |
+| Kết quả pilot có ba phiên bản (tuần 4, tuần 5, báo cáo), không phiếu/log; khai báo "mọi số đo thật" không kiểm được | Giải trình thống nhất với báo cáo §3.5.2: slide tuần 4 là **số dự kiến** cho buổi trình bày (đã rút lại, không phải số đo); slide tuần 5 là **pilot mô phỏng** (người rà soát là LLM); báo cáo là pilot **3 người thật** ở mức **thăm dò**; hồ sơ từng quyết định không còn lưu (`pilot/human/decisions.csv` chỉ còn dòng tiêu đề), nên số pilot chỉ mang tính minh hoạ; dữ liệu mô phỏng công khai | `pilot/llm_reviewer_sim/`, `pilot/human/`; `Report/src` §3.5.2; `Paper/main.tex` · commit `8344ed4`, `2735df9` | **Đã xử lý (pilot là thăm dò)** |
 
 ## B. Đánh giá lần 2 — các điểm khác (P0/P1)
 
@@ -21,8 +25,8 @@ nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham ch
 | Cổng 2 recall 10/12 cần báo khoảng tin cậy; ca "cám dỗ" thiết kế khi đã biết luật | Báo Wilson 95% [55%; 95%] (luật [32%; 81%]); nêu rõ giới hạn tập ground truth tự dựng | `Report/src/chapters/ch3_thucnghiem.tex` §Cổng 2 | **Đã xử lý** |
 | Dữ liệu chương 1 (44 lỗi, toy) khác chương 3 (74 lỗi); ghi mô hình Bảng 3.16; xoá ghi chú sót phụ lục A | Thống nhất theo bộ 74 lỗi; Bảng Cổng 2 ghi mô hình `z-ai/glm-5.3` và ngày chạy; không còn ghi chú nội bộ trong Report/src | `Report/src` (ch1, ch3, phụ lục) · commit `45d858f` | **Đã xử lý** |
 | "Hạt giống" thực ra là lượt lặp (không truyền seed, nhiệt độ 0,2 cố định) | Đổi thuật ngữ thành "lượt lặp" và giải thích | `Report/src/chapters/ch3_thucnghiem.tex` | **Đã xử lý** |
-| Đưa JSON kết quả công khai + script dựng QuixBugs + mở kho mini-claim | Kho mini-claim công khai; bộ QuixBugs (`benchmark_proxy/bugs/qb_*`) và `tools/build_quixbugs.py` trong repo; bảng tái lập trong README và `REPRODUCE.md` | `benchmark_proxy/bugs/qb_*`, `tools/build_quixbugs.py`, `README.md` · commit `5b0deab`, `5880548` | **Đã xử lý** |
-| Số liệu hiện trạng là ước lượng, không nguồn | Đếm thật từ lịch sử git bằng script | `docs/asis_gitstats.{md,csv}`, `tools/asis_gitstats.py` | **Đã xử lý (phần đếm được từ git)** |
+| Đưa JSON kết quả công khai + script dựng QuixBugs + mở kho mini-claim | Kho mini-claim công khai; bộ QuixBugs (`benchmark_proxy/bugs/qb_*`) và `scripts/build_quixbugs.py` trong repo; bảng tái lập trong README và `REPRODUCE.md` | `benchmark_proxy/bugs/qb_*`, `scripts/build_quixbugs.py`, `README.md` · commit `5b0deab`, `5880548` | **Đã xử lý** |
+| Số liệu hiện trạng là ước lượng, không nguồn | Đếm thật từ lịch sử git bằng script | `docs/asis_gitstats.{md,csv}`, `scripts/asis_gitstats.py` | **Đã xử lý (phần đếm được từ git)** |
 | Thiếu nhật ký tìm tài liệu | Thêm nhật ký tìm (Semantic Scholar/arXiv/Crossref, ngày, số kết quả) + Bảng trong chương 1 | `docs/search_log/`, `Report/src` ch1 · commit `608a709` | **Đã xử lý** |
 | Bản thảo thiếu bảng so sánh với công trình gần; vài mảng không trích dẫn | Thêm bảng so sánh năm công trình gần; bổ sung trích dẫn các mảng | `Report/src`, `Paper/main.tex` · commit `99b6f3b` | **Đã xử lý** |
 | issue_text BugsInPy nêu tên hàm | Nêu thẳng trong phần đe doạ hợp lệ (threats) rằng mô tả có nêu tên hàm → fix% có thể lạc quan | `Report/src/chapters/ch3_thucnghiem.tex` §threats | **Đã xử lý (ghi vào threats)** |
@@ -41,7 +45,7 @@ nội dung đã xử lý, minh chứng/commit, trạng thái. Commit SHA tham ch
 | Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Chưa thực hiện; khảo sát hiện dựa trên biên bản nội bộ | §hiện trạng | **Đang thu xếp** |
 | Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Khung phân tích sẵn trong `pilot/human/`; chưa có số | `pilot/human/` | **Chưa làm (P2)** |
 | Chạy shadow liên tục một tuần, ghi số MR/kết luận/phản hồi | Ghi ở hướng phát triển | §kết luận | **Hướng phát triển (P2)** |
-| Replay/shadow bảng ẩn danh từng lỗi GreenNode | Bảng ẩn danh đã có | `results_greennode/*_anon.csv`, `tools/anon_greennode.py` | **Đã xử lý (dạng ẩn danh)** |
+| Replay/shadow bảng ẩn danh từng lỗi GreenNode | Bảng ẩn danh đã có | `results_greennode/*_anon.csv`, `scripts/anon_greennode.py` | **Đã xử lý (dạng ẩn danh)** |
 
 ## D. Hai dòng bắt buộc theo mẫu thầy
 

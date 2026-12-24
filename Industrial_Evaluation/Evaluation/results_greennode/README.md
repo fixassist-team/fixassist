@@ -1,4 +1,4 @@
-# GreenNode — bảng ẩn danh (sinh bằng tools/anon_greennode.py)
+# GreenNode — bảng ẩn danh (sinh bằng scripts/anon_greennode.py)
 
 Không chứa mã, message commit, tên tệp hay id commit nội bộ; id R/S/G là mã ẩn danh theo thứ tự.
 

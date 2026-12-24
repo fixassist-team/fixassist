@@ -93,20 +93,35 @@ Công cụ đã hoạt động đúng khi tệp JSON có `proposed=true` **và**
 
 ### Kịch bản B — trường hợp biên (bản vá đổi chữ ký, Cổng 2 cảnh báo)
 ```bash
-python -m fixassist.ci.gate_mr --repo benchmark_repos/toy-claim --base <B> --head <G>
+# Cổng 2 trên tập ground truth mini-claim (gồm các ca đổi chữ ký); chạy được, không cần khóa LLM
+git clone https://github.com/fixassist-team/mini-claim benchmark_repos/mini-claim   # nếu chưa có
+python eval/gate2_eval.py --repo benchmark_repos/mini-claim --out results/gate2_eval.md
 ```
-Khi bản vá đổi chữ ký hàm mà nơi gọi còn phụ thuộc, báo cáo Cổng 2 trả nhãn `HIGH` kèm mục
-"Caller cần rà/sửa" (`file:line`). Đây là trường hợp biên công cụ *vẫn* xử lý: không chặn merge, chỉ
-bình luận cảnh báo để người rà soát quyết định.
+Tập này có những bản vá **đổi chữ ký hàm** mà nơi gọi còn phụ thuộc — ví dụ thêm một tham số **bắt buộc**
+vào `round_vnd(...)`, hoặc đổi thứ tự tham số của `is_within_coverage(...)`. Với các ca đó Cổng 2 trả nhãn
+`HIGH` kèm danh sách "Caller cần rà/sửa" (`file:line`); ca chỉ thêm tham số **có default** trả `REVIEW`;
+ca sửa thân hàm trả `LOW`. Mở `results/gate2_eval.md` để đối chiếu nhãn dự đoán với nhãn đúng từng ca.
+Cổng 2 **không chặn merge**, chỉ cảnh báo để người rà soát quyết định.
 
 ### Kịch bản C — trường hợp công cụ KHÔNG đưa ra kết luận (thiếu bằng chứng)
 ```bash
-# issue mô tả mơ hồ, không tái hiện được lỗi → Cổng 1 không có bằng chứng
+# issue thiếu thông tin tái hiện (chỉ nêu triệu chứng, không có input/kết quả mong đợi)
+# → Cổng 1 không dựng được kiểm thử FAIL@B/PASS@S
 python run.py --config configs/proxy.yaml --bug toy_003 --engine agentic --mode gate -v
 ```
 Khi không dựng được test phân biệt lỗi (repro không FAIL@B, hoặc bản vá không PASS@S), công cụ
 **không đề xuất** (`proposed=false`) và không tạo MR — đúng thiết kế "thà không đề xuất còn hơn đề xuất sai".
-Với chế độ xử lý Issue/MR thật, công cụ gửi thư nêu rõ cần bổ sung thông tin gì.
+Với chế độ xử lý Issue/MR thật, công cụ gửi thư nêu rõ cần bổ sung thông tin gì. (Nếu mô tả của `toy_003`
+vẫn đủ để mô hình dựng được bằng chứng thì công cụ sẽ đề xuất; để thấy đúng nhánh "thiếu bằng chứng", bỏ
+bớt phần input/kết quả mong đợi trong `issue_text` của bug rồi chạy lại.)
+
+### Trình diễn không cần khóa LLM (phát lại một lượt đã lưu)
+```bash
+# in lại luồng quyết định của một lượt đã chạy (Cổng 1/Cổng 2, proposed, fixed, diff) — không gọi LLM
+python run.py --replay ../Experiments/raw_results/results_v3/bip_youtube-dl_1/agentic_gate_s0.json
+```
+Dùng khi máy chấm chưa cấu hình khóa LLM: công cụ đọc tệp JSON kết quả đã lưu và in lại toàn bộ luồng.
+Nếu chạy thật mà **thiếu khóa**, công cụ báo một dòng lỗi gọn kèm gợi ý (không đổ traceback).
 
 ## 6. Tiêu chí xác định công cụ đã hoạt động đúng
 

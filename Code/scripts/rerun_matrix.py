@@ -1,5 +1,5 @@
 # Chạy lại ma trận (lỗi × chế độ × lượt) song song, mỗi ô một tiến trình run.py; bỏ qua ô đã có kết quả, thử lại 1 lần nếu lỗi.
-# Dùng: python tools/rerun_matrix.py --config configs/mini_claim_glm_v3.yaml --prefix mc_ --engine agentic \
+# Dùng: python scripts/rerun_matrix.py --config configs/mini_claim_glm_v3.yaml --prefix mc_ --engine agentic \
 #           --modes no-gate,gate,gate+feedback --seeds 2 --workers 8
 import argparse, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
