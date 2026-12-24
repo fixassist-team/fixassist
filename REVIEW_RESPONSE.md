@@ -3,9 +3,10 @@
 Mỗi nhận xét của giảng viên (đánh giá lần 1 ngày 07/12 và lần 2 ngày 15/12) được ghi thành một dòng:
 nội dung đã xử lý, minh chứng/commit, trạng thái.
 
-> **Lưu ý về mã commit.** Các mã commit (SHA) dưới đây thuộc **kho cũ** (kho phát triển có đầy đủ lịch sử,
-> được chuyển sang riêng tư và cấp quyền cho thầy đối chiếu đóng góp). Kho nộp công khai là bản **không kèm
-> lịch sử** đã loại bỏ thông tin nội bộ (tên máy chủ, tên kho, email), nên không tra được các SHA này.
+> **Lưu ý về mã commit.** Kho nộp công khai này **đã kèm đầy đủ lịch sử commit**, được viết lại để gỡ thông
+> tin nội bộ (tên máy chủ, tên kho, email công ty, tên dự án nội bộ); nội dung mã và đóng góp giữ nguyên.
+> Việc viết lại **đổi mã SHA**, nên các SHA trích dưới đây (thuộc lịch sử trước khi scrub) có thể không khớp
+> hash hiện tại — hãy tra theo **thông điệp commit** (`git log --grep=...`) hoặc tác giả (`git log --author=...`).
 
 ## A. Đánh giá lần 2 — ba vấn đề lớn (P0)
 

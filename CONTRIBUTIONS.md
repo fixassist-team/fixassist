@@ -37,6 +37,10 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
   nào) — đây là góc nhìn định tuyến mã, nhất quán với bảng CRediT ở Mục 1.
 - Khai báo sử dụng công cụ AI (bao gồm trợ lý lập trình Claude Code) ở `AI_USAGE.md`. Mỗi thành viên nắm
   vững, giải thích được và chịu trách nhiệm về phần việc của mình, kể cả phần xây dựng với hỗ trợ của AI.
-- **Lịch sử commit/PR** đầy đủ nằm ở **kho phát triển cũ** (đã chuyển riêng tư và cấp quyền cho giảng viên
-  đối chiếu); kho nộp công khai là bản không kèm lịch sử nên không tra được SHA. Mỗi thành viên xác nhận
-  phần của mình kèm vài commit/PR tiêu biểu trong kho cũ (đang hoàn tất ký xác nhận từng người).
+- **Lịch sử commit/PR** đi kèm ngay trong kho nộp công khai này. Lịch sử đã được **viết lại để gỡ thông
+  tin nội bộ của doanh nghiệp** (tên máy chủ, tài khoản, email công ty, tên dự án nội bộ) — nội dung mã và
+  phần đóng góp giữ nguyên, danh tính mỗi thành viên đã hợp nhất về một tài khoản. Đối chiếu bằng
+  `git log --author=...`, `git shortlog -sne` và nội dung/nhãn các PR. Khi đối chiếu *số lượng* commit, lưu
+  ý: (i) nhiều nhánh tính năng được gộp (squash/merge) nên số commit trên `main` không phản ánh trực tiếp
+  khối lượng; (ii) việc viết lại lịch sử đổi mã SHA nhưng giữ nguyên thông điệp commit và tác giả. Bảng phân
+  công Mục 1–2 và các PR là căn cứ chính thức; mỗi thành viên đang hoàn tất ký xác nhận phần của mình.
