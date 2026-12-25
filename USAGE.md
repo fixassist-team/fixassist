@@ -30,11 +30,12 @@ URL GitLab + số MR/Issue (xem Mục 6–7 của `README.md`).
 ## 2. Dữ liệu mẫu có thể dùng ngay
 
 ```bash
-python benchmark_proxy/toy/make_toy.py      # tạo repo đồ chơi toy-claim + 3 bug: toy_001..003
+python benchmark_proxy/toy/make_toy.py      # tạo repo đồ chơi toy-claim + 4 bug: toy_001..004
 ```
 
-Ba bug đồ chơi mô phỏng lỗi thật (ví dụ `parse_money('1.234.567')` đọc sai dấu phân tách hàng nghìn),
-có đủ `bug.json` và `test_g.py`, chạy hoàn toàn cục bộ.
+Các bug đồ chơi mô phỏng lỗi thật (ví dụ `parse_money('1.234.567')` đọc sai dấu phân tách hàng nghìn),
+có đủ `bug.json` và `test_g.py`, chạy hoàn toàn cục bộ. `toy_001`–`toy_003` có mô tả đủ thông tin;
+`toy_004` cố ý có mô tả thiếu thông tin để minh hoạ nhánh "không kết luận" (Kịch bản C).
 
 ## 3. Lệnh chạy cụ thể
 
@@ -105,15 +106,21 @@ Cổng 2 **không chặn merge**, chỉ cảnh báo để người rà soát quy
 
 ### Kịch bản C — trường hợp công cụ KHÔNG đưa ra kết luận (thiếu bằng chứng)
 ```bash
-# issue thiếu thông tin tái hiện (chỉ nêu triệu chứng, không có input/kết quả mong đợi)
-# → Cổng 1 không dựng được kiểm thử FAIL@B/PASS@S
-python run.py --config configs/proxy.yaml --bug toy_003 --engine agentic --mode gate -v
+# toy_004: mô tả chỉ nêu triệu chứng, không có input, giá trị mong đợi hay tên hàm:
+#   "Khách hàng phản ánh số tiền phải tự trả trên vài hoá đơn gần đây có vẻ không đúng. Chưa rõ hoá đơn nào."
+python run.py --config configs/proxy.yaml --bug toy_004 --engine agentic --mode gate -v
 ```
-Khi không dựng được test phân biệt lỗi (repro không FAIL@B, hoặc bản vá không PASS@S), công cụ
-**không đề xuất** (`proposed=false`) và không tạo MR — đúng thiết kế "thà không đề xuất còn hơn đề xuất sai".
-Với chế độ xử lý Issue/MR thật, công cụ gửi thư nêu rõ cần bổ sung thông tin gì. (Nếu mô tả của `toy_003`
-vẫn đủ để mô hình dựng được bằng chứng thì công cụ sẽ đề xuất; để thấy đúng nhánh "thiếu bằng chứng", bỏ
-bớt phần input/kết quả mong đợi trong `issue_text` của bug rồi chạy lại.)
+Lỗi của `toy_004` nằm ở một **quy tắc nghiệp vụ** mà mã nguồn không thể hiện: tỉ lệ đồng chi trả
+`COPAY_RATE = 0.2` lẽ ra phải là `0.3` theo quy định mới. Đọc mã thì không thấy chỗ nào sai, và mô tả không
+cho biết hoá đơn nào, số tiền đúng là bao nhiêu. Validator (chỉ được chạy trên mã lỗi B) vì vậy không có căn
+cứ để viết một kiểm thử FAIL@B; fixer làm việc độc lập nên một kiểm thử đoán mò của validator chỉ PASS@S nếu
+fixer tình cờ đoán trùng. Kỳ vọng: `gate1` không có bằng chứng FAIL@B/PASS@S → **`proposed=false`**, không tạo
+MR — đúng thiết kế "thà không đề xuất còn hơn đề xuất sai". Với chế độ xử lý Issue/MR thật, công cụ gửi thư
+nêu rõ cần bổ sung thông tin gì (input tái hiện, kết quả mong đợi/thực tế).
+
+Đối chiếu: cùng lệnh với `--bug toy_001` (mô tả có input `'1.234.567'` và kết quả mong đợi `1234567`) thì
+công cụ dựng được bằng chứng và đề xuất. Nếu đã tạo repo đồ chơi từ bản cũ (chỉ có 3 bug), xoá
+`benchmark_repos/toy-claim` rồi chạy lại `python benchmark_proxy/toy/make_toy.py`.
 
 ### Trình diễn không cần khóa LLM (phát lại một lượt đã lưu)
 ```bash

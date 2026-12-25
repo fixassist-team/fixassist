@@ -194,7 +194,7 @@ Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
 |---|---|
 | Mã nguồn (Code) | [`Code/`](Code/README.md) — `fixassist/`, `run.py`, `configs/`, `tests/`, `eval/`, `scripts/`, `benchmark_proxy/`, `docker/` |
 | Báo cáo tiểu luận | `Report/` (PDF + `Report/src/` LaTeX) |
-| Bài báo khoa học | `Paper/` (tiếng Việt), `Paper/en/` (bản tiếng Anh, arXiv-ready) |
+| Bài báo khoa học | `Paper/` (tiếng Việt), `Paper/en/` (bản tiếng Anh 11 trang + `supplement.pdf` bảng chi tiết; chưa gửi arXiv trước khi giảng viên duyệt nội dung và danh sách tác giả) |
 | Slide | `Presentation/` |
 | Thực nghiệm (dữ liệu & kết quả) | [`Experiments/`](Experiments/README.md) — `raw_results/`, `figures/` |
 | Hồ sơ triển khai doanh nghiệp | [`Industrial_Evaluation/`](Industrial_Evaluation/README.md) — Survey/AS-IS/TO-BE/Pilot/Evaluation/Confirmation |

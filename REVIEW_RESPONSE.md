@@ -34,7 +34,7 @@ nội dung đã xử lý, minh chứng/commit, trạng thái.
 | Đưa Dockerfile, entrypoint.sh và nguồn LaTeX báo cáo lên repo | `docker/` và `Report/src/` đã được theo dõi trong repo | `docker/Dockerfile`, `docker/entrypoint.sh`, `Report/src/` · commit `1b8fcaf` | **Đã xử lý** |
 | Báo procedural song song agentic cho RQ1 | RQ1 trình bày cả hai engine cạnh nhau | `Report/src/chapters/ch3_thucnghiem.tex` §RQ1 | **Đã xử lý** |
 | Thêm một LLM thứ hai | Chạy mô hình thứ hai `Qwen3.5-4B` (agentic 592 + procedural 296 lượt); lặp lại giá trị lọc của cổng | `results_qwen35/`, `Report/src` §llm2 · commit `99b6f3b` | **Đã xử lý** |
-| Bản tiếng Anh cho arXiv | Soạn bản tiếng Anh | `Paper_en/` · commit `6a4c1f4` | **Đã xử lý** |
+| Bản tiếng Anh cho arXiv | Soạn bản tiếng Anh | `Paper/en/` · commit `6a4c1f4` | **Đã xử lý** |
 | Khai báo AI rút gọn so với lần 1; nói rõ ai chạy các lượt đo | Khôi phục khai báo đầy đủ (Claude Code viết mã/test/rà PR); nêu trưởng nhóm khởi chạy các lượt đo | `AI_USAGE.md`, `Report/src` phụ lục C | **Đã xử lý** |
 | CRediT (bài báo) khác phân công (phụ lục A) | Phụ lục A giải thích: một bảng là phân công **viết**, một bảng là đóng góp **mã/nghiên cứu** (CRediT); `CONTRIBUTIONS.md` trình bày nhất quán | `Report/src` phụ lục A, `CONTRIBUTIONS.md` | **Đã xử lý** |
 
@@ -44,9 +44,17 @@ nội dung đã xử lý, minh chứng/commit, trạng thái.
 |---|---|---|---|
 | Lấy chữ ký bản đề nghị xác nhận doanh nghiệp | Đã có bản ký, đóng dấu Chi nhánh VNG – Phòng IDP (xác nhận hoàn thành thử nghiệm + đồng ý công bố kết quả ẩn danh); người HD doanh nghiệp PGS.TS Nguyễn Quang Uy ký | `Industrial_Evaluation/Confirmation/Nhóm_M8_BienBanXacNhan_GreenNode_signed.pdf` | **Đã có chữ ký/đóng dấu** |
 | Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Chưa thực hiện; khảo sát hiện dựa trên biên bản nội bộ | §hiện trạng | **Đang thu xếp** |
-| Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Khung phân tích sẵn trong `pilot/human/`; chưa có số | `pilot/human/` | **Chưa làm (P2)** |
+| Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Danh sách 60 bản vá + script κ sẵn; đã soạn gói phiếu cho hai người đọc độc lập; chưa có nhãn | `Code/eval/manual_review/` | **Chưa làm (P2)** |
 | Chạy shadow liên tục một tuần, ghi số MR/kết luận/phản hồi | Ghi ở hướng phát triển | §kết luận | **Hướng phát triển (P2)** |
 | Replay/shadow bảng ẩn danh từng lỗi GreenNode | Bảng ẩn danh đã có | `results_greennode/*_anon.csv`, `scripts/anon_greennode.py` | **Đã xử lý (dạng ẩn danh)** |
+
+## C2. Góp ý lần 3 (21/12) — bài báo tiếng Anh và hướng dẫn sử dụng
+
+| Nhận xét | Nội dung đã xử lý | Minh chứng | Trạng thái |
+|---|---|---|---|
+| Bài báo tiếng Anh 18 trang, định hướng 10–12 trang | Rút còn **11 trang** (kể cả tài liệu tham khảo): gộp Background vào Related Work, rút ví dụ/phân tích lỗi/threats/discussion; bốn bảng chi tiết chuyển sang tệp bổ sung; trong bài giữ bảng **gộp** (GLM chạy lại, Qwen agentic/procedural); pilot rút còn một câu | `Paper/en/main.pdf`, `Paper/en/supplement.pdf` (Bảng S1–S4) | **Đã xử lý** |
+| Số liệu bài báo khớp báo cáo | Bảng hiện trạng tách trung vị theo tháng (0,4 / 14,4 / 66,6 giờ), bỏ câu "merge trong vòng một giờ"; thêm bootstrap theo lỗi (4,8 điểm [0,8; 9,6] và 8,7 điểm [3,1; 14,6]); ghi rõ replay lấy commit tháng 8–9 còn 0,5% tính trên tháng 9–11; thêm chi phí đợt 16/12 (247–303 giây, nguyên nhân chưa rõ) | `Paper/en/main.tex` | **Đã xử lý** |
+| USAGE kịch bản C dùng `toy_003` cho lỗi "mơ hồ" | Thêm `toy_004`: lỗi quy tắc nghiệp vụ (tỉ lệ đồng chi trả) với mô tả chỉ nêu triệu chứng, không có input/giá trị mong đợi/tên hàm; kiểm thử ẩn FAIL ở B, PASS ở G | `benchmark_proxy/toy/make_toy.py`, `benchmark_proxy/bugs/toy_004/`, `USAGE.md` | **Đã xử lý** |
 
 ## D. Hai dòng bắt buộc theo mẫu thầy
 

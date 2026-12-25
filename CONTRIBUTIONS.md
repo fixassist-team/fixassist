@@ -49,16 +49,17 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
 ### 3.1. Bảng truy vết commit/PR (sinh tự động từ lịch sử công khai, tính trên toàn bộ nhánh)
 
 Số commit dưới đây đếm bằng `git shortlog -sn --all` trên chính kho này; cột "Nhánh tính năng tiêu biểu"
-liệt kê các nhánh (≈ một PR) còn giữ commit **riêng** của thành viên (tức phần việc trước khi gộp vào `main`).
+liệt kê các nhánh (≈ một PR) còn giữ commit **riêng** của thành viên, tức commit chưa có trên `main`: phần lớn là
+phần việc trước khi PR được gộp (squash), một số là PR đã **đóng không gộp** (ghi rõ số PR trong bảng).
 
 | Thành viên | Commit (toàn nhánh) | Nhánh tính năng tiêu biểu / cách tra | Khu vực |
 |---|---|---|---|
-| **Bùi Minh Đức** | 99 | điều phối `main` (harness, đo RQ); `26-benchmark-matrix`, `5-gate1-timeout-flaky`, `docs/paper-condensed` | kiến trúc, harness |
+| **Bùi Minh Đức** | 99 | điều phối `main` (harness, đo RQ); `26-benchmark-matrix`, `5-gate1-timeout-flaky`, `docs/paper-condensed` (PR #68 đóng, không gộp) | kiến trúc, harness |
 | **Phan Trọng Cường** | 21 | đã gộp vào `main` → `git log main --author="Phan Trọng Cường"` | engine agentic |
 | **Nguyễn Quang Minh** | 9 | `6-gate2-impact-v1`, `25-gate2-caller-hints`, `7-ci-gate-mr`, `feat/gate2-llm-hybrid` | Cổng 2 + CI |
 | **Trương Thanh Hùng** | 8 | `2-design-rationale`, `3-prompt-mini-claim-spec` | lý thuyết/BSG, mini-claim |
-| **Phạm Gia Khánh** | 7 | `8-bugsinpy-import`, `9-mini-claim`, `26-benchmark-matrix`, `44-experiments-analysis` | benchmark, thực nghiệm |
-| **Nguyễn Thanh Tùng** | 5 | `14-apply-bytes-crlf`, `24-gate1-gnone-contract`, `5-gate1-timeout-flaky` | Cổng 1 (BSG) |
+| **Phạm Gia Khánh** | 7 | `8-bugsinpy-import`, `9-mini-claim`, `26-benchmark-matrix`, `44-experiments-analysis` (PR #61 đóng, không gộp) | benchmark, thực nghiệm |
+| **Nguyễn Thanh Tùng** | 5 | `14-apply-bytes-crlf`, `24-gate1-gnone-contract` (PR #29 đóng, không gộp), `5-gate1-timeout-flaky` | Cổng 1 (BSG) |
 | **Nguyễn Thị Huê** | 3 | đã gộp vào `main` → `git log main --author="Nguyễn Thị Huê"` | as-is/to-be, pilot |
 
 Cách tra nhanh cho từng thành viên:
@@ -70,7 +71,7 @@ git shortlog -sn --all
 # commit của một thành viên trên mọi nhánh
 git log --all --author="Nguyễn Quang Minh" --oneline
 
-# commit RIÊNG của một nhánh tính năng (phần việc trước khi gộp vào main)
+# commit RIÊNG của một nhánh tính năng (commit chưa có trên main)
 git log main..6-gate2-impact-v1 --oneline
 ```
 
