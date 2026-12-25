@@ -171,7 +171,7 @@ Xem [bộ tài liệu chương 3](Code/docs/README.md): BPMN as-is/to-be (draw.i
 
 **Thành viên:** Bùi Minh Đức (20242056M, nhóm trưởng) · Trương Thanh Hùng (20252784M) · Phan Trọng Cường
 (20252639M) · Nguyễn Thanh Tùng (20252769M) · Nguyễn Quang Minh (20252782M) · Phạm Gia Khánh (20252636M) ·
-Nguyễn Thị Huê (20252584M). GVHD: GS.TS Huỳnh Quyết Thắng.
+Nguyễn Thị Huê (20252584M). GVHD: PGS.TS Huỳnh Quyết Thắng.
 
 **Mục tiêu, RQ, đóng góp:** xem [Câu hỏi nghiên cứu](#câu-hỏi-nghiên-cứu-rq) ở trên và báo cáo trong `Report/`.
 **Kiến trúc & phương pháp:** sơ đồ đầu README; chi tiết trong `Report/` và `Paper/`.
