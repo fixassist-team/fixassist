@@ -43,7 +43,7 @@ nội dung đã xử lý, minh chứng/commit, trạng thái.
 | Nhận xét | Hiện trạng | Minh chứng | Trạng thái |
 |---|---|---|---|
 | Lấy chữ ký bản đề nghị xác nhận doanh nghiệp | Đã có bản ký, đóng dấu Chi nhánh VNG – Phòng IDP (xác nhận hoàn thành thử nghiệm + đồng ý công bố kết quả ẩn danh); người HD doanh nghiệp PGS.TS Nguyễn Quang Uy ký | `Industrial_Evaluation/Confirmation/Nhóm_M8_BienBanXacNhan_GreenNode_signed.pdf` | **Đã có chữ ký/đóng dấu** |
-| Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Chưa thực hiện; khảo sát hiện dựa trên biên bản nội bộ | §hiện trạng | **Đang thu xếp** |
+| Phỏng vấn ≥ 2 người ngoài nhóm M8 ở Phòng IDP | Đã phỏng vấn **2 kỹ sư ngoài nhóm M8** (P1, P2, 25/12/2026) bằng bộ tám câu, nhưng họ làm ở **một công ty phần mềm khác**, không thuộc Phòng IDP: dùng làm góc nhìn ngành (ủng hộ giải thích "kiểm thử viết tạm rồi không commit" cho chênh lệch 1/189), **không** dùng để kiểm chứng số liệu hiện trạng của GreenNode | `Industrial_Evaluation/Survey/interviews/P1.md`, `P2.md`; báo cáo §2.1 | **Một phần** (chưa có người ở Phòng IDP) |
 | Hai người đọc tay các bản vá vượt test ẩn, báo Cohen κ | Danh sách 60 bản vá + script κ sẵn; đã soạn gói phiếu cho hai người đọc độc lập; chưa có nhãn | `Code/eval/manual_review/` | **Chưa làm (P2)** |
 | Chạy shadow liên tục một tuần, ghi số MR/kết luận/phản hồi | Ghi ở hướng phát triển | §kết luận | **Hướng phát triển (P2)** |
 | Replay/shadow bảng ẩn danh từng lỗi GreenNode | Bảng ẩn danh đã có | `results_greennode/*_anon.csv`, `scripts/anon_greennode.py` | **Đã xử lý (dạng ẩn danh)** |

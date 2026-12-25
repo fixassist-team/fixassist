@@ -1,7 +1,8 @@
 # Bộ câu hỏi phỏng vấn hiện trạng (người ngoài nhóm M8)
 
 Mục tiêu (đánh giá lần 2, tiêu chí 2): phỏng vấn ít nhất **hai người ngoài nhóm M8** ở Phòng IDP để khảo sát hiện trạng không còn là tự báo cáo.
-Mỗi buổi 15–20 phút, ghi biên bản theo mẫu ở cuối tệp, lưu tại `docs/interviews/<mã người>.md` (ẩn danh: P1, P2…; chỉ ghi vai trò).
+Mỗi buổi 15–20 phút, ghi biên bản theo mẫu ở cuối tệp, lưu tại `interviews/<mã người>.md` (ẩn danh: P1, P2…; chỉ ghi vai trò).
+Đã thực hiện: P1, P2 (25/12/2026) — hai kỹ sư ngoài nhóm M8 ở một công ty phần mềm khác, **chưa** có người ở Phòng IDP.
 
 ## Câu hỏi
 1. Vai trò, số năm làm với kho dịch vụ, tần suất review MR mỗi tuần.

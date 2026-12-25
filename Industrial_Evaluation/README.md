@@ -7,7 +7,7 @@ Hồ sơ triển khai tại GreenNode – VNG (Phòng IDP, dự án Agent Bảo 
 
 | Thư mục | Nội dung |
 |---|---|
-| `Survey/` | `asis_interview.md` (biên bản phỏng vấn), `interview_guide.md` (bộ câu hỏi) |
+| `Survey/` | `asis_interview.md` (biên bản phỏng vấn trưởng nhóm GreenNode), `interview_guide.md` (bộ câu hỏi), `interviews/P1.md`, `interviews/P2.md` (hai kỹ sư ngoài nhóm, công ty khác, 25/12/2026) |
 | `AS-IS/` | `asis.drawio`/`.svg`/`.png` (BPMN quy trình hiện tại), `asis_gitstats.{md,csv}` (số liệu đếm từ git) |
 | `TO-BE/` | `tobe.drawio`/`.svg`/`.png` (quy trình đề xuất), `so_sanh_asis_tobe.md`, `shadow_week_plan.md` |
 | `Pilot/` | `human/` (pilot 3 người thật — thăm dò, có khung phiếu), `llm_reviewer_sim/` (pilot mô phỏng, nguồn số slide tuần 5) |
