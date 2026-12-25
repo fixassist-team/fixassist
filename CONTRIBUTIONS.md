@@ -37,10 +37,42 @@ viết mục về thành phần do người khác lập trình (ví dụ mục C
   nào) — đây là góc nhìn định tuyến mã, nhất quán với bảng CRediT ở Mục 1.
 - Khai báo sử dụng công cụ AI (bao gồm trợ lý lập trình Claude Code) ở `AI_USAGE.md`. Mỗi thành viên nắm
   vững, giải thích được và chịu trách nhiệm về phần việc của mình, kể cả phần xây dựng với hỗ trợ của AI.
-- **Lịch sử commit/PR** đi kèm ngay trong kho nộp công khai này. Lịch sử đã được **viết lại để gỡ thông
-  tin nội bộ của doanh nghiệp** (tên máy chủ, tài khoản, email công ty, tên dự án nội bộ) — nội dung mã và
-  phần đóng góp giữ nguyên, danh tính mỗi thành viên đã hợp nhất về một tài khoản. Đối chiếu bằng
-  `git log --author=...`, `git shortlog -sne` và nội dung/nhãn các PR. Khi đối chiếu *số lượng* commit, lưu
-  ý: (i) nhiều nhánh tính năng được gộp (squash/merge) nên số commit trên `main` không phản ánh trực tiếp
-  khối lượng; (ii) việc viết lại lịch sử đổi mã SHA nhưng giữ nguyên thông điệp commit và tác giả. Bảng phân
-  công Mục 1–2 và các PR là căn cứ chính thức; mỗi thành viên đang hoàn tất ký xác nhận phần của mình.
+- **Lịch sử commit/PR** đi kèm ngay trong kho nộp công khai này, gồm `main` **và toàn bộ nhánh tính năng**
+  (`refs/heads/*`). Lịch sử đã được **viết lại để gỡ thông tin nội bộ của doanh nghiệp** (tên máy chủ, tài
+  khoản, email công ty, tên dự án nội bộ) — nội dung mã và phần đóng góp giữ nguyên, danh tính mỗi thành
+  viên đã hợp nhất về một tài khoản. Đối chiếu bằng `git log --all --author=...`, `git shortlog -sne --all`
+  và nội dung/nhãn các PR. Khi đối chiếu *số lượng* commit, lưu ý: (i) nhiều nhánh tính năng được **gộp
+  (squash/merge)** nên số commit trên riêng `main` không phản ánh trực tiếp khối lượng — hãy đếm trên **toàn
+  bộ nhánh** bằng cờ `--all`; (ii) việc viết lại lịch sử đổi mã SHA nhưng giữ nguyên thông điệp commit và
+  tác giả. Bảng phân công Mục 1–2 và các PR là căn cứ chính thức; mỗi thành viên đang hoàn tất ký xác nhận.
+
+### 3.1. Bảng truy vết commit/PR (sinh tự động từ lịch sử công khai, tính trên toàn bộ nhánh)
+
+Số commit dưới đây đếm bằng `git shortlog -sn --all` trên chính kho này; cột "Nhánh tính năng tiêu biểu"
+liệt kê các nhánh (≈ một PR) còn giữ commit **riêng** của thành viên (tức phần việc trước khi gộp vào `main`).
+
+| Thành viên | Commit (toàn nhánh) | Nhánh tính năng tiêu biểu / cách tra | Khu vực |
+|---|---|---|---|
+| **Bùi Minh Đức** | 99 | điều phối `main` (harness, đo RQ); `26-benchmark-matrix`, `5-gate1-timeout-flaky`, `docs/paper-condensed` | kiến trúc, harness |
+| **Phan Trọng Cường** | 21 | đã gộp vào `main` → `git log main --author="Phan Trọng Cường"` | engine agentic |
+| **Nguyễn Quang Minh** | 9 | `6-gate2-impact-v1`, `25-gate2-caller-hints`, `7-ci-gate-mr`, `feat/gate2-llm-hybrid` | Cổng 2 + CI |
+| **Trương Thanh Hùng** | 8 | `2-design-rationale`, `3-prompt-mini-claim-spec` | lý thuyết/BSG, mini-claim |
+| **Phạm Gia Khánh** | 7 | `8-bugsinpy-import`, `9-mini-claim`, `26-benchmark-matrix`, `44-experiments-analysis` | benchmark, thực nghiệm |
+| **Nguyễn Thanh Tùng** | 5 | `14-apply-bytes-crlf`, `24-gate1-gnone-contract`, `5-gate1-timeout-flaky` | Cổng 1 (BSG) |
+| **Nguyễn Thị Huê** | 3 | đã gộp vào `main` → `git log main --author="Nguyễn Thị Huê"` | as-is/to-be, pilot |
+
+Cách tra nhanh cho từng thành viên:
+
+```bash
+# tổng hợp toàn nhóm trên MỌI nhánh
+git shortlog -sn --all
+
+# commit của một thành viên trên mọi nhánh
+git log --all --author="Nguyễn Quang Minh" --oneline
+
+# commit RIÊNG của một nhánh tính năng (phần việc trước khi gộp vào main)
+git log main..6-gate2-impact-v1 --oneline
+```
+
+> Lưu ý: việc viết lại lịch sử (gỡ thông tin nội bộ) đã đổi mã SHA so với kho phát triển, nhưng **giữ nguyên
+> tác giả và thông điệp** của từng commit, nên các lệnh tra ở trên vẫn phản ánh đúng đóng góp.
